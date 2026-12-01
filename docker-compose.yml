@@ -1,0 +1,88 @@
+# content-generator — local deployment
+#
+#   docker compose up --build
+#
+# Then open http://localhost:8787 and sign in with AUTH_PASSWORD.
+#
+# Four services: postgres, a one-shot migrate, the API, and the worker. Storage
+# is a shared volume because the API serves files the worker writes.
+
+name: content-generator
+
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cg
+      POSTGRES_PASSWORD: cg
+      POSTGRES_DB: content_generator
+    ports:
+      # 5433 on the host so it never collides with a local Postgres on 5432.
+      - "5433:5432"
+    volumes:
+      # Postgres 18 keeps PGDATA under a versioned path; mount the parent.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cg -d content_generator"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    build: .
+    image: content-generator:local
+    command: ["pnpm", "--filter", "@cg/server", "db:migrate"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://cg:cg@postgres:5432/content_generator
+      AUTH_PASSWORD: ${AUTH_PASSWORD:-letmein}
+      AUTH_SECRET: ${AUTH_SECRET:-dev-only-secret-change-me-please}
+
+  server:
+    build: .
+    image: content-generator:local
+    command: ["pnpm", "--filter", "@cg/server", "start"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "8787:8787"
+    environment:
+      NODE_ENV: production
+      PORT: 8787
+      DATABASE_URL: postgres://cg:cg@postgres:5432/content_generator
+      AUTH_PASSWORD: ${AUTH_PASSWORD:-letmein}
+      AUTH_SECRET: ${AUTH_SECRET:-dev-only-secret-change-me-please}
+      STORAGE_DIR: /data
+      QUEUE_CONCURRENCY_RENDER: "1"
+    volumes:
+      - storage:/data
+
+  worker:
+    build: .
+    image: content-generator:local
+    command: ["pnpm", "--filter", "@cg/server", "start:worker"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://cg:cg@postgres:5432/content_generator
+      AUTH_PASSWORD: ${AUTH_PASSWORD:-letmein}
+      AUTH_SECRET: ${AUTH_SECRET:-dev-only-secret-change-me-please}
+      STORAGE_DIR: /data
+      # Rendering is CPU-bound; keep one render at a time on a small box.
+      QUEUE_CONCURRENCY_RENDER: "1"
+      QUEUE_CONCURRENCY_IMAGE: "2"
+    volumes:
+      - storage:/data
+
+volumes:
+  pgdata:
+  storage:

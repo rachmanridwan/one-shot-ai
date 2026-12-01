@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+.storage/
+drizzle/meta/_journal.json.bak
+.env
+.env.local
+.DS_Store
+*.log
+*.mp4
+*.wav
+*.mp3
+apps/web/dist/
+remotion-bundle/
+.pnpm-store/

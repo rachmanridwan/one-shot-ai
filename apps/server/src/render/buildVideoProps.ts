@@ -1,0 +1,96 @@
+import {
+  COMPOSITION_FPS,
+  dimensionsFor,
+  presetById,
+  videoPropsSchema,
+  type VideoProps,
+  type VideoScene,
+  type WordTiming,
+} from "@cg/shared";
+import { loadWorkspace } from "../data/workspace";
+import { storage } from "../storage";
+
+/**
+ * Project → composition input.
+ *
+ * This is the join that makes the pipeline real: scene text, chosen voice take,
+ * chosen visual, real audio length and the style preset become one serialisable
+ * object that both the browser Player and the worker renderer consume.
+ *
+ * Signed URLs are absolute because headless Chromium resolves them from the
+ * renderer process, not from the app's origin.
+ */
+
+const MOTIONS = ["zoom_in", "pan_right", "zoom_out", "pan_left"] as const;
+
+export async function buildVideoProps(projectId: string): Promise<VideoProps> {
+  const workspace = await loadWorkspace(projectId);
+  if (!workspace) throw new Error(`project ${projectId} not found`);
+  if (workspace.scenes.length === 0) {
+    throw new Error("project has no scenes; generate the script first");
+  }
+
+  const { project, scenes, assets, musicVolume } = workspace;
+  const preset = presetById(project.presetId);
+  const { width, height } = dimensionsFor(project.aspectRatio);
+
+  const selectedByScene = new Map<
+    string,
+    {
+      voice?: (typeof assets)[number];
+      image?: (typeof assets)[number];
+      video?: (typeof assets)[number];
+    }
+  >();
+
+  let musicKey: string | null = null;
+
+  for (const asset of assets) {
+    if (!asset.isSelected) continue;
+    if (!asset.sceneId) {
+      if (asset.kind === "music") musicKey = asset.storageKey;
+      continue;
+    }
+    const entry = selectedByScene.get(asset.sceneId) ?? {};
+    if (asset.kind === "voice") entry.voice = asset;
+    if (asset.kind === "image") entry.image = asset;
+    if (asset.kind === "video") entry.video = asset;
+    selectedByScene.set(asset.sceneId, entry);
+  }
+
+  const videoScenes: VideoScene[] = [];
+
+  for (const [index, scene] of scenes.entries()) {
+    const picked = selectedByScene.get(scene.id);
+    const words =
+      ((picked?.voice?.meta as { words?: WordTiming[] } | undefined)?.words ?? []) as WordTiming[];
+
+    // Real audio length wins over the estimate. Without a voice take the scene
+    // falls back to its planned duration so a silent preview still works.
+    const seconds = scene.actualSeconds ?? scene.estSeconds ?? 2;
+
+    videoScenes.push({
+      id: scene.id,
+      durationInSeconds: Math.max(0.5, Math.round(seconds * 10) / 10),
+      narration: scene.narration,
+      onScreenText: scene.onScreenText,
+      visualUrl: picked?.image ? await storage.url(picked.image.storageKey) : null,
+      clipUrl: picked?.video ? await storage.url(picked.video.storageKey) : null,
+      audioUrl: picked?.voice ? await storage.url(picked.voice.storageKey) : null,
+      words,
+      motion: MOTIONS[index % MOTIONS.length] ?? "zoom_in",
+    });
+  }
+
+  return videoPropsSchema.parse({
+    scenes: videoScenes,
+    format: { width, height, fps: COMPOSITION_FPS },
+    theme: {
+      ...preset.theme,
+      fontUrl: null,
+    },
+    musicUrl: musicKey ? await storage.url(musicKey) : null,
+    musicVolume: musicVolume ?? 0.12,
+    showSafeArea: false,
+  });
+}

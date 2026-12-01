@@ -1,0 +1,115 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Dark-only for v1: this is a single-user production tool, not a marketing site.
+ * The accent is the same orange the video theme uses, so the editor and the
+ * exported frame feel like one product.
+ */
+:root {
+  --radius: 0.7rem;
+
+  --background: #0b0b0f;
+  --foreground: #f4f4f6;
+
+  --card: #121218;
+  --card-foreground: #f4f4f6;
+
+  --popover: #16161d;
+  --popover-foreground: #f4f4f6;
+
+  --primary: #ff5a1f;
+  --primary-foreground: #100a06;
+
+  --secondary: #1c1c24;
+  --secondary-foreground: #e6e6ea;
+
+  --muted: #191921;
+  --muted-foreground: #8d8d99;
+
+  --accent: #23232d;
+  --accent-foreground: #f4f4f6;
+
+  --destructive: #e5484d;
+  --destructive-foreground: #fff;
+
+  --success: #3ddc97;
+
+  --border: #25252f;
+  --input: #2a2a35;
+  --ring: #ff5a1f;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --font-sans:
+    ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono:
+    ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--primary) 34%, transparent);
+  }
+
+  /* Quiet, unobtrusive scrollbars — this app is mostly long lists. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+}
+
+@utility text-balance {
+  text-wrap: balance;
+}
+
+@utility surface-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--border) 45%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--border) 45%, transparent) 1px, transparent 1px);
+  background-size: 32px 32px;
+}

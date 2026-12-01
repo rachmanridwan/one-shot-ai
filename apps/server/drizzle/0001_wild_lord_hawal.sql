@@ -1,0 +1,1 @@
+ALTER TABLE "projects" ADD COLUMN "music_volume" double precision DEFAULT 0.12 NOT NULL;

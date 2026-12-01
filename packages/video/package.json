@@ -1,0 +1,38 @@
+{
+  "name": "@cg/video",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./entry": {
+      "types": "./src/entry.tsx",
+      "default": "./src/entry.tsx"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "studio": "remotion studio src/entry.tsx"
+  },
+  "dependencies": {
+    "@cg/shared": "workspace:*",
+    "@remotion/player": "4.0.547",
+    "remotion": "4.0.547"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "5.9.3"
+  }
+}

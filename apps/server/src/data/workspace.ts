@@ -1,0 +1,149 @@
+import type { LlmTask, Workspace } from "@cg/shared";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { db } from "../db/client";
+import {
+  angles,
+  assets,
+  hooks,
+  packaging,
+  projects,
+  reviews,
+  scenes,
+  type ProjectRow,
+} from "../db/schema";
+import {
+  toWireAngle,
+  toWireAsset,
+  toWireHook,
+  toWirePackaging,
+  toWireProject,
+  toWireReview,
+  toWireScene,
+} from "../api/mappers";
+import type { PipelineContext } from "../providers/types";
+import { storage } from "../storage";
+
+/** Data access shared by the HTTP routes and the job handlers. */
+
+export async function getProjectRow(id: string): Promise<ProjectRow | undefined> {
+  const [row] = await db.select().from(projects).where(eq(projects.id, id)).limit(1);
+  return row;
+}
+
+/**
+ * Everything the step workspace needs, in one round trip.
+ *
+ * The SPA re-fetches this after every generation or edit instead of stitching
+ * six endpoints together, so the stepper can never show a half-updated project.
+ */
+export async function loadWorkspace(projectId: string): Promise<Workspace | null> {
+  const projectRow = await getProjectRow(projectId);
+  if (!projectRow) return null;
+
+  const [angleRows, hookRows, sceneRows, reviewRows, packagingRows, assetRows] =
+    await Promise.all([
+      db.select().from(angles).where(eq(angles.projectId, projectId)).orderBy(asc(angles.createdAt)),
+      db.select().from(hooks).where(eq(hooks.projectId, projectId)).orderBy(asc(hooks.createdAt)),
+      db.select().from(scenes).where(eq(scenes.projectId, projectId)).orderBy(asc(scenes.order)),
+      db
+        .select()
+        .from(reviews)
+        .where(eq(reviews.projectId, projectId))
+        .orderBy(desc(reviews.createdAt))
+        .limit(1),
+      db.select().from(packaging).where(eq(packaging.projectId, projectId)).limit(1),
+      db.select().from(assets).where(eq(assets.projectId, projectId)).orderBy(desc(assets.version)),
+    ]);
+
+  const reviewRow = reviewRows[0];
+  const packagingRow = packagingRows[0];
+
+  return {
+    project: toWireProject(projectRow),
+    angles: angleRows.map(toWireAngle),
+    hooks: hookRows.map(toWireHook),
+    scenes: sceneRows.map(toWireScene),
+    review: reviewRow ? toWireReview(reviewRow) : null,
+    packaging: packagingRow ? toWirePackaging(packagingRow) : null,
+    assets: await Promise.all(
+      assetRows.map(async (row) => toWireAsset(row, await storage.url(row.storageKey))),
+    ),
+    musicVolume: projectRow.musicVolume,
+  };
+}
+
+/** The project plus whatever earlier steps the task depends on. */
+export async function loadPipelineContext(
+  projectId: string,
+  task: LlmTask,
+): Promise<PipelineContext> {
+  const projectRow = await getProjectRow(projectId);
+  if (!projectRow) throw new Error(`project ${projectId} not found`);
+
+  const [angleRow] = await db
+    .select()
+    .from(angles)
+    .where(and(eq(angles.projectId, projectId), eq(angles.isSelected, true)))
+    .limit(1);
+
+  const [hookRow] = await db
+    .select()
+    .from(hooks)
+    .where(and(eq(hooks.projectId, projectId), eq(hooks.isSelected, true)))
+    .limit(1);
+
+  // Angles and hooks do not need the script; everything later does.
+  const needsScenes = task === "review" || task === "packaging";
+  const sceneRows = needsScenes
+    ? await db
+        .select()
+        .from(scenes)
+        .where(eq(scenes.projectId, projectId))
+        .orderBy(asc(scenes.order))
+    : [];
+
+  return {
+    project: toWireProject(projectRow),
+    angle: angleRow ? toWireAngle(angleRow) : null,
+    hook: hookRow ? toWireHook(hookRow) : null,
+    scenes: sceneRows.map(toWireScene),
+  };
+}
+
+/**
+ * Moves the stepper forward, never backward.
+ *
+ * Re-generating step 4 must not reset a project that has already reached step 6,
+ * so progress is monotonic and only selection routes set a step explicitly.
+ */
+export async function advanceStep(projectId: string, step: number): Promise<void> {
+  await db
+    .update(projects)
+    .set({
+      currentStep: sql`greatest(${projects.currentStep}, ${step})`,
+      status: "in_progress",
+      updatedAt: new Date(),
+    })
+    .where(eq(projects.id, projectId));
+}
+
+/** Adds or removes a project-level stale flag. */
+export async function setStaleFlags(
+  projectId: string,
+  flags: string[],
+  mode: "add" | "remove",
+): Promise<void> {
+  const [row] = await db.select().from(projects).where(eq(projects.id, projectId)).limit(1);
+  if (!row) return;
+
+  const current = new Set(row.staleFlags ?? []);
+  for (const flag of flags) {
+    if (mode === "add") current.add(flag as never);
+    else current.delete(flag as never);
+  }
+
+  await db
+    .update(projects)
+    .set({ staleFlags: [...current] as never, updatedAt: new Date() })
+    .where(eq(projects.id, projectId));
+}

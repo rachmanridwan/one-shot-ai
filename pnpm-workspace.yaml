@@ -1,0 +1,17 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+minimumReleaseAgeExclude:
+  - hono@4.13.23
+  - lucide-react@1.82.0
+
+# pnpm 11+ replaced onlyBuiltDependencies with allowBuilds, and every package
+# that ships a build script needs an explicit decision.
+allowBuilds:
+  esbuild: true
+
+# Don't link the router's agent-skill blurb into the project.
+permissions:
+  "@tanstack/react-router":
+    skills: false

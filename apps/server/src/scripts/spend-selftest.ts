@@ -1,0 +1,229 @@
+import type { Usage } from "@cg/shared";
+import { sql } from "drizzle-orm";
+import { db } from "../db/client";
+import { env } from "../env";
+import { BudgetExceededError, idempotencyKey, paidCall, spentUsd } from "../spend";
+
+/**
+ * Self-test for the spend guard.
+ *
+ * Money is the one thing in this app that fails silently and expensively, so the
+ * guard's guarantees are checked against the real database rather than reviewed
+ * by eye. Runs entirely on fake providers whose usage it supplies itself — no
+ * network, no keys, no charge. Creates throwaway projects and deletes them.
+ *
+ *   pnpm --filter @cg/server spend:selftest
+ */
+
+let failures = 0;
+
+function check(name: string, ok: boolean, detail = ""): void {
+  if (ok) {
+    console.log(`  ok    ${name}`);
+  } else {
+    failures += 1;
+    console.log(`  FAIL  ${name}${detail ? ` — ${detail}` : ""}`);
+  }
+}
+
+function usage(costUsd: number): Usage {
+  return {
+    provider: "selftest",
+    model: "fake-v1",
+    units: 1000,
+    unitType: "characters",
+    costUsd,
+  };
+}
+
+async function makeProject(topic: string): Promise<string> {
+  const result = await db.execute<{ id: string }>(sql`
+    insert into projects (topic, duration_format, platform, aspect_ratio, language)
+    values (${topic}, '60s', 'tiktok', '9:16', 'id')
+    returning id
+  `);
+  const id = result.rows[0]?.id;
+  if (!id) throw new Error("could not create a test project");
+  return id;
+}
+
+async function dropProject(projectId: string): Promise<void> {
+  await db.execute(sql`delete from projects where id = ${projectId}`);
+}
+
+/** A paid call whose estimated and actual cost are both `costUsd`. */
+async function call(
+  projectId: string,
+  costUsd: number,
+  discriminator: string,
+  jobId: string | null = null,
+): Promise<{ ok: boolean; error?: unknown; ran: boolean }> {
+  let ran = false;
+  try {
+    await paidCall({
+      capability: "tts",
+      projectId,
+      jobId,
+      discriminator,
+      estimatedUsd: costUsd,
+      run: async () => {
+        ran = true;
+        return { data: null, usage: usage(costUsd) };
+      },
+    });
+    return { ok: true, ran };
+  } catch (error) {
+    return { ok: false, error, ran };
+  }
+}
+
+async function main(): Promise<void> {
+  const budget = env.VIDEO_BUDGET_USD;
+  console.log(`budget under test: $${budget}`);
+
+  const projectId = await makeProject(`spend selftest ${new Date().toISOString()}`);
+  const otherProjectId = await makeProject(`spend selftest concurrent ${new Date().toISOString()}`);
+
+  try {
+    // 1. A free call is never blocked, even with a zero ceiling.
+    const free = await call(projectId, 0, "free");
+    check("free call runs", free.ok && free.ran);
+
+    // 2. A paid call that fits is reserved, run, and settled.
+    const first = await call(projectId, 0.1, "scene-a");
+    check("paid call runs inside budget", first.ok);
+    const spent = await spentUsd(projectId);
+    check("usage log written", Math.abs(spent - 0.1) < 1e-9, `spent=$${spent}`);
+
+    const ledger = await db.execute<{ status: string; actual: number }>(sql`
+      select status, coalesce(actual_usd, -1) as actual from paid_requests
+      where idempotency_key = ${idempotencyKey({
+        capability: "tts",
+        jobId: null,
+        discriminator: "scene-a",
+      })}
+    `);
+    check(
+      "ledger settled with the actual cost",
+      ledger.rows[0]?.status === "succeeded" &&
+        Math.abs((ledger.rows[0]?.actual ?? -1) - 0.1) < 1e-9,
+      JSON.stringify(ledger.rows[0] ?? null),
+    );
+
+    // 3. A call that would cross the ceiling is refused before it runs.
+    const over = await call(projectId, budget, "scene-b");
+    const blocked = over.error instanceof BudgetExceededError;
+    check("over-budget call refuses to run", !over.ok && !over.ran && blocked);
+
+    const blockedRow = await db.execute<{ status: string }>(sql`
+      select status from paid_requests where project_id = ${projectId} and status = 'blocked'
+    `);
+    check("refusal is recorded as blocked", blockedRow.rows.length === 1);
+
+    check(
+      "spend unchanged after refusal",
+      Math.abs((await spentUsd(projectId)) - 0.1) < 1e-9,
+    );
+
+    // 4. Keys are stable for the same work item and distinct across items.
+    const k = (discriminator: string, jobId: string | null = "job-1") =>
+      idempotencyKey({ capability: "tts", jobId, discriminator });
+    check("same job + item → same key", k("scene-a") === k("scene-a"));
+    check("different item → different key", k("scene-a") !== k("scene-b"));
+    check("different job → different key", k("scene-a", "job-1") !== k("scene-a", "job-2"));
+
+    // 5. Concurrent reservations cannot collectively exceed the ceiling.
+    const slots = Math.floor(budget / 0.1);
+    const attempts = slots + 4;
+    const results = await Promise.all(
+      Array.from({ length: attempts }, (_, i) => call(otherProjectId, 0.1, `scene-${i}`)),
+    );
+    const succeeded = results.filter((result) => result.ok).length;
+    const concurrentSpend = await spentUsd(otherProjectId);
+
+    check(
+      "concurrent spend stays under the ceiling",
+      concurrentSpend <= budget + 1e-9,
+      `spent=$${concurrentSpend} budget=$${budget} successes=${succeeded}/${attempts}`,
+    );
+    check(
+      "every refusal was a budget error",
+      results.every((result) => result.ok || result.error instanceof BudgetExceededError),
+    );
+
+    // 6. A retry reuses its reservation instead of reserving twice.
+    const retryProjectId = await makeProject(`spend selftest retry ${new Date().toISOString()}`);
+    const jobRow = await db.execute<{ id: string }>(sql`
+      insert into jobs (type, project_id) values ('tts', ${retryProjectId}) returning id
+    `);
+    const jobId = jobRow.rows[0]?.id;
+    if (!jobId) throw new Error("could not create a test job");
+    try {
+      await paidCall({
+        capability: "tts",
+        projectId: retryProjectId,
+        jobId,
+        discriminator: "scene-retry",
+        estimatedUsd: 0.1,
+        run: async () => ({ data: null, usage: usage(0.1) }),
+      });
+      const pending = await db.execute<{ count: string }>(sql`
+        select count(*)::text as count from paid_requests
+        where project_id = ${retryProjectId} and status = 'pending'
+      `);
+      check("no reservation left pending after success", pending.rows[0]?.count === "0");
+
+      const before = await spentUsd(retryProjectId);
+      const retried = await call(retryProjectId, 0.1, "scene-retry", jobId);
+      check(
+        "retry of the same item is allowed (budget holds once, not twice)",
+        retried.ok,
+        `before=$${before}`,
+      );
+
+      // 7. A failed call releases its hold, so one provider outage cannot eat
+      // the budget for the rest of the video.
+      let threw = false;
+      try {
+        await paidCall({
+          capability: "image",
+          projectId: retryProjectId,
+          jobId,
+          discriminator: "scene-fail",
+          estimatedUsd: 0.3,
+          run: async () => {
+            throw new Error("provider exploded");
+          },
+        });
+      } catch {
+        threw = true;
+      }
+      check("a failed call surfaces its error", threw);
+
+      const failedRow = await db.execute<{ status: string }>(sql`
+        select status from paid_requests
+        where project_id = ${retryProjectId}
+          and status = 'failed'
+          and idempotency_key like 'cg-image-%'
+      `);
+      check("failed call is recorded as failed", failedRow.rows.length === 1);
+
+      const afterFailure = await call(retryProjectId, 0.3, "scene-after-failure", jobId);
+      check(
+        "budget held by a failed call is released",
+        afterFailure.ok,
+        "the next $0.30 call should fit in the remaining headroom",
+      );
+    } finally {
+      await dropProject(retryProjectId);
+    }
+  } finally {
+    await dropProject(projectId);
+    await dropProject(otherProjectId);
+  }
+
+  console.log(failures === 0 ? "spend guard: all checks passed" : `spend guard: ${failures} failed`);
+  process.exit(failures === 0 ? 0 : 1);
+}
+
+await main();

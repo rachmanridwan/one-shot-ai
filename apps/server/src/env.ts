@@ -1,0 +1,148 @@
+import { existsSync } from "node:fs";
+import { dirname, isAbsolute, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { z } from "zod";
+
+/**
+ * Configuration.
+ *
+ * The repo root is discovered by walking up for pnpm-workspace.yaml so that
+ * relative paths (storage dir, .env) resolve identically whether the process was
+ * started from the repo root, from apps/server, or from inside a container.
+ */
+
+export const SERVER_DIR = dirname(dirname(fileURLToPath(import.meta.url)));
+
+function findRepoRoot(start: string): string {
+  let dir = start;
+  for (let i = 0; i < 8; i += 1) {
+    if (existsSync(resolve(dir, "pnpm-workspace.yaml"))) return dir;
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return start;
+}
+
+export const REPO_ROOT = findRepoRoot(SERVER_DIR);
+
+// Load .env before reading anything. Node's own loader avoids a dotenv dep and
+// keeps `pnpm dev` free of extra flags.
+for (const candidate of [resolve(REPO_ROOT, ".env"), resolve(process.cwd(), ".env")]) {
+  if (existsSync(candidate)) {
+    process.loadEnvFile(candidate);
+    break;
+  }
+}
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
+  PORT: z.coerce.number().int().positive().default(8787),
+  LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+
+  AUTH_PASSWORD: z.string().min(1, "AUTH_PASSWORD is required"),
+  AUTH_SECRET: z.string().min(16, "AUTH_SECRET must be at least 16 chars"),
+  SESSION_TTL_HOURS: z.coerce.number().int().positive().default(720),
+
+  STORAGE_DRIVER: z.enum(["local"]).default("local"),
+  STORAGE_DIR: z.string().default("./.storage"),
+  STORAGE_SIGNED_URL_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
+
+  QUEUE_CONCURRENCY_LLM: z.coerce.number().int().min(1).default(4),
+  QUEUE_CONCURRENCY_TTS: z.coerce.number().int().min(1).default(4),
+  QUEUE_CONCURRENCY_IMAGE: z.coerce.number().int().min(1).default(4),
+  QUEUE_CONCURRENCY_VIDEO: z.coerce.number().int().min(1).default(2),
+  QUEUE_CONCURRENCY_MUSIC: z.coerce.number().int().min(1).default(2),
+  QUEUE_CONCURRENCY_RENDER: z.coerce.number().int().min(1).default(1),
+  QUEUE_CONCURRENCY_SYSTEM: z.coerce.number().int().min(1).default(2),
+
+  REMOTION_CHROMIUM_MODE: z.enum(["local", "download"]).default("local"),
+
+  /**
+   * Text generation. `mock` is a first-class provider, not a placeholder: it is
+   * deterministic, needs no key, and lets the whole six-step pipeline run and be
+   * tested before the provider bake-off is decided.
+   */
+  LLM_PROVIDER: z.enum(["mock", "openai"]).default("mock"),
+  LLM_BASE_URL: z.string().default("https://api.openai.com/v1"),
+  LLM_MODEL: z.string().default("gpt-4.1-mini"),
+  LLM_API_KEY: z.string().default(""),
+  LLM_COST_PER_1K_TOKENS: z.coerce.number().min(0).default(0),
+  /**
+   * With no `max_tokens` sent, this is the assumed ceiling on completion size.
+   * Only used to estimate a call's cost for the budget guard before it runs.
+   */
+  LLM_EST_OUTPUT_TOKENS: z.coerce.number().int().min(0).default(1200),
+
+  /**
+   * Media providers. `say` is macOS local speech (real, intelligible audio);
+   * `mock` synthesises tones and works anywhere, including the container.
+   */
+  TTS_PROVIDER: z.enum(["mock", "say", "elevenlabs"]).default("mock"),
+  TTS_VOICE_ID: z.string().default(""),
+  /** Speaking rate (0.7–1.2). Used to land the real audio on the target duration. */
+  TTS_SPEED: z.coerce.number().min(0.7).max(1.2).default(1),
+  ELEVENLABS_API_KEY: z.string().default(""),
+  ELEVENLABS_VOICE_ID: z.string().default(""),
+  ELEVENLABS_MODEL_ID: z.string().default("eleven_multilingual_v2"),
+  ELEVENLABS_OUTPUT_FORMAT: z.string().default("mp3_44100_128"),
+  ELEVENLABS_COST_PER_1K_CHARS: z.coerce.number().min(0).default(0.08),
+
+  IMAGE_PROVIDER: z.enum(["mock", "fal"]).default("mock"),
+  FAL_KEY: z.string().default(""),
+  FAL_MODEL_DRAFT: z.string().default("fal-ai/flux/schnell"),
+  FAL_MODEL_FINAL: z.string().default("fal-ai/flux/dev"),
+  /** Draft is cheap enough to generate several candidates; final is per pick. */
+  IMAGE_TIER: z.enum(["draft", "final"]).default("draft"),
+  IMAGE_COST_PER_MEGAPIXEL: z.coerce.number().min(0).default(0.003),
+  FAL_COST_FINAL_PER_MP: z.coerce.number().min(0).default(0.025),
+
+  MUSIC_PROVIDER: z.enum(["mock"]).default("mock"),
+
+  /**
+   * Motion clips. `off` keeps stills + Ken Burns (the cheap default).
+   * `higgsfield` animates each scene's chosen image into a short clip.
+   */
+  VIDEO_MOTION: z.enum(["off", "higgsfield"]).default("off"),
+  HIGGSFIELD_KEY_ID: z.string().default(""),
+  HIGGSFIELD_KEY_SECRET: z.string().default(""),
+  /** Model slug from the Higgsfield catalog, without the host. */
+  HIGGSFIELD_ENDPOINT: z.string().default("bytedance/seedance-2.5/image-to-video"),
+  HIGGSFIELD_RESOLUTION: z.enum(["480p", "720p", "1080p"]).default("720p"),
+  /** DoP-class models bill per generation rather than per second. */
+  HIGGSFIELD_COST_PER_GENERATION: z.coerce.number().min(0).default(0.125),
+
+  /**
+   * Hard ceiling on what one video may cost, across every paid call.
+   *
+   * The guard reserves against it *before* a request is sent, so crossing it
+   * fails a job rather than producing a surprise invoice. Set it above the
+   * expected envelope: $0.20–0.40 for the MVP path, up to ~$1.10 with motion.
+   */
+  VIDEO_BUDGET_USD: z.coerce.number().min(0).default(0.5),
+});
+
+const parsed = envSchema.safeParse(process.env);
+if (!parsed.success) {
+  const issues = parsed.error.issues
+    .map((issue) => `  ${issue.path.join(".")}: ${issue.message}`)
+    .join("\n");
+  throw new Error(`Invalid environment configuration:\n${issues}`);
+}
+
+const raw = parsed.data;
+
+export const env = {
+  ...raw,
+  isProduction: raw.NODE_ENV === "production",
+  /** Absolute so storage never depends on the caller's cwd. */
+  storageDir: isAbsolute(raw.STORAGE_DIR)
+    ? raw.STORAGE_DIR
+    : resolve(REPO_ROOT, raw.STORAGE_DIR),
+  sessionTtlMs: raw.SESSION_TTL_HOURS * 60 * 60 * 1000,
+  /** Absolute base for signed URLs; empty means "same origin" for the browser. */
+  publicBaseUrl: process.env.PUBLIC_BASE_URL ?? `http://localhost:${raw.PORT}`,
+};
+
+export type Env = typeof env;

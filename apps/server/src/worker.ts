@@ -1,0 +1,120 @@
+import type { Job, JobResult } from "pg-boss";
+import { ensurePresets } from "./data/presets";
+import { closeDb } from "./db/client";
+import type { JobHandler } from "./jobs/handler";
+import { HANDLERS } from "./jobs/handlers";
+import {
+  QUEUES,
+  concurrencyFor,
+  startBoss,
+  stopBoss,
+  type JobEnvelope,
+  type QueueName,
+} from "./jobs/queues";
+import {
+  completeJob,
+  failJob,
+  getJob,
+  markJobActive,
+  setJobProgress,
+} from "./jobs/store";
+import { createLogger } from "./logger";
+
+const log = createLogger("worker");
+
+/**
+ * Runs one queue job.
+ *
+ * Failures are classified here rather than thrown, because a `perJobResults`
+ * batch must settle each job individually: one bad scene must never fail the
+ * other scenes rendering in the same batch.
+ */
+async function runOne(
+  queue: QueueName,
+  handler: JobHandler,
+  job: Job<JobEnvelope>,
+): Promise<JobResult> {
+  const dbJobId = job.data?.dbJobId;
+  if (!dbJobId) {
+    return {
+      id: job.id,
+      status: "deadletter",
+      output: { error: "job payload missing dbJobId" },
+    };
+  }
+
+  try {
+    const row = await markJobActive(dbJobId);
+
+    const output = await handler({
+      dbJobId,
+      projectId: row?.projectId ?? null,
+      sceneId: row?.sceneId ?? null,
+      data: job.data.data,
+      reportProgress: (progress) => setJobProgress(dbJobId, progress),
+    });
+
+    await completeJob(dbJobId, output);
+    log.info(`${queue} job ${dbJobId} completed`);
+    return { id: job.id, status: "completed", output: output ?? null };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    log.error(`${queue} job ${dbJobId} failed: ${message}`);
+
+    const row = await getJob(dbJobId);
+    const attemptsExhausted = !row || row.attempt >= row.maxAttempts;
+
+    if (attemptsExhausted) {
+      await failJob(dbJobId, message);
+      return { id: job.id, status: "deadletter", output: { error: message } };
+    }
+    // Hand it back to pg-boss for a backoff retry.
+    return { id: job.id, status: "failed", output: { error: message } };
+  }
+}
+
+async function main() {
+  const boss = await startBoss("worker");
+  // The worker builds composition props, which read the style preset.
+  await ensurePresets();
+
+  for (const queue of QUEUES) {
+    const handler = HANDLERS[queue];
+    if (!handler) {
+      log.info(`${queue}: no handler yet, queue created but unwatched`);
+      continue;
+    }
+
+    const batchSize = concurrencyFor(queue);
+    await boss.work<JobEnvelope>(
+      queue,
+      { batchSize, perJobResults: true },
+      async (jobs) =>
+        Promise.all(jobs.map((job) => runOne(queue, handler, job))),
+    );
+    log.info(`${queue}: listening (concurrency ${batchSize})`);
+  }
+
+  log.info("worker ready");
+
+  let shuttingDown = false;
+  const shutdown = async (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    log.info(`${signal} received, draining…`);
+    await stopBoss();
+    await closeDb();
+    log.info("worker stopped");
+    process.exit(0);
+  };
+
+  process.on("SIGINT", () => void shutdown("SIGINT"));
+  process.on("SIGTERM", () => void shutdown("SIGTERM"));
+}
+
+main().catch(async (error: unknown) => {
+  log.error("worker crashed during startup", error);
+  await stopBoss().catch(() => undefined);
+  await closeDb().catch(() => undefined);
+  process.exit(1);
+});

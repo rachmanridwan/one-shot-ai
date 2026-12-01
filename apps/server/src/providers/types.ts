@@ -1,0 +1,66 @@
+import type { Angle, Hook, Project, Scene, Usage } from "@cg/shared";
+import type { LlmTask } from "@cg/shared";
+
+/**
+ * Capability adapters.
+ *
+ * Every provider is behind `generate(input) -> { data, usage }`, per the PRD.
+ * The point of the interface is that the worker never knows which vendor is
+ * answering, and the usage log is populated in one place.
+ */
+
+/** What a task needs to know about the project it is working on. */
+export interface PipelineContext {
+  project: Project;
+  /** Present from step 3 onward. */
+  angle?: Angle | null;
+  /** Present from step 4 onward. */
+  hook?: Hook | null;
+  /** Present for review and packaging. */
+  scenes?: Scene[];
+}
+
+export interface LlmCall {
+  task: LlmTask;
+  system: string;
+  prompt: string;
+  /** JSON Schema handed to providers that support structured output. */
+  schemaName: string;
+  jsonSchema: Record<string, unknown>;
+  /**
+   * The same information the prompt is built from, in structured form. Real
+   * providers ignore it; the mock provider uses it to produce coherent output
+   * without pretending to be a language model.
+   */
+  context: PipelineContext;
+}
+
+export interface LlmResponse<T> {
+  data: T;
+  usage: Usage;
+}
+
+/**
+ * Per-call metadata that is not part of the provider's input.
+ *
+ * `idempotencyKey` is stable across retries of the same job item, so a vendor
+ * that honours `Idempotency-Key` charges once for work that was retried.
+ */
+export interface CallOptions {
+  idempotencyKey: string;
+}
+
+export interface LlmProvider {
+  readonly name: string;
+  readonly model: string;
+  /**
+   * What this call is expected to cost, before it is made. The spend guard
+   * reserves it; a provider that costs nothing leaves this out.
+   */
+  estimateUsd?(call: LlmCall): number;
+  generate<T>(
+    call: LlmCall,
+    parse: (raw: unknown) => T,
+    options?: CallOptions,
+  ): Promise<LlmResponse<T>>;
+}

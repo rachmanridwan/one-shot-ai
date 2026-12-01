@@ -1,0 +1,147 @@
+import {
+  FORMAT_SPECS,
+  WORDS_PER_SECOND,
+  angleSetDraftSchema,
+  hookSetDraftSchema,
+  packagingDraftSchema,
+  reviewDraftSchema,
+  scriptDraftSchema,
+  type LlmTask,
+} from "@cg/shared";
+import { z } from "zod";
+import type { LlmCall, PipelineContext } from "./providers/types";
+
+/**
+ * Prompts.
+ *
+ * The numbers here come from `FORMAT_SPECS`, never from prose — the model is told
+ * the same word and scene budget the rest of the app validates against, so a
+ * generation that ignores the budget fails validation instead of quietly
+ * producing a 40-second "60 second" video.
+ */
+
+const OUTPUT_RULES = `Return only JSON matching the provided schema. No prose, no markdown fences.
+Every field is required unless the schema marks it nullable.`;
+
+const DRAFT_SCHEMAS = {
+  angles: angleSetDraftSchema,
+  hooks: hookSetDraftSchema,
+  script: scriptDraftSchema,
+  review: reviewDraftSchema,
+  packaging: packagingDraftSchema,
+} as const satisfies Record<LlmTask, z.ZodType>;
+
+function jsonSchemaFor(task: LlmTask): Record<string, unknown> {
+  try {
+    return z.toJSONSchema(DRAFT_SCHEMAS[task]) as Record<string, unknown>;
+  } catch {
+    // A provider that cannot read the schema will still be parsed by Zod.
+    return { type: "object" };
+  }
+}
+
+function projectBrief(ctx: PipelineContext): string {
+  const { project } = ctx;
+  const spec = FORMAT_SPECS[project.durationFormat];
+  return [
+    `Topic: ${project.topic}`,
+    project.notes ? `Notes: ${project.notes}` : null,
+    `Target length: ${spec.seconds}s (${spec.label})`,
+    `Narration budget: ${spec.narrationWords[0]}–${spec.narrationWords[1]} words, at ${WORDS_PER_SECOND} words/second`,
+    `Scene count: ${spec.scenes[0]}–${spec.scenes[1]}`,
+    `Structure: ${spec.structure}`,
+    `Platform: ${project.platform}, aspect ${project.aspectRatio}`,
+    `Goal: ${project.goal}`,
+    `Language: ${project.language === "id" ? "Bahasa Indonesia" : "English"} — write all output in this language`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+export function buildCall(task: LlmTask, context: PipelineContext): LlmCall {
+  const brief = projectBrief(context);
+  const spec = FORMAT_SPECS[context.project.durationFormat];
+
+  let system: string;
+  let prompt: string;
+
+  switch (task) {
+    case "angles":
+      system = `You are a short-form video strategist. You produce angles that are specific, arguable and shootable — never generic topic restatements. ${OUTPUT_RULES}`;
+      prompt = `${brief}
+
+Produce 5 distinct angles for this video. Each angle is one line a viewer would recognise as a promise.
+Each must name the framing (contrarian, list, story, myth, how-to) implicitly through its wording.
+Include a one-sentence rationale explaining why that angle suits a ${spec.seconds}-second video on this platform.`;
+      break;
+
+    case "hooks":
+      system = `You write opening lines for short-form video. A hook is spoken in under three seconds and describes the first shot. ${OUTPUT_RULES}`;
+      prompt = `${brief}
+
+Chosen angle: ${context.angle?.text ?? "(none selected)"}
+
+Write 4 hooks. For each:
+- spokenLine: what the viewer hears. Eight words or fewer. No greeting, no "in this video".
+- visualIdea: the first shot, described concretely enough to generate an image prompt from.
+- onScreenText: 2–4 uppercase words burned onto the opening frame, or null.`;
+      break;
+
+    case "script":
+      system = `You write audio/visual scripts for short-form video. Narration is spoken aloud; visualDesc describes what is on screen. ${OUTPUT_RULES}`;
+      prompt = `${brief}
+
+Angle: ${context.angle?.text ?? "(none)"}
+Hook line: ${context.hook?.spokenLine ?? "(none)"}
+Opening visual: ${context.hook?.visualIdea ?? "(none)"}
+
+Write the full script as ${spec.scenes[0]}–${spec.scenes[1]} scenes totalling ${spec.narrationWords[0]}–${spec.narrationWords[1]} words.
+Rules:
+- Scene 1 uses the hook line verbatim as its narration.
+- Each scene's narration is spoken text only — no stage directions, no speaker labels.
+- Each visualDesc is a self-contained image prompt: subject, framing, lighting, style.
+- onScreenText only where it genuinely helps; otherwise null.
+- estSeconds is that scene's narration length divided by ${WORDS_PER_SECOND}, rounded to one decimal.`;
+      break;
+
+    case "review":
+      system = `You are a ruthless short-form video editor reviewing a script before money is spent producing it. You score honestly and only suggest edits that can be applied to a specific scene. ${OUTPUT_RULES}`;
+      prompt = `${brief}
+
+Script:
+${(context.scenes ?? [])
+  .map(
+    (scene, i) =>
+      `${i + 1}. [${scene.estSeconds.toFixed(1)}s] narration: ${scene.narration}\n   visual: ${scene.visualDesc}`,
+  )
+  .join("\n")}
+
+Score each criterion 1–10: hook, pacing, clarity, cta${spec.usesChapters ? "" : ", loopability"}.
+Then give up to 4 suggestions. Each suggestion names a criterion, states the specific problem, and gives the replacement text or the exact cut. Set sceneOrder to the 1-based position of the scene it targets, or null.
+Estimate the cost in USD of producing this video with AI image and voice generation at current mid-tier pricing.`;
+      break;
+
+    case "packaging":
+      system = `You write publishing metadata for short-form video. Titles are clickable without being misleading. ${OUTPUT_RULES}`;
+      prompt = `${brief}
+
+Angle: ${context.angle?.text ?? "(none)"}
+Script summary: ${(context.scenes ?? []).slice(0, 3).map((s) => s.narration).join(" ")}
+
+Produce:
+- titleOptions: 3–6 titles, each under 60 characters, no emoji.
+- thumbnailConcept: one paragraph describing the frame, subject expression and text overlay.
+- caption: the post caption, first line is the strongest sentence.
+- hashtags: 4–8, lowercase, no spaces.`;
+      break;
+  }
+
+  return {
+    task,
+    system,
+    prompt,
+    schemaName: `cg_${task}`,
+    jsonSchema: jsonSchemaFor(task),
+    context,
+  };
+}

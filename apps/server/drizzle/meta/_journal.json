@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795790120772,
+      "tag": "0000_lonely_the_hand",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795832073614,
+      "tag": "0001_wild_lord_hawal",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795865914142,
+      "tag": "0002_stale_cerebro",
+      "breakpoints": true
+    }
+  ]
+}
