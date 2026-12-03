@@ -68,12 +68,36 @@ const envSchema = z.object({
   LLM_BASE_URL: z.string().default("https://api.openai.com/v1"),
   LLM_MODEL: z.string().default("gpt-4.1-mini"),
   LLM_API_KEY: z.string().default(""),
-  LLM_COST_PER_1K_TOKENS: z.coerce.number().min(0).default(0),
   /**
-   * With no `max_tokens` sent, this is the assumed ceiling on completion size.
-   * Only used to estimate a call's cost for the budget guard before it runs.
+   * Prices in USD per 1 million tokens, copied from the provider's pricing page.
+   * Input (what we send) and output (what the model writes) are billed
+   * differently. Leaving both at 0 with a real provider is refused at startup:
+   * a zero price would switch the budget guard off and log every call as free.
    */
-  LLM_EST_OUTPUT_TOKENS: z.coerce.number().int().min(0).default(1200),
+  LLM_INPUT_USD_PER_1M: z.coerce.number().min(0).default(0),
+  LLM_OUTPUT_USD_PER_1M: z.coerce.number().min(0).default(0),
+  /**
+   * Hard cap on how long a reply may be, sent with every request. The budget
+   * guard reserves for a reply of exactly this size, so it can never be
+   * surprised by a longer one. 4000 fits a 5-minute script with room to spare.
+   */
+  LLM_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(256).default(4000),
+  /**
+   * Sampling temperature. Empty = don't send it (some newer "reasoning" models
+   * reject any value other than their default).
+   */
+  LLM_TEMPERATURE: z
+    .string()
+    .default("0.7")
+    .transform((value, ctx) => {
+      if (value.trim() === "") return undefined;
+      const number = Number(value);
+      if (!Number.isFinite(number) || number < 0 || number > 2) {
+        ctx.addIssue({ code: "custom", message: "must be empty or a number from 0 to 2" });
+        return z.NEVER;
+      }
+      return number;
+    }),
 
   /**
    * Media providers. `say` is macOS local speech (real, intelligible audio);
@@ -132,6 +156,20 @@ if (!parsed.success) {
 }
 
 const raw = parsed.data;
+
+// A real LLM with no price would bypass the budget guard entirely (a call that
+// "costs" $0 is never reserved) and log real spend as $0. Refuse to start.
+if (
+  raw.LLM_PROVIDER !== "mock" &&
+  raw.LLM_INPUT_USD_PER_1M === 0 &&
+  raw.LLM_OUTPUT_USD_PER_1M === 0
+) {
+  throw new Error(
+    `LLM_PROVIDER=${raw.LLM_PROVIDER} needs LLM_INPUT_USD_PER_1M and LLM_OUTPUT_USD_PER_1M ` +
+      `(USD per 1M tokens, from the provider's pricing page). With both at 0 the ` +
+      `spend guard cannot protect you.`,
+  );
+}
 
 export const env = {
   ...raw,
