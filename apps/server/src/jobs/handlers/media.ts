@@ -23,7 +23,7 @@ import {
   ttsProvider,
   videoMotionProvider,
 } from "../../providers";
-import { storage } from "../../storage";
+import { extensionForMime, storage } from "../../storage";
 import { BilledFailureError, paidCall, paidCallOnce } from "../../spend";
 import { throwIfCancelled, type HandlerContext, type JobHandler } from "../handler";
 
@@ -47,8 +47,6 @@ async function loadScenes(
   return db.select().from(scenes).where(scope).orderBy(asc(scenes.order));
 }
 
-/** Extensions by kind, so storage keys describe their own contents. */
-const EXTENSION = { voice: "wav", image: "svg", music: "wav", video: "mp4" } as const;
 
 // --- Step 8: voice --------------------------------------------------------
 
@@ -103,7 +101,7 @@ export const voiceHandler: JobHandler = async ({
       run: async (idempotencyKey) => {
         const tts = await provider.synthesize(request, { idempotencyKey });
         try {
-          const key = `projects/${projectId}/scenes/${scene.id}/voice/${token()}.wav`;
+          const key = `projects/${projectId}/scenes/${scene.id}/voice/${token()}.${extensionForMime(tts.mimeType, "wav")}`;
           await storage.put(key, tts.audio, { contentType: tts.mimeType });
 
           await addAsset({
@@ -222,7 +220,7 @@ export const visualsHandler: JobHandler = async ({
         run: async (idempotencyKey) => {
           const image = await provider.generate(request, { idempotencyKey });
           try {
-            const key = `projects/${projectId}/scenes/${scene.id}/image/${token()}.${EXTENSION.image}`;
+            const key = `projects/${projectId}/scenes/${scene.id}/image/${token()}.${extensionForMime(image.mimeType, "png")}`;
             await storage.put(key, image.image, { contentType: image.mimeType });
 
             const row = await addAsset({
@@ -333,7 +331,7 @@ export const musicHandler: JobHandler = async ({
 
   await reportProgress(70);
 
-  const key = `projects/${projectId}/music/${token()}.${EXTENSION.music}`;
+  const key = `projects/${projectId}/music/${token()}.${extensionForMime(result.mimeType, "wav")}`;
   await storage.put(key, result.audio, { contentType: result.mimeType });
 
   await addAsset({
@@ -446,7 +444,7 @@ export const videoHandler: JobHandler = async ({
       run: async (idempotencyKey) => {
         const motion = await provider.animate(request, { idempotencyKey });
         try {
-          const key = `projects/${projectId}/scenes/${scene.id}/video/${token()}.mp4`;
+          const key = `projects/${projectId}/scenes/${scene.id}/video/${token()}.${extensionForMime(motion.mimeType, "mp4")}`;
           await storage.put(key, motion.video, { contentType: motion.mimeType });
 
           await addAsset({

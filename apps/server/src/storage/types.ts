@@ -79,6 +79,9 @@ export function contentTypeFor(key: string): string {
       return "audio/wav";
     case "m4a":
       return "audio/mp4";
+    case "ogg":
+    case "opus":
+      return "audio/ogg";
     case "srt":
       return "application/x-subrip";
     case "vtt":
@@ -90,6 +93,47 @@ export function contentTypeFor(key: string): string {
     case "txt":
     default:
       return "text/plain; charset=utf-8";
+  }
+}
+
+/**
+ * The file extension a key should use for a given content type: the reverse of
+ * `contentTypeFor`. Files are served with a type guessed from their extension,
+ * so saving MP3 audio as ".wav" (or a PNG as ".svg") would serve it with the
+ * wrong type and the browser would refuse to play or draw it.
+ */
+export function extensionForMime(mimeType: string, fallback: string): string {
+  const base = (mimeType.split(";")[0] ?? "").trim().toLowerCase();
+  switch (base) {
+    case "audio/mpeg":
+    case "audio/mp3":
+      return "mp3";
+    case "audio/wav":
+    case "audio/x-wav":
+    case "audio/wave":
+      return "wav";
+    case "audio/mp4":
+    case "audio/aac":
+      return "m4a";
+    case "audio/ogg":
+      return "ogg";
+    case "image/png":
+      return "png";
+    case "image/jpeg":
+    case "image/jpg":
+      return "jpg";
+    case "image/webp":
+      return "webp";
+    case "image/gif":
+      return "gif";
+    case "image/svg+xml":
+      return "svg";
+    case "video/mp4":
+      return "mp4";
+    case "video/webm":
+      return "webm";
+    default:
+      return fallback;
   }
 }
 

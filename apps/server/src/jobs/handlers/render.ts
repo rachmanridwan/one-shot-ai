@@ -12,6 +12,9 @@ import { throwIfCancelled, type JobHandler } from "../handler";
 
 const log = createLogger("job:render");
 
+/** Media links given to the renderer stay valid this long (6 hours). */
+const RENDER_URL_TTL_SECONDS = 6 * 60 * 60;
+
 const renderInputSchema = z
   .object({
     /** Fully resolved composition input. */
@@ -44,7 +47,9 @@ export const renderHandler: JobHandler = async ({
 
   const videoProps =
     input.videoProps ??
-    (await buildVideoProps(targetProjectId ?? ""));
+    // Links built here are used by Chromium for the whole render, which can take
+    // a long time on a 3-5 minute video; the 1-hour default could expire mid-render.
+    (await buildVideoProps(targetProjectId ?? "", { urlTtlSeconds: RENDER_URL_TTL_SECONDS }));
 
   await ensureBrowserOnce();
   await reportProgress(5);

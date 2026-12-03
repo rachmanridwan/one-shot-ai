@@ -23,7 +23,23 @@ import { storage } from "../storage";
 
 const MOTIONS = ["zoom_in", "pan_right", "zoom_out", "pan_left"] as const;
 
-export async function buildVideoProps(projectId: string): Promise<VideoProps> {
+export interface BuildVideoPropsOptions {
+  /**
+   * How long the signed media links stay valid. The browser preview is fine with
+   * the default (1 hour). A render must pass much longer: it may wait in the queue
+   * and then run for many minutes, and a link that expires mid-render makes
+   * Chromium fail to load an image or the audio.
+   */
+  urlTtlSeconds?: number;
+}
+
+export async function buildVideoProps(
+  projectId: string,
+  options: BuildVideoPropsOptions = {},
+): Promise<VideoProps> {
+  const urlOptions = options.urlTtlSeconds ? { expiresInSeconds: options.urlTtlSeconds } : undefined;
+  const mediaUrl = (key: string) => storage.url(key, urlOptions);
+
   const workspace = await loadWorkspace(projectId);
   if (!workspace) throw new Error(`project ${projectId} not found`);
   if (workspace.scenes.length === 0) {
@@ -74,9 +90,9 @@ export async function buildVideoProps(projectId: string): Promise<VideoProps> {
       durationInSeconds: Math.max(0.5, Math.round(seconds * 10) / 10),
       narration: scene.narration,
       onScreenText: scene.onScreenText,
-      visualUrl: picked?.image ? await storage.url(picked.image.storageKey) : null,
-      clipUrl: picked?.video ? await storage.url(picked.video.storageKey) : null,
-      audioUrl: picked?.voice ? await storage.url(picked.voice.storageKey) : null,
+      visualUrl: picked?.image ? await mediaUrl(picked.image.storageKey) : null,
+      clipUrl: picked?.video ? await mediaUrl(picked.video.storageKey) : null,
+      audioUrl: picked?.voice ? await mediaUrl(picked.voice.storageKey) : null,
       words,
       motion: MOTIONS[index % MOTIONS.length] ?? "zoom_in",
     });
@@ -89,7 +105,7 @@ export async function buildVideoProps(projectId: string): Promise<VideoProps> {
       ...preset.theme,
       fontUrl: null,
     },
-    musicUrl: musicKey ? await storage.url(musicKey) : null,
+    musicUrl: musicKey ? await mediaUrl(musicKey) : null,
     musicVolume: musicVolume ?? 0.12,
     showSafeArea: false,
   });
