@@ -3,6 +3,14 @@ import { sql } from "drizzle-orm";
 import { db } from "../db/client";
 import { env } from "../env";
 import {
+  cancelJob,
+  completeJob,
+  failJob,
+  getJob,
+  isCancelled,
+  markJobActive,
+} from "../jobs/store";
+import {
   BilledFailureError,
   BudgetExceededError,
   idempotencyKey,
@@ -312,6 +320,34 @@ async function main(): Promise<void> {
       );
     } finally {
       await dropProject(onceProjectId);
+    }
+
+    // 9. Cancelling really sticks: it cannot be overwritten or restarted.
+    const cancelProjectId = await makeProject(`spend selftest cancel ${new Date().toISOString()}`);
+    try {
+      const cancelJobRow = await db.execute<{ id: string }>(sql`
+        insert into jobs (type, project_id) values ('tts', ${cancelProjectId}) returning id
+      `);
+      const cancelJobId = cancelJobRow.rows[0]?.id;
+      if (!cancelJobId) throw new Error("could not create a test job");
+
+      check("a fresh job is not cancelled", !(await isCancelled(cancelJobId)));
+      await cancelJob(cancelJobId);
+      check("a cancelled job reports cancelled", await isCancelled(cancelJobId));
+
+      await completeJob(cancelJobId, { done: true });
+      await failJob(cancelJobId, "late failure");
+      const afterLate = await getJob(cancelJobId);
+      check(
+        "completing or failing a cancelled job does not overwrite it",
+        afterLate?.status === "cancelled",
+        `status=${afterLate?.status}`,
+      );
+
+      const reactivated = await markJobActive(cancelJobId);
+      check("a cancelled job cannot be started again", reactivated === undefined);
+    } finally {
+      await dropProject(cancelProjectId);
     }
   } finally {
     await dropProject(projectId);

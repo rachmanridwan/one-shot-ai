@@ -1,5 +1,5 @@
 import type { JobStatus, JobType } from "@cg/shared";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { db } from "../db/client";
 import { jobs, type JobInsert, type JobRow } from "../db/schema";
 
@@ -50,7 +50,8 @@ export async function markJobActive(id: string): Promise<JobRow | undefined> {
       progress: 0,
       error: null,
     })
-    .where(eq(jobs.id, id))
+    // A cancelled job must stay cancelled even if the queue hands it out again.
+    .where(and(eq(jobs.id, id), ne(jobs.status, "cancelled")))
     .returning();
   return row;
 }
@@ -85,7 +86,8 @@ export async function completeJob(
       finishedAt: new Date(),
       error: null,
     })
-    .where(eq(jobs.id, id));
+    // Never overwrite a cancellation with "completed".
+    .where(and(eq(jobs.id, id), ne(jobs.status, "cancelled")));
 }
 
 export async function failJob(id: string, error: string): Promise<void> {
@@ -96,7 +98,7 @@ export async function failJob(id: string, error: string): Promise<void> {
       error,
       finishedAt: new Date(),
     })
-    .where(eq(jobs.id, id));
+    .where(and(eq(jobs.id, id), ne(jobs.status, "cancelled")));
 }
 
 /**
@@ -117,6 +119,16 @@ export async function cancelJob(id: string): Promise<JobRow | undefined> {
     .where(eq(jobs.id, id))
     .returning();
   return row;
+}
+
+/** True once the user has cancelled this job. Handlers check it between paid calls. */
+export async function isCancelled(id: string): Promise<boolean> {
+  const [row] = await db
+    .select({ status: jobs.status })
+    .from(jobs)
+    .where(eq(jobs.id, id))
+    .limit(1);
+  return row?.status === "cancelled";
 }
 
 export async function getJob(id: string): Promise<JobRow | undefined> {

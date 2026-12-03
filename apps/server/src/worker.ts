@@ -1,7 +1,7 @@
 import type { Job, JobResult } from "pg-boss";
 import { ensurePresets } from "./data/presets";
 import { closeDb } from "./db/client";
-import type { JobHandler } from "./jobs/handler";
+import { CancelledError, type JobHandler } from "./jobs/handler";
 import { HANDLERS } from "./jobs/handlers";
 import {
   QUEUES,
@@ -45,6 +45,11 @@ async function runOne(
 
   try {
     const row = await markJobActive(dbJobId);
+    if (!row) {
+      // Cancelled (or deleted) while it sat in the queue: do nothing, never retry.
+      log.info(`${queue} job ${dbJobId} was cancelled before it started`);
+      return { id: job.id, status: "completed", output: { cancelled: true } };
+    }
 
     const output = await handler({
       dbJobId,
@@ -58,6 +63,13 @@ async function runOne(
     log.info(`${queue} job ${dbJobId} completed`);
     return { id: job.id, status: "completed", output: output ?? null };
   } catch (error) {
+    if (error instanceof CancelledError) {
+      // The row already says "cancelled"; hand the queue a final result so it
+      // does not retry, and leave the row alone.
+      log.info(`${queue} job ${dbJobId} cancelled, stopped`);
+      return { id: job.id, status: "completed", output: { cancelled: true } };
+    }
+
     const message = error instanceof Error ? error.message : String(error);
     log.error(`${queue} job ${dbJobId} failed: ${message}`);
 

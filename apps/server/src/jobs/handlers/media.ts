@@ -25,7 +25,7 @@ import {
 } from "../../providers";
 import { storage } from "../../storage";
 import { BilledFailureError, paidCall, paidCallOnce } from "../../spend";
-import type { HandlerContext, JobHandler } from "../handler";
+import { throwIfCancelled, type HandlerContext, type JobHandler } from "../handler";
 
 const log = createLogger("job:media");
 
@@ -81,6 +81,7 @@ export const voiceHandler: JobHandler = async ({
   const usages: Usage[] = [];
 
   for (const [index, scene] of targets.entries()) {
+    await throwIfCancelled(dbJobId);
     if (!scene.narration.trim()) continue;
 
     const request = {
@@ -199,6 +200,7 @@ export const visualsHandler: JobHandler = async ({
     const created: string[] = [];
 
     for (let variant = 0; variant < input.variants; variant += 1) {
+      await throwIfCancelled(dbJobId);
       // The salt is this job's id: a retry of the same job reproduces the same
       // picture, while pressing regenerate (a new job) gives genuinely new art.
       const request = {
@@ -315,6 +317,8 @@ export const musicHandler: JobHandler = async ({
     mood: input.mood ?? "ambient",
   };
 
+  await throwIfCancelled(dbJobId);
+
   const { data: result } = await paidCall({
     capability: "music",
     projectId,
@@ -420,6 +424,7 @@ export const videoHandler: JobHandler = async ({
   let totalMs = 0;
 
   for (const [index, scene] of work.entries()) {
+    await throwIfCancelled(dbJobId);
     const image = imageByScene.get(scene.id);
     if (!image) continue;
 

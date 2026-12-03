@@ -26,7 +26,7 @@ import { createLogger } from "../../logger";
 import { buildCall } from "../../prompts";
 import { llmProvider } from "../../providers";
 import { paidCall } from "../../spend";
-import type { JobHandler } from "../handler";
+import { throwIfCancelled, type JobHandler } from "../handler";
 
 const log = createLogger("job:llm");
 
@@ -70,6 +70,7 @@ export const llmHandler: JobHandler = async ({
   const estimatedUsd = provider.estimateUsd?.(call) ?? 0;
 
   await reportProgress(35);
+  await throwIfCancelled(dbJobId);
 
   /**
    * Every paid call is wrapped: budget reserved before it leaves, key derived

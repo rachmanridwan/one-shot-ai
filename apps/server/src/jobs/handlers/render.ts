@@ -8,7 +8,7 @@ import { createLogger } from "../../logger";
 import { storage, storageKeys } from "../../storage";
 import { ensureBrowserOnce, getServeUrl } from "../../render/bundle";
 import { buildVideoProps } from "../../render/buildVideoProps";
-import type { JobHandler } from "../handler";
+import { throwIfCancelled, type JobHandler } from "../handler";
 
 const log = createLogger("job:render");
 
@@ -38,6 +38,9 @@ export const renderHandler: JobHandler = async ({
 }) => {
   const input = renderInputSchema.parse(data);
   const targetProjectId = input.projectId ?? projectId;
+
+  // Rendering is local (it costs time, not money), so only a pre-check here.
+  await throwIfCancelled(dbJobId);
 
   const videoProps =
     input.videoProps ??
