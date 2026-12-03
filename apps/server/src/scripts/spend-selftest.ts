@@ -2,7 +2,13 @@ import type { Usage } from "@cg/shared";
 import { sql } from "drizzle-orm";
 import { db } from "../db/client";
 import { env } from "../env";
-import { BudgetExceededError, idempotencyKey, paidCall, spentUsd } from "../spend";
+import {
+  BilledFailureError,
+  BudgetExceededError,
+  idempotencyKey,
+  paidCall,
+  spentUsd,
+} from "../spend";
 
 /**
  * Self-test for the spend guard.
@@ -216,6 +222,47 @@ async function main(): Promise<void> {
       );
     } finally {
       await dropProject(retryProjectId);
+    }
+
+    // 7. A call the vendor billed but whose reply was unusable still counts.
+    const billedProjectId = await makeProject(`spend selftest billed ${new Date().toISOString()}`);
+    try {
+      let billedThrew = false;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          await paidCall({
+            capability: "llm",
+            projectId: billedProjectId,
+            jobId: null,
+            discriminator: `bad-json-${attempt}`,
+            estimatedUsd: 0.05,
+            run: async () => {
+              throw new BilledFailureError("reply did not match the expected format", usage(0.04));
+            },
+          });
+        } catch (error) {
+          billedThrew = error instanceof BilledFailureError;
+        }
+      }
+      check("billed failure surfaces its error", billedThrew);
+      const billedSpend = await spentUsd(billedProjectId);
+      check(
+        "billed failures are counted against the budget",
+        Math.abs(billedSpend - 0.12) < 1e-9,
+        `spent=$${billedSpend}, expected $0.12 for three billed $0.04 failures`,
+      );
+      const billedRows = await db.execute<{ status: string; actual: number }>(sql`
+        select status, coalesce(actual_usd, -1) as actual from paid_requests
+        where project_id = ${billedProjectId}
+      `);
+      check(
+        "billed failure ledger rows keep the actual cost",
+        billedRows.rows.length === 3 &&
+          billedRows.rows.every((row) => row.status === "failed" && Math.abs(row.actual - 0.04) < 1e-9),
+        JSON.stringify(billedRows.rows),
+      );
+    } finally {
+      await dropProject(billedProjectId);
     }
   } finally {
     await dropProject(projectId);

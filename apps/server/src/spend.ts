@@ -50,6 +50,22 @@ export class BudgetExceededError extends Error {
   }
 }
 
+/**
+ * A call that the vendor billed but whose result we could not use — a reply cut
+ * off at the length cap, invalid JSON, output that fails validation. Providers
+ * throw this instead of a plain Error once they know what was billed, so the
+ * cost is recorded against the budget even though the job fails (and retries).
+ */
+export class BilledFailureError extends Error {
+  readonly usage: Usage;
+
+  constructor(message: string, usage: Usage, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = "BilledFailureError";
+    this.usage = usage;
+  }
+}
+
 export interface PaidCallResult<T> {
   data: T;
   usage: Usage;
@@ -157,31 +173,67 @@ export async function paidCall<T>(input: PaidCallInput<T>): Promise<PaidCallResu
   try {
     const { data, usage } = await input.run(key);
 
-    await db.execute(sql`
-      update paid_requests
-         set status = 'succeeded',
-             provider = ${usage.provider},
-             model = ${usage.model},
-             actual_usd = ${usage.costUsd},
-             updated_at = now()
-       where idempotency_key = ${key}
-    `);
-
-    // One usage row per call, written by the thing that made the call.
-    if (input.projectId) {
-      await db.execute(sql`
-        insert into usage_logs
-          (job_id, project_id, provider, model, units, unit_type, cost_usd)
-        values (${input.jobId}, ${input.projectId}, ${usage.provider},
-                ${usage.model}, ${usage.units}, ${usage.unitType}, ${usage.costUsd})
+    // Settling must be atomic. Marking the request `succeeded` removes it from
+    // the "held" total; the usage row is what "committed" counts. If those were
+    // two separate statements, a concurrent reservation landing between them
+    // would see the money in neither bucket and overspend the ceiling.
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`
+        update paid_requests
+           set status = 'succeeded',
+               provider = ${usage.provider},
+               model = ${usage.model},
+               actual_usd = ${usage.costUsd},
+               updated_at = now()
+         where idempotency_key = ${key}
       `);
-    }
+
+      // One usage row per call, written by the thing that made the call.
+      if (input.projectId) {
+        await tx.execute(sql`
+          insert into usage_logs
+            (job_id, project_id, provider, model, units, unit_type, cost_usd)
+          values (${input.jobId}, ${input.projectId}, ${usage.provider},
+                  ${usage.model}, ${usage.units}, ${usage.unitType}, ${usage.costUsd})
+        `);
+      }
+    });
 
     return { data, usage };
   } catch (error) {
-    // A failed call releases its hold. It may still have been billed by the
-    // vendor; if so the true cost is unknowable from here, so the ledger keeps
-    // the estimate and flags the status rather than pretending it was free.
+    if (error instanceof BilledFailureError) {
+      // Billed but unusable: the money is gone, so it counts. Same atomic
+      // settle as the success path, otherwise retries of a bad reply would
+      // each be billed while the budget saw nothing.
+      const usage = error.usage;
+      await db.transaction(async (tx) => {
+        await tx.execute(sql`
+          update paid_requests
+             set status = 'failed',
+                 provider = ${usage.provider},
+                 model = ${usage.model},
+                 actual_usd = ${usage.costUsd},
+                 updated_at = now()
+           where idempotency_key = ${key}
+        `);
+        if (input.projectId) {
+          await tx.execute(sql`
+            insert into usage_logs
+              (job_id, project_id, provider, model, units, unit_type, cost_usd)
+            values (${input.jobId}, ${input.projectId}, ${usage.provider},
+                    ${usage.model}, ${usage.units}, ${usage.unitType}, ${usage.costUsd})
+          `);
+        }
+      });
+      log.warn(
+        `${input.capability} billed $${usage.costUsd.toFixed(5)} but failed: ${error.message}`,
+      );
+      throw error;
+    }
+
+    // A failed call releases its hold. A plain error means the provider could
+    // not tell whether it was billed (network failure, HTTP error before any
+    // work); the ledger keeps the estimate and flags the status.
     await db.execute(sql`
       update paid_requests
          set status = 'failed', updated_at = now()
