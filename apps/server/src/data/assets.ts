@@ -86,6 +86,19 @@ export async function addAsset(input: AddAssetInput): Promise<AssetRow> {
   return row;
 }
 
+/**
+ * Which versions to delete: everything beyond the newest `keep`, EXCEPT the one
+ * in use. Rows must be sorted newest first. The selected version has to survive
+ * even when it is old: pick an older image, regenerate other candidates, and a
+ * plain "keep the 5 newest" would delete the picture the video is using.
+ */
+export function versionsToPrune<T extends { isSelected: boolean }>(
+  rowsNewestFirst: T[],
+  keep: number,
+): T[] {
+  return rowsNewestFirst.slice(keep).filter((row) => !row.isSelected);
+}
+
 /** Deletes versions beyond the retention window, files included. */
 async function pruneVersions(
   projectId: string,
@@ -97,12 +110,12 @@ async function pruneVersions(
     : and(eq(assets.projectId, projectId), isNull(assets.sceneId), eq(assets.kind, kind));
 
   const rows = await db
-    .select({ id: assets.id, storageKey: assets.storageKey })
+    .select({ id: assets.id, storageKey: assets.storageKey, isSelected: assets.isSelected })
     .from(assets)
     .where(scope)
     .orderBy(desc(assets.version));
 
-  const doomed = rows.slice(MAX_VERSIONS);
+  const doomed = versionsToPrune(rows, MAX_VERSIONS);
   if (doomed.length === 0) return;
 
   await db.delete(assets).where(inArray(assets.id, doomed.map((row) => row.id)));

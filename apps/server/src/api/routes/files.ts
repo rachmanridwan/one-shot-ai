@@ -1,6 +1,7 @@
 import { Readable } from "node:stream";
 import { Hono } from "hono";
 import { storage, verifyStorageSignature } from "../../storage";
+import { parseByteRange } from "../../storage/range";
 
 export const fileRoutes = new Hono();
 
@@ -50,24 +51,14 @@ fileRoutes.get("/*", async (c) => {
     });
   }
 
-  const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
-  if (!match) {
+  const parsed = parseByteRange(rangeHeader, info.bytes);
+  if (parsed.kind === "unsatisfiable") {
     return new Response("invalid range", {
       status: 416,
       headers: { "Content-Range": `bytes */${info.bytes}` },
     });
   }
-
-  const [, rawStart, rawEnd] = match;
-  const start = rawStart ? Number(rawStart) : 0;
-  const end = rawEnd ? Math.min(Number(rawEnd), info.bytes - 1) : info.bytes - 1;
-
-  if (Number.isNaN(start) || Number.isNaN(end) || start > end) {
-    return new Response("invalid range", {
-      status: 416,
-      headers: { "Content-Range": `bytes */${info.bytes}` },
-    });
-  }
+  const { start, end } = parsed;
 
   return new Response(
     Readable.toWeb(storage.readStream(key, { start, end })) as ReadableStream,
