@@ -1,6 +1,8 @@
 import type { Usage } from "@cg/shared";
 import { env } from "../env";
 import { createLogger } from "../logger";
+import { BilledFailureError } from "../spend";
+import type { CallOptions } from "./types";
 
 const log = createLogger("video:higgsfield");
 
@@ -86,7 +88,7 @@ export class HiggsfieldVideoProvider {
     return env.HIGGSFIELD_COST_PER_GENERATION;
   }
 
-  async animate(request: MotionRequest): Promise<MotionResult> {
+  async animate(request: MotionRequest, options?: CallOptions): Promise<MotionResult> {
     if (!env.HIGGSFIELD_KEY_ID || !env.HIGGSFIELD_KEY_SECRET) {
       throw new Error(
         "HIGGSFIELD_KEY_ID / HIGGSFIELD_KEY_SECRET are empty. Add them, or set VIDEO_MOTION=off.",
@@ -100,7 +102,10 @@ export class HiggsfieldVideoProvider {
       headers: {
         authorization,
         "content-type": "application/json",
-        "idempotency-key": `cg-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+        // Stable across retries of the same scene (derived from job + scene). A
+        // random key per call, as before, could never de-duplicate a retry.
+        "idempotency-key":
+          options?.idempotencyKey ?? `cg-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
       },
       body: JSON.stringify({
         image_url: request.imageUrl,
@@ -129,32 +134,40 @@ export class HiggsfieldVideoProvider {
       : `${API_BASE}${statusPath.startsWith("/") ? "" : "/"}${statusPath}`;
 
     const payload = await this.poll(statusUrl, authorization);
+
+    // The generation finished, so it was billed. A missing URL or a failed
+    // download below must still count against the budget.
+    const seconds = Math.max(4, Math.round(request.seconds));
+    const usage: Usage = {
+      provider: this.name,
+      model: env.HIGGSFIELD_ENDPOINT,
+      units: seconds,
+      unitType: "seconds",
+      costUsd: env.HIGGSFIELD_COST_PER_GENERATION,
+    };
+
     const videoUrl = extractVideoUrl(payload);
     if (!videoUrl) {
-      throw new Error(
+      throw new BilledFailureError(
         `higgsfield finished but no video URL was found in the response: ${JSON.stringify(payload).slice(0, 300)}`,
+        usage,
       );
     }
 
     const videoResponse = await fetch(videoUrl);
     if (!videoResponse.ok) {
-      throw new Error(`could not download generated clip (${videoResponse.status})`);
+      throw new BilledFailureError(
+        `could not download generated clip (${videoResponse.status})`,
+        usage,
+      );
     }
     const video = Buffer.from(await videoResponse.arrayBuffer());
-
-    const seconds = Math.max(4, Math.round(request.seconds));
 
     return {
       video,
       mimeType: videoResponse.headers.get("content-type") ?? "video/mp4",
       durationMs: seconds * 1000,
-      usage: {
-        provider: this.name,
-        model: env.HIGGSFIELD_ENDPOINT,
-        units: seconds,
-        unitType: "seconds",
-        costUsd: env.HIGGSFIELD_COST_PER_GENERATION,
-      },
+      usage,
     };
   }
 

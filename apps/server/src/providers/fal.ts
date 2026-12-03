@@ -2,6 +2,7 @@ import type { Usage } from "@cg/shared";
 import { env } from "../env";
 import { createLogger } from "../logger";
 import { dimensionsForRatio } from "../media/svg";
+import { BilledFailureError } from "../spend";
 import type { ImageProvider, ImageRequest, ImageResult } from "./image";
 import type { CallOptions } from "./types";
 
@@ -119,35 +120,46 @@ export class FalImageProvider implements ImageProvider {
 
     await this.waitForCompletion(queued.status_url);
 
-    const resultResponse = await fetch(queued.response_url, {
-      headers: { authorization: `Key ${env.FAL_KEY}` },
-    });
-    if (!resultResponse.ok) {
-      throw new Error(`fal result failed ${resultResponse.status}`);
-    }
-
-    const result = (await resultResponse.json()) as ResultResponse;
-    const first = result.images?.[0];
-    if (!first?.url) {
-      throw new Error("fal returned no image");
-    }
-
-    const imageResponse = await fetch(first.url);
-    if (!imageResponse.ok) {
-      throw new Error(`could not download generated image (${imageResponse.status})`);
-    }
-
-    const image = Buffer.from(await imageResponse.arrayBuffer());
-    const megapixels = ((first.width ?? width) * (first.height ?? height)) / 1_000_000;
+    // From here the generation finished, so fal has billed it. Anything that
+    // fails below (fetching the result, downloading the picture) must still count
+    // against the budget, so the cost is worked out first.
     const perMegapixel = this.perMegapixelUsd();
-
-    const usage: Usage = {
+    const billed = (megapixels: number): Usage => ({
       provider: this.name,
       model,
       units: Number(megapixels.toFixed(2)),
       unitType: "images",
       costUsd: Number((megapixels * perMegapixel).toFixed(6)),
-    };
+    });
+    const requestedMegapixels = (width * height) / 1_000_000;
+
+    const resultResponse = await fetch(queued.response_url, {
+      headers: { authorization: `Key ${env.FAL_KEY}` },
+    });
+    if (!resultResponse.ok) {
+      throw new BilledFailureError(
+        `fal result failed ${resultResponse.status}`,
+        billed(requestedMegapixels),
+      );
+    }
+
+    const result = (await resultResponse.json()) as ResultResponse;
+    const first = result.images?.[0];
+    if (!first?.url) {
+      throw new BilledFailureError("fal returned no image", billed(requestedMegapixels));
+    }
+
+    const imageResponse = await fetch(first.url);
+    if (!imageResponse.ok) {
+      throw new BilledFailureError(
+        `could not download generated image (${imageResponse.status})`,
+        billed(requestedMegapixels),
+      );
+    }
+
+    const image = Buffer.from(await imageResponse.arrayBuffer());
+    const megapixels = ((first.width ?? width) * (first.height ?? height)) / 1_000_000;
+    const usage = billed(megapixels);
 
     log.debug(`${model} → ${width}x${height} in ${image.length}B`);
 

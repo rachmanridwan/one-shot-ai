@@ -438,8 +438,8 @@ export const videoHandler: JobHandler = async ({
       jobId: dbJobId,
       discriminator: scene.id,
       estimatedUsd: provider.estimateUsd(request),
-      run: async () => {
-        const motion = await provider.animate(request);
+      run: async (idempotencyKey) => {
+        const motion = await provider.animate(request, { idempotencyKey });
         try {
           const key = `projects/${projectId}/scenes/${scene.id}/video/${token()}.mp4`;
           await storage.put(key, motion.video, { contentType: motion.mimeType });

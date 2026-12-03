@@ -1,6 +1,7 @@
 import type { Language, Usage, WordTiming } from "@cg/shared";
 import { env } from "../env";
 import { createLogger } from "../logger";
+import { BilledFailureError } from "../spend";
 import type { TtsProvider, TtsRequest, TtsResult } from "./tts";
 import type { CallOptions } from "./types";
 
@@ -127,9 +128,21 @@ export class ElevenLabsTtsProvider implements TtsProvider {
         throw new Error(`elevenlabs returned ${response.status}: ${body.slice(0, 300)}`);
       }
 
+      // The request was answered, so it was billed per character. Work the cost
+      // out first: if the reply turns out to be unusable the money still counts.
+      const usage: Usage = {
+        provider: this.name,
+        model: `${env.ELEVENLABS_MODEL_ID}:${voiceId}`,
+        units: request.text.length,
+        unitType: "characters",
+        costUsd: Number(
+          ((request.text.length / 1000) * env.ELEVENLABS_COST_PER_1K_CHARS).toFixed(6),
+        ),
+      };
+
       const payload = (await response.json()) as TimestampsResponse;
       if (!payload.audio_base64) {
-        throw new Error("elevenlabs returned no audio");
+        throw new BilledFailureError("elevenlabs returned no audio", usage);
       }
 
       const audio = Buffer.from(payload.audio_base64, "base64");
@@ -138,16 +151,21 @@ export class ElevenLabsTtsProvider implements TtsProvider {
       // spoke the text (number expansion, abbreviations), which is what the
       // captions must line up with.
       const alignment = payload.normalized_alignment ?? payload.alignment ?? null;
-      const words = alignment ? wordsFromAlignment(alignment) : [];
       const durationMs = alignment ? lastEndMs(alignment) : 0;
 
-      if (!alignment) {
-        log.warn("no alignment returned; captions will have no word timings");
+      // Without timings the scene would get a length of 0 (bumped to 0.5s) and the
+      // narration would be cut off in the video. Fail loudly instead: the audio is
+      // paid for, so the cost is recorded, and the job can be retried or the model
+      // changed.
+      if (!alignment || durationMs <= 0) {
+        throw new BilledFailureError(
+          "elevenlabs returned no word timings for this audio. Karaoke captions and " +
+            "scene length need them; check the model supports /with-timestamps.",
+          usage,
+        );
       }
 
-      const costUsd =
-        (request.text.length / 1000) * env.ELEVENLABS_COST_PER_1K_CHARS;
-
+      const words = wordsFromAlignment(alignment);
       log.debug(`${request.text.length} chars → ${durationMs}ms, ${words.length} words`);
 
       return {
@@ -155,13 +173,7 @@ export class ElevenLabsTtsProvider implements TtsProvider {
         mimeType: mimeTypeFor(env.ELEVENLABS_OUTPUT_FORMAT),
         words,
         durationMs,
-        usage: {
-          provider: this.name,
-          model: `${env.ELEVENLABS_MODEL_ID}:${voiceId}`,
-          units: request.text.length,
-          unitType: "characters",
-          costUsd: Number(costUsd.toFixed(6)),
-        },
+        usage,
       } satisfies TtsResult;
     } finally {
       clearTimeout(timeout);
