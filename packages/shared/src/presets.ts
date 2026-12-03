@@ -24,6 +24,12 @@ export interface StylePreset {
   description: string;
   tone: string;
   musicMood: string;
+  /**
+   * One sentence of art direction, in English, appended to every scene's image
+   * prompt. Scenes are generated independently, so this shared sentence is what
+   * gives them one consistent look instead of eleven unrelated styles.
+   */
+  imageStyle: string;
   theme: PresetTheme;
 }
 
@@ -34,6 +40,8 @@ export const STYLE_PRESETS: readonly StylePreset[] = [
     description: "Near-black, high contrast, one warm accent. The default.",
     tone: "calm, factual",
     musicMood: "ambient",
+    imageStyle:
+      "cinematic photography, moody low-key lighting, near-black background with a single warm orange accent light, shallow depth of field, high contrast, no text, no watermark",
     theme: {
       fontFamily: "Inter",
       background: "#0b0b0f",
@@ -49,6 +57,8 @@ export const STYLE_PRESETS: readonly StylePreset[] = [
     description: "Off-white type on deep umber. Reads like a magazine, not an app.",
     tone: "considered, narrative",
     musicMood: "lo-fi",
+    imageStyle:
+      "editorial documentary photography, warm natural light, muted earthy palette of umber and cream, soft film grain, candid composition, no text, no watermark",
     theme: {
       fontFamily: "Inter",
       background: "#14100c",
@@ -64,6 +74,8 @@ export const STYLE_PRESETS: readonly StylePreset[] = [
     description: "Cold blue-black with a cyan accent. Suits explainers and product.",
     tone: "direct, technical",
     musicMood: "synth",
+    imageStyle:
+      "sleek futuristic digital art, cold blue-black environment with cyan neon glow, clean geometric forms, volumetric light, high detail, no text, no watermark",
     theme: {
       fontFamily: "Inter",
       background: "#05070d",

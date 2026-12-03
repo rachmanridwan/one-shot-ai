@@ -52,7 +52,11 @@ function projectBrief(ctx: PipelineContext): string {
     `Structure: ${spec.structure}`,
     `Platform: ${project.platform}, aspect ${project.aspectRatio}`,
     `Goal: ${project.goal}`,
-    `Language: ${project.language === "id" ? "Bahasa Indonesia" : "English"} — write all output in this language`,
+    `Language: ${project.language === "id" ? "Bahasa Indonesia" : "English"} — write narration, spoken lines, on-screen text, titles, captions and hashtags in this language`,
+    // Visual descriptions become prompts for an image model, which understands
+    // English far better than Indonesian. Only what the viewer hears or reads
+    // is in the project language.
+    `Visual descriptions (visualDesc, visualIdea) are image-generation prompts: always write them in English, whatever the language above`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -83,7 +87,7 @@ Chosen angle: ${context.angle?.text ?? "(none selected)"}
 
 Write 4 hooks. For each:
 - spokenLine: what the viewer hears. Eight words or fewer. No greeting, no "in this video".
-- visualIdea: the first shot, described concretely enough to generate an image prompt from.
+- visualIdea: the first shot, in English, described concretely enough to use as an image prompt.
 - onScreenText: 2–4 uppercase words burned onto the opening frame, or null.`;
       break;
 
@@ -99,7 +103,7 @@ Write the full script as ${spec.scenes[0]}–${spec.scenes[1]} scenes totalling 
 Rules:
 - Scene 1 uses the hook line verbatim as its narration.
 - Each scene's narration is spoken text only — no stage directions, no speaker labels.
-- Each visualDesc is a self-contained image prompt: subject, framing, lighting, style.
+- Each visualDesc is a self-contained image prompt, written in English: subject, framing, lighting. Do not describe an art style; a shared style is added to every scene automatically.
 - onScreenText only where it genuinely helps; otherwise null.
 - estSeconds is that scene's narration length divided by ${WORDS_PER_SECOND}, rounded to one decimal.`;
       break;
@@ -118,7 +122,7 @@ ${(context.scenes ?? [])
 
 Score each criterion 1–10: hook, pacing, clarity, cta${spec.usesChapters ? "" : ", loopability"}.
 Then give up to 4 suggestions. Each suggestion names a criterion, states the specific problem, and gives the replacement text or the exact cut. Set sceneOrder to the 1-based position of the scene it targets, or null.
-Estimate the cost in USD of producing this video with AI image and voice generation at current mid-tier pricing.`;
+Leave costEstimateUsd null; the cost is calculated separately.`;
       break;
 
     case "packaging":

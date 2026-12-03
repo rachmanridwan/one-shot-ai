@@ -1,6 +1,7 @@
 import {
   motionJobInputSchema,
   musicJobInputSchema,
+  presetById,
   visualsJobInputSchema,
   voiceJobInputSchema,
   type MediaJobOutput,
@@ -193,8 +194,13 @@ export const visualsHandler: JobHandler = async ({
   const total = targets.length * input.variants;
   let done = 0;
 
+  // Scenes are drawn independently, so the preset's art-direction sentence is
+  // added to every prompt: it is what keeps the scenes looking like one video.
+  const imageStyle = presetById(project.presetId).imageStyle;
+
   for (const [index, scene] of targets.entries()) {
-    const prompt = scene.visualDesc || scene.narration;
+    const subject = (scene.visualDesc || scene.narration).trim().replace(/[.\s]+$/, "");
+    const prompt = `${subject}. ${imageStyle}`;
     const created: string[] = [];
 
     for (let variant = 0; variant < input.variants; variant += 1) {

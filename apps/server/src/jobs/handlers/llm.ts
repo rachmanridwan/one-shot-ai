@@ -22,6 +22,7 @@ import {
   loadPipelineContext,
   setStaleFlags,
 } from "../../data/workspace";
+import { estimateProductionUsd } from "../../data/costEstimate";
 import { createLogger } from "../../logger";
 import { buildCall } from "../../prompts";
 import { llmProvider } from "../../providers";
@@ -158,6 +159,8 @@ export const llmHandler: JobHandler = async ({
     case "review": {
       const result = await generate((raw) => reviewDraftSchema.parse(raw));
       usage = result.usage;
+      // Computed from our own price settings, never taken from the model's guess.
+      const costEstimateUsd = await estimateProductionUsd(projectId, context);
       const [row] = await db
         .insert(reviews)
         .values({
@@ -165,7 +168,7 @@ export const llmHandler: JobHandler = async ({
           scores: result.data.scores,
           overall: result.data.overall,
           suggestions: result.data.suggestions,
-          costEstimateUsd: result.data.costEstimateUsd,
+          costEstimateUsd,
         })
         .returning();
       items = row ? 1 : 0;
