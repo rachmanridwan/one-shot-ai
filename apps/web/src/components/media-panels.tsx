@@ -1,5 +1,7 @@
 import {
   STYLE_PRESETS,
+  WORDS_PER_SECOND,
+  measureWordsPerSecond,
   type Asset,
   type Scene,
   type Workspace,
@@ -138,6 +140,12 @@ export function VoicePanel({
     (sum, scene) => sum + (scene.actualSeconds ?? 0),
     0,
   );
+  const measured = measureWordsPerSecond(workspace.scenes);
+  // How far the voice is from what the script was written for. Over ~10% off,
+  // the video will miss its target length.
+  const speedGap = measured
+    ? (measured.wordsPerSecond - WORDS_PER_SECOND) / WORDS_PER_SECOND
+    : null;
 
   return (
     <div className="space-y-4">
@@ -160,6 +168,36 @@ export function VoicePanel({
               The composition times itself against this, not against the script
               estimate.
             </p>
+            {measured ? (
+              <>
+                <div className="flex items-baseline justify-between pt-2 text-xs">
+                  <span className="text-muted-foreground">
+                    Measured speaking speed
+                  </span>
+                  <span className="font-mono">
+                    {measured.wordsPerSecond.toFixed(2)} words/s
+                  </span>
+                </div>
+                <p
+                  className={cn(
+                    "text-[11px]",
+                    speedGap !== null && Math.abs(speedGap) > 0.1
+                      ? "text-amber-400"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  Scripts are planned at {WORDS_PER_SECOND} words/s (
+                  {speedGap !== null
+                    ? `${speedGap >= 0 ? "+" : ""}${(speedGap * 100).toFixed(0)}%`
+                    : ""}
+                  ). Based on {measured.scenes} voiced scene
+                  {measured.scenes === 1 ? "" : "s"}.
+                  {speedGap !== null && Math.abs(speedGap) > 0.1
+                    ? " That is more than 10% off, so the video will miss its target length. Update WORDS_PER_SECOND in packages/shared/src/formats.ts."
+                    : ""}
+                </p>
+              </>
+            ) : null}
           </CardContent>
         </Card>
       ) : null}

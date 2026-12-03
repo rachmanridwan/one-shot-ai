@@ -1,14 +1,62 @@
 import type { AspectRatio, DurationFormat, Platform } from "./enums";
 
 /**
+ * How fast the narrator speaks, in words per second. THE ONE NUMBER to change
+ * when calibrating a real voice: every script length target below, the prompts,
+ * the mock generator and the on-screen estimates all derive from it.
+ *
+ * 2.2 words/sec is 132 words per minute, inside the 125–160 range that voice-over
+ * guides quote for English. It is NOT measured for Bahasa Indonesia. To
+ * calibrate: voice a real project with the production voice, read the
+ * "Measured speaking speed" line on the voice step, and put that value here.
+ * `measureWordsPerSecond` computes the same figure from voiced scenes.
+ */
+export const WORDS_PER_SECOND = 2.2;
+
+/** Script length may land this far under / over the exact target (±8%). */
+const WORD_RANGE_SPREAD = 0.08;
+
+/** The word range that should fill `seconds` of narration at the current speed. */
+export function narrationWordRange(seconds: number): readonly [number, number] {
+  const exact = seconds * WORDS_PER_SECOND;
+  return [
+    Math.round(exact * (1 - WORD_RANGE_SPREAD)),
+    Math.round(exact * (1 + WORD_RANGE_SPREAD)),
+  ];
+}
+
+/** Whitespace-separated word count — the same rule everywhere. */
+export function countWords(text: string): number {
+  const trimmed = text.trim();
+  return trimmed ? trimmed.split(/\s+/).length : 0;
+}
+
+/**
+ * Real speaking speed from voiced scenes: total words ÷ total real audio seconds.
+ * Only scenes that already have real audio count, so a half-voiced project
+ * still gives an honest number. Returns null until at least one scene is voiced.
+ */
+export function measureWordsPerSecond(
+  scenes: ReadonlyArray<{ narration: string; actualSeconds: number | null }>,
+): { wordsPerSecond: number; words: number; seconds: number; scenes: number } | null {
+  let words = 0;
+  let seconds = 0;
+  let voiced = 0;
+  for (const scene of scenes) {
+    if (!scene.actualSeconds || scene.actualSeconds <= 0) continue;
+    words += countWords(scene.narration);
+    seconds += scene.actualSeconds;
+    voiced += 1;
+  }
+  if (voiced === 0 || seconds <= 0) return null;
+  return { wordsPerSecond: words / seconds, words, seconds, scenes: voiced };
+}
+
+/**
  * Duration is the spine of the whole app: it sets narration budget, scene count,
  * structure and default aspect ratio. Kept as data so prompts, validation and
  * UI all read the same numbers instead of hardcoding them in three places.
- *
- * Word counts come from the PRD, measured at ~2.3 spoken words/sec in Bahasa
- * Indonesia and English (both land close enough at that rate).
  */
-export const WORDS_PER_SECOND = 2.3;
 
 export interface FormatSpec {
   readonly format: DurationFormat;
@@ -31,7 +79,7 @@ export const FORMAT_SPECS: Readonly<Record<DurationFormat, FormatSpec>> = {
     format: "15s",
     label: "15 seconds",
     seconds: 15,
-    narrationWords: [30, 40],
+    narrationWords: narrationWordRange(15),
     scenes: [3, 5],
     structure: "Hook → payoff",
     defaultPlatforms: ["tiktok", "reels", "shorts"],
@@ -42,7 +90,7 @@ export const FORMAT_SPECS: Readonly<Record<DurationFormat, FormatSpec>> = {
     format: "30s",
     label: "30 seconds",
     seconds: 30,
-    narrationWords: [60, 70],
+    narrationWords: narrationWordRange(30),
     scenes: [5, 8],
     structure: "Hook → 1–2 points → CTA",
     defaultPlatforms: ["tiktok", "reels", "shorts"],
@@ -53,7 +101,7 @@ export const FORMAT_SPECS: Readonly<Record<DurationFormat, FormatSpec>> = {
     format: "60s",
     label: "60 seconds",
     seconds: 60,
-    narrationWords: [120, 140],
+    narrationWords: narrationWordRange(60),
     scenes: [8, 14],
     structure: "Hook → 3 points → CTA",
     defaultPlatforms: ["tiktok", "reels", "shorts", "facebook"],
@@ -64,7 +112,7 @@ export const FORMAT_SPECS: Readonly<Record<DurationFormat, FormatSpec>> = {
     format: "3m",
     label: "3 minutes",
     seconds: 180,
-    narrationWords: [380, 420],
+    narrationWords: narrationWordRange(180),
     scenes: [25, 40],
     structure: "Intro → 3–4 chapters → outro",
     defaultPlatforms: ["youtube", "facebook"],
@@ -75,7 +123,7 @@ export const FORMAT_SPECS: Readonly<Record<DurationFormat, FormatSpec>> = {
     format: "5m",
     label: "5 minutes",
     seconds: 300,
-    narrationWords: [650, 700],
+    narrationWords: narrationWordRange(300),
     scenes: [40, 60],
     structure: "Intro → 4–6 chapters → outro",
     defaultPlatforms: ["youtube"],

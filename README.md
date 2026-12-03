@@ -8,21 +8,28 @@ Single-user, self-hosted. One project holds one video.
 
 ---
 
-## Status: Phase 0 complete
+## Status: full flow on mock providers; real providers unverified
 
-The plumbing is real and verified end to end. What works today:
+The whole 11-step flow (angles → hooks → script → review → packaging → presets → voice →
+visuals → music → export) is built and runs end to end on deterministic **mock** providers.
+What works today:
 
-- Project records (topic, duration, platform, aspect, language, mode) persisted in Postgres.
-- One shared Zod schema package that the API, the editor and the Remotion composition all
-  validate against.
-- A Postgres-backed job queue (pg-boss, no Redis) with per-queue concurrency and retries.
+- Project records, the guided 11-step UI, and a shared Zod schema package that the API,
+  the editor and the Remotion composition all validate against.
+- A Postgres-backed job queue (pg-boss, no Redis) with 7 queues, per-queue concurrency
+  and retries.
 - Storage behind a `StorageAdapter` with signed, time-limited URLs and HTTP Range support.
-- A working Remotion render: the same composition that plays in the browser Player
-  exports to a 1080×1920 H.264 MP4 in the worker.
+- One Remotion composition that plays in the browser Player and exports to a
+  1080×1920 H.264 MP4 in the worker.
 - Live job progress over SSE.
+- A spend guard (`apps/server/src/spend.ts`): per-project USD ceiling
+  (`VIDEO_BUDGET_USD`), idempotency keys and a ledger. Check it with `pnpm spend:selftest`.
 
-Not built yet: steps 2–11 of the flow (angles, hooks, script, review, packaging, presets,
-voice, visuals, music, export UI). Those are Phases 1–4.
+**Not verified:** the OpenAI, ElevenLabs, fal and Higgsfield adapters compile but have
+never been called against a real endpoint; treat their field names as unconfirmed. Music
+has no real provider yet. The words-per-second constant (`WORDS_PER_SECOND`) has not been
+calibrated against a production voice. See `docs/NEXT-SESSION-HANDOFF.md` for the task
+queue.
 
 ## Stack
 
@@ -97,6 +104,17 @@ AUTH_PASSWORD=choose-something AUTH_SECRET=$(openssl rand -hex 32) docker compos
 Four services: `postgres`, a one-shot `migrate`, `server`, `worker`. Storage is a shared
 volume because the API serves the files the worker writes.
 
+### Windows notes
+
+Tested on Windows 11 with Node 22 and Docker Desktop.
+
+- `corepack enable` needs admin rights under `C:\Program Files\nodejs`. Without them, use
+  `npm install -g pnpm@12.15.0` (the version pinned in `package.json`) and make sure
+  `%APPDATA%\npm` is on your PATH.
+- Run Postgres with `docker compose up -d postgres` (start Docker Desktop first). It listens
+  on **5433**, so use `DATABASE_URL=postgres://cg:cg@localhost:5433/content_generator`.
+- `TTS_PROVIDER=say` is macOS-only; use `mock` or `elevenlabs`.
+
 ## Commands
 
 | Command | What it does |
@@ -144,6 +162,11 @@ vs plain captions, and safe-area guides.
 
 ## Decisions worth knowing
 
+- **One speaking-speed number.** `WORDS_PER_SECOND` in `packages/shared/src/formats.ts`
+  (currently 2.2, a guess for Bahasa Indonesia) drives the script length targets, the
+  prompts and the on-screen estimates. After voicing a project with the real voice, the
+  voice step shows the "Measured speaking speed"; copy that value into the constant. It
+  turns amber when the gap is over 10%.
 - **No Redis.** pg-boss keeps jobs in Postgres, so the whole system is one datastore to
   back up. At single-user scale the write load is irrelevant.
 - **One composition.** `packages/video` is imported by the SPA *and* bundled by the

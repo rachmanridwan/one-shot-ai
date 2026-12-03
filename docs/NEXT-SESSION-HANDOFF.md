@@ -6,6 +6,14 @@ restate the plan.
 
 ---
 
+> **Machine changed (Windows 11).** The macOS paths and notes below are from the original
+> machine. On Windows: the repo is at `C:\Users\rachm\Documents\programming\personal\one-shot-ai`;
+> Postgres runs from `docker compose up -d postgres` on port 5433 with user/password `cg`
+> (not `rachmanridwan`); `TTS_PROVIDER=say` and the macOS ffmpeg path don't exist (use
+> `mock` or `elevenlabs`, and install ffmpeg only if you need probing). Setup was verified
+> with mock providers only; Tasks 1–4 below still need real keys. `pnpm spend:selftest`
+> passes (a settle-time race that let concurrent calls overspend was fixed in `spend.ts`).
+
 ## 1. What this is
 
 A single-user tool that turns a topic into a publish-ready vertical video

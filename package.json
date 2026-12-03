@@ -8,7 +8,7 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "dev": "concurrently -n api,worker,web -c blue,magenta,green \"pnpm --filter @cg/server dev\" \"pnpm --filter @cg/server dev:worker\" \"pnpm --filter @cg/web dev\"",
+    "dev": "concurrently --raw -n api,worker,web -c blue,magenta,green \"pnpm --filter @cg/server dev\" \"pnpm --filter @cg/server dev:worker\" \"pnpm --filter @cg/web dev\"",
     "dev:trusted": "pnpm --filter @cg/server dev",
     "dev:worker": "pnpm --filter @cg/server dev:worker",
     "dev:web": "pnpm --filter @cg/web dev",
