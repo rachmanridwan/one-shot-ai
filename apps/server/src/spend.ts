@@ -97,6 +97,41 @@ export function idempotencyKey(input: {
   return `cg-${input.capability}-${digest.slice(0, 32)}`;
 }
 
+/**
+ * True when this exact piece of work was already paid for and finished.
+ * Only paid calls leave a ledger row, so a free call is never "settled" and is
+ * simply run again (it costs nothing).
+ */
+export async function isSettled(key: string): Promise<boolean> {
+  const result = await db.execute<{ status: string }>(sql`
+    select status from paid_requests where idempotency_key = ${key} limit 1
+  `);
+  return result.rows[0]?.status === "succeeded";
+}
+
+/**
+ * `paidCall` for per-item loops that a retry will re-enter. Returns null when the
+ * item was already paid for and finished in an earlier attempt of the same job,
+ * so a retry after a failure on scene 9 does not buy scenes 1–8 again.
+ *
+ * "Finished" has to include saving the result: callers do their storage and
+ * database writes inside `run`, so a settled ledger row means the output exists.
+ */
+export async function paidCallOnce<T>(
+  input: PaidCallInput<T>,
+): Promise<PaidCallResult<T> | null> {
+  const key = idempotencyKey({
+    capability: input.capability,
+    jobId: input.jobId,
+    discriminator: input.discriminator,
+  });
+  if (await isSettled(key)) {
+    log.info(`${input.capability} ${input.discriminator} already paid in an earlier attempt, skipping`);
+    return null;
+  }
+  return paidCall(input);
+}
+
 /** Money already billed to a project. */
 export async function spentUsd(projectId: string): Promise<number> {
   const result = await db.execute<{ total: number }>(sql`

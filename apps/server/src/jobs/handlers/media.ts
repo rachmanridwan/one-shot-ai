@@ -24,12 +24,16 @@ import {
   videoMotionProvider,
 } from "../../providers";
 import { storage } from "../../storage";
-import { paidCall } from "../../spend";
+import { BilledFailureError, paidCall, paidCallOnce } from "../../spend";
 import type { HandlerContext, JobHandler } from "../handler";
 
 const log = createLogger("job:media");
 
 const token = () => randomBytes(6).toString("hex");
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
 
 async function loadScenes(
   projectId: string,
@@ -86,9 +90,10 @@ export const voiceHandler: JobHandler = async ({
     };
 
     // One scene, one paid request: the guard holds its budget before the call
-    // and the key is stable, so a retried job does not voice (or pay for) the
-    // same scene twice.
-    const { data: result } = await paidCall({
+    // and the key is stable. Saving the audio happens inside the paid call, so a
+    // settled ledger row means the asset exists, and a retried job skips scenes
+    // that were already voiced instead of paying for them again.
+    const paid = await paidCallOnce({
       capability: "tts",
       projectId,
       jobId: dbJobId,
@@ -96,35 +101,49 @@ export const voiceHandler: JobHandler = async ({
       estimatedUsd: provider.estimateUsd?.(request) ?? 0,
       run: async (idempotencyKey) => {
         const tts = await provider.synthesize(request, { idempotencyKey });
+        try {
+          const key = `projects/${projectId}/scenes/${scene.id}/voice/${token()}.wav`;
+          await storage.put(key, tts.audio, { contentType: tts.mimeType });
+
+          await addAsset({
+            projectId,
+            sceneId: scene.id,
+            kind: "voice",
+            storageKey: key,
+            source: "ai",
+            meta: { words: tts.words, mimeType: tts.mimeType, bytes: tts.audio.length },
+            durationMs: tts.durationMs,
+            provider: tts.usage.provider,
+            model: tts.usage.model,
+          });
+
+          // Real length replaces the estimate; captions are no longer stale
+          // because the timings just arrived with the audio.
+          await db
+            .update(scenes)
+            .set({
+              actualSeconds: Math.round((tts.durationMs / 1000) * 10) / 10,
+              staleFlags: [],
+              updatedAt: new Date(),
+            })
+            .where(eq(scenes.id, scene.id));
+        } catch (error) {
+          // The vendor already billed this audio; count it even though saving failed.
+          throw new BilledFailureError(
+            `could not save the voice for scene ${scene.order}: ${errorText(error)}`,
+            tts.usage,
+            { cause: error },
+          );
+        }
         return { data: tts, usage: tts.usage };
       },
     });
 
-    const key = `projects/${projectId}/scenes/${scene.id}/voice/${token()}.wav`;
-    await storage.put(key, result.audio, { contentType: result.mimeType });
-
-    await addAsset({
-      projectId,
-      sceneId: scene.id,
-      kind: "voice",
-      storageKey: key,
-      source: "ai",
-      meta: { words: result.words, mimeType: result.mimeType, bytes: result.audio.length },
-      durationMs: result.durationMs,
-      provider: result.usage.provider,
-      model: result.usage.model,
-    });
-
-    // Real length replaces the estimate; captions are no longer stale because
-    // the timings just arrived with the audio.
-    await db
-      .update(scenes)
-      .set({
-        actualSeconds: Math.round((result.durationMs / 1000) * 10) / 10,
-        staleFlags: [],
-        updatedAt: new Date(),
-      })
-      .where(eq(scenes.id, scene.id));
+    if (!paid) {
+      await reportProgress(Math.round(((index + 1) / targets.length) * 95));
+      continue;
+    }
+    const result = paid.data;
 
     assets += 1;
     totalMs += result.durationMs;
@@ -180,14 +199,19 @@ export const visualsHandler: JobHandler = async ({
     const created: string[] = [];
 
     for (let variant = 0; variant < input.variants; variant += 1) {
+      // The salt is this job's id: a retry of the same job reproduces the same
+      // picture, while pressing regenerate (a new job) gives genuinely new art.
       const request = {
         prompt,
         ratio: project.aspectRatio,
         index: index + 1,
         variant,
+        seedSalt: dbJobId,
       };
 
-      const { data: result } = await paidCall({
+      // Saving the picture happens inside the paid call, so a settled ledger row
+      // means the asset exists and a retry skips candidates already bought.
+      const paid = await paidCallOnce({
         capability: "image",
         projectId,
         jobId: dbJobId,
@@ -195,34 +219,44 @@ export const visualsHandler: JobHandler = async ({
         estimatedUsd: provider.estimateUsd?.(request) ?? 0,
         run: async (idempotencyKey) => {
           const image = await provider.generate(request, { idempotencyKey });
+          try {
+            const key = `projects/${projectId}/scenes/${scene.id}/image/${token()}.${EXTENSION.image}`;
+            await storage.put(key, image.image, { contentType: image.mimeType });
+
+            const row = await addAsset({
+              projectId,
+              sceneId: scene.id,
+              kind: "image",
+              storageKey: key,
+              source: "ai",
+              meta: { prompt, mimeType: image.mimeType, variant, bytes: image.image.length },
+              width: image.width,
+              height: image.height,
+              provider: image.usage.provider,
+              model: image.usage.model,
+              // The first candidate of a new batch becomes the active visual:
+              // pressing regenerate means "show me new art". Other candidates stay
+              // available, and older versions are kept so the choice is reversible.
+              select: variant === 0,
+            });
+            created.push(row.id);
+          } catch (error) {
+            // The vendor already billed this picture; count it even though saving failed.
+            throw new BilledFailureError(
+              `could not save the image for scene ${scene.order}: ${errorText(error)}`,
+              image.usage,
+              { cause: error },
+            );
+          }
           return { data: image, usage: image.usage };
         },
       });
 
-      const key = `projects/${projectId}/scenes/${scene.id}/image/${token()}.${EXTENSION.image}`;
-      await storage.put(key, result.image, { contentType: result.mimeType });
-
-      const row = await addAsset({
-        projectId,
-        sceneId: scene.id,
-        kind: "image",
-        storageKey: key,
-        source: "ai",
-        meta: { prompt, mimeType: result.mimeType, seed: variant, bytes: result.image.length },
-        width: result.width,
-        height: result.height,
-        provider: result.usage.provider,
-        model: result.usage.model,
-        // The first candidate of a new batch becomes the active visual: pressing
-        // regenerate means "show me new art". Other candidates stay available,
-        // and older versions are kept so the choice is reversible.
-        select: variant === 0,
-      });
-
-      created.push(row.id);
-      usages.push(result.usage);
-      assets += 1;
       done += 1;
+      if (paid) {
+        usages.push(paid.data.usage);
+        assets += 1;
+      }
       await reportProgress(Math.round((done / total) * 95));
     }
 
@@ -398,7 +432,7 @@ export const videoHandler: JobHandler = async ({
       seconds,
     };
 
-    const { data: result } = await paidCall({
+    const paid = await paidCallOnce({
       capability: "video",
       projectId,
       jobId: dbJobId,
@@ -406,30 +440,43 @@ export const videoHandler: JobHandler = async ({
       estimatedUsd: provider.estimateUsd(request),
       run: async () => {
         const motion = await provider.animate(request);
+        try {
+          const key = `projects/${projectId}/scenes/${scene.id}/video/${token()}.mp4`;
+          await storage.put(key, motion.video, { contentType: motion.mimeType });
+
+          await addAsset({
+            projectId,
+            sceneId: scene.id,
+            kind: "video",
+            storageKey: key,
+            source: "ai",
+            meta: {
+              mimeType: motion.mimeType,
+              bytes: motion.video.length,
+              sourceImageKey: image.storageKey,
+            },
+            durationMs: motion.durationMs,
+            provider: motion.usage.provider,
+            model: motion.usage.model,
+            // A freshly animated scene should show its clip, matching the visual rule.
+            select: true,
+          });
+        } catch (error) {
+          throw new BilledFailureError(
+            `could not save the clip for scene ${scene.order}: ${errorText(error)}`,
+            motion.usage,
+            { cause: error },
+          );
+        }
         return { data: motion, usage: motion.usage };
       },
     });
 
-    const key = `projects/${projectId}/scenes/${scene.id}/video/${token()}.mp4`;
-    await storage.put(key, result.video, { contentType: result.mimeType });
-
-    await addAsset({
-      projectId,
-      sceneId: scene.id,
-      kind: "video",
-      storageKey: key,
-      source: "ai",
-      meta: {
-        mimeType: result.mimeType,
-        bytes: result.video.length,
-        sourceImageKey: image.storageKey,
-      },
-      durationMs: result.durationMs,
-      provider: result.usage.provider,
-      model: result.usage.model,
-      // A freshly animated scene should show its clip, matching the visual rule.
-      select: true,
-    });
+    if (!paid) {
+      await reportProgress(Math.round(((index + 1) / work.length) * 95));
+      continue;
+    }
+    const result = paid.data;
 
     usages.push(result.usage);
     assets += 1;

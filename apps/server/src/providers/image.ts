@@ -15,8 +15,14 @@ export interface ImageRequest {
   ratio: AspectRatio;
   /** Scene position, used for the on-artwork label and seed. */
   index: number;
-  /** Which candidate this is; regenerating increments it. */
+  /** Which candidate this is within one batch. */
   variant: number;
+  /**
+   * Mixed into the random seed. The caller passes the job id: a retry of the same
+   * job reproduces the same picture, a new job (regenerate) gets new art. Without
+   * it, regenerating re-buys the identical image.
+   */
+  seedSalt?: string;
 }
 
 export interface ImageResult {

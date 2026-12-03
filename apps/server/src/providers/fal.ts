@@ -42,10 +42,14 @@ interface ResultResponse {
   detail?: unknown;
 }
 
-/** Stable per-prompt seed so regenerating the same variant is reproducible. */
-function seedFor(input: ImageRequest): number {
+/**
+ * Deterministic seed: the same prompt, scene, candidate and salt always give the
+ * same number, so a retried job reproduces its picture. A different salt (a new
+ * job) gives a different seed, which is what makes "regenerate" produce new art.
+ */
+export function seedFor(input: ImageRequest): number {
   let h = 2166136261;
-  const text = `${input.prompt}#${input.index}#${input.variant}`;
+  const text = `${input.prompt}#${input.index}#${input.variant}#${input.seedSalt ?? ""}`;
   for (let i = 0; i < text.length; i += 1) {
     h ^= text.charCodeAt(i);
     h = Math.imul(h, 16777619);

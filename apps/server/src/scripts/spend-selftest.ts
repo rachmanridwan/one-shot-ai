@@ -7,6 +7,7 @@ import {
   BudgetExceededError,
   idempotencyKey,
   paidCall,
+  paidCallOnce,
   spentUsd,
 } from "../spend";
 
@@ -263,6 +264,54 @@ async function main(): Promise<void> {
       );
     } finally {
       await dropProject(billedProjectId);
+    }
+
+    // 8. A retried job skips work it already paid for, and still runs the rest.
+    const onceProjectId = await makeProject(`spend selftest once ${new Date().toISOString()}`);
+    try {
+      const onceJob = await db.execute<{ id: string }>(sql`
+        insert into jobs (type, project_id) values ('tts', ${onceProjectId}) returning id
+      `);
+      const onceJobId = onceJob.rows[0]?.id;
+      if (!onceJobId) throw new Error("could not create a test job");
+
+      const ran: string[] = [];
+      const attempt = (items: string[], failOn: string | null) =>
+        (async () => {
+          for (const item of items) {
+            await paidCallOnce({
+              capability: "tts",
+              projectId: onceProjectId,
+              jobId: onceJobId,
+              discriminator: item,
+              estimatedUsd: 0.05,
+              run: async () => {
+                if (item === failOn) throw new Error("provider exploded");
+                ran.push(item);
+                return { data: null, usage: usage(0.05) };
+              },
+            });
+          }
+        })();
+
+      // First attempt: scenes a and b succeed, c fails.
+      await attempt(["scene-a", "scene-b", "scene-c"], "scene-c").catch(() => undefined);
+      // Retry of the same job: only c should run.
+      await attempt(["scene-a", "scene-b", "scene-c"], null);
+
+      check(
+        "retry does not repeat finished work",
+        ran.join(",") === "scene-a,scene-b,scene-c",
+        `ran: ${ran.join(",")}`,
+      );
+      const onceSpend = await spentUsd(onceProjectId);
+      check(
+        "retry pays once per item",
+        Math.abs(onceSpend - 0.15) < 1e-9,
+        `spent=$${onceSpend}, expected $0.15 for three items`,
+      );
+    } finally {
+      await dropProject(onceProjectId);
     }
   } finally {
     await dropProject(projectId);
