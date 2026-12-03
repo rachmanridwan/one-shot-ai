@@ -20,7 +20,7 @@ export function useJobSubscription() {
     const handleSnapshot = (event: MessageEvent<string>) => {
       const payload = JSON.parse(event.data) as { job: Job };
       setJob(payload.job);
-      if (payload.job.status === "completed" || payload.job.status === "failed") {
+      if (["completed", "failed", "cancelled"].includes(payload.job.status)) {
         source.close();
       }
     };

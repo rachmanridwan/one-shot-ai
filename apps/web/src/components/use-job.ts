@@ -16,6 +16,9 @@ export function useJobRunner(projectId: string) {
   const queryClient = useQueryClient();
   const subscription = useJobSubscription();
   const [busy, setBusy] = useState(false);
+  // Why starting the job failed (for example "project is not renderable"). Without
+  // this, a rejected request left the button silently doing nothing.
+  const [error, setError] = useState<string | null>(null);
 
   const status = subscription.job?.status;
 
@@ -29,10 +32,12 @@ export function useJobRunner(projectId: string) {
 
   async function run(start: () => Promise<{ job: Job }>): Promise<void> {
     setBusy(true);
+    setError(null);
     try {
       const { job } = await start();
       subscription.start(job);
-    } catch {
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not start the job.");
       setBusy(false);
     }
   }
@@ -40,6 +45,7 @@ export function useJobRunner(projectId: string) {
   return {
     run,
     busy,
+    error,
     job: subscription.job,
     running: busy && status !== "failed",
   };

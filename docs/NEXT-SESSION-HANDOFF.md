@@ -47,8 +47,9 @@ pnpm --filter @cg/server start:worker    # pg-boss worker (7 queues)
   hardcode it in scripts — read it from `.env` at runtime. (Credentials pasted
   into a command line get masked by some harnesses and then silently fail auth.)
 - **Postgres is on port 5433** (not 5432). DB `content_generator`, user `rachmanridwan`.
-- `.env` is hand-loaded by `apps/server/src/env.ts`. There is no dotenv, so the
-  process must have the vars in its environment.
+- `.env` is loaded automatically by `apps/server/src/env.ts` (Node's
+  `process.loadEnvFile`, found by walking up to `pnpm-workspace.yaml`). Restart the API and
+  worker after editing it.
 - Storage is `.storage/` on disk behind a `StorageAdapter` (HMAC-signed URLs).
 
 ## 3. Locked constraints — do not relitigate
@@ -132,7 +133,11 @@ make the budget check read from it.
 
 **Task 1 — verify the LLM adapter.** `LLM_PROVIDER=openai`, `LLM_API_KEY`,
 `LLM_BASE_URL`, `LLM_MODEL` (ask the user for the exact model id; do not guess a
-model string). Run steps 2–6 for real, on a throwaway project. Fix the adapter.
+model string), plus `LLM_INPUT_USD_PER_1M` and `LLM_OUTPUT_USD_PER_1M` from the
+provider's pricing page: the app refuses to start a real LLM without prices, because a
+zero price switches the spend guard off. `LLM_MAX_OUTPUT_TOKENS` caps reply length and
+`LLM_TEMPERATURE` may be left empty for models that reject it. Run steps 2–6 for real, on
+a throwaway project. Fix the adapter.
 Confirm Bahasa Indonesia quality is acceptable — if it isn't, say so with examples.
 
 **Task 2 — verify the voice adapter.** `TTS_PROVIDER=elevenlabs` +

@@ -153,6 +153,7 @@ export function VoicePanel({
         label="One narration track per scene. The real audio length replaces the estimate."
         running={runner.running}
         job={runner.job}
+        error={runner.error}
         onRun={() => void runner.run(() => api.generateVoice(projectId))}
         disabled={workspace.scenes.length === 0}
       />
@@ -359,7 +360,15 @@ export function VisualsPanel({
             </div>
           </div>
           {runner.running || runner.job?.status === "failed" ? (
-            <Progress value={runner.job?.progress ?? 0} />
+            <div className="space-y-1.5">
+              <Progress value={runner.job?.progress ?? 0} />
+              {runner.job?.status === "failed" ? (
+                <p className="text-[11px] text-destructive">{runner.job.error}</p>
+              ) : null}
+            </div>
+          ) : null}
+          {runner.error ? (
+            <p className="text-[11px] text-destructive">{runner.error}</p>
           ) : null}
         </CardContent>
       </Card>
@@ -459,6 +468,7 @@ export function MusicPanel({
         label="A music bed under the whole timeline. The composition ducks it under narration."
         running={runner.running}
         job={runner.job}
+        error={runner.error}
         onRun={() => void runner.run(() => api.generateMusic(projectId))}
       />
 
@@ -576,6 +586,10 @@ export function RenderPanel({
                 <p className="text-[11px] text-destructive">{runner.job.error}</p>
               ) : null}
             </div>
+          ) : null}
+
+          {runner.error ? (
+            <p className="text-[11px] text-destructive">{runner.error}</p>
           ) : null}
 
           {props.error ? (

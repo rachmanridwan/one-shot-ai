@@ -42,6 +42,7 @@ function useGeneration(projectId: string, task: LlmTask) {
     busy: runner.busy,
     job: runner.job,
     running: runner.running,
+    error: runner.error,
   };
 }
 
@@ -51,12 +52,15 @@ export function GenerateBar({
   job,
   onRun,
   disabled,
+  error,
 }: {
   label: string;
   running: boolean;
   job: ReturnType<typeof useJobSubscription>["job"];
   onRun: () => void;
   disabled?: boolean;
+  /** Set when the request to start the job was rejected. */
+  error?: string | null;
 }) {
   const failed = job?.status === "failed";
   return (
@@ -80,6 +84,7 @@ export function GenerateBar({
             ) : null}
           </div>
         ) : null}
+        {error ? <p className="text-[11px] text-destructive">{error}</p> : null}
       </CardContent>
     </Card>
   );
@@ -143,6 +148,7 @@ export function AnglesPanel({
         label="Angles are text-only and free. Pick the promise the video makes."
         running={generation.running}
         job={generation.job}
+        error={generation.error}
         onRun={() => void generation.start()}
       />
 
@@ -242,6 +248,7 @@ export function HooksPanel({
         label="A hook is spoken in under three seconds and sets the first shot."
         running={generation.running}
         job={generation.job}
+        error={generation.error}
         onRun={() => void generation.start()}
       />
 
@@ -323,6 +330,7 @@ export function ScriptPanel({
         label={`${spec.scenes[0]}–${spec.scenes[1]} scenes, ${spec.narrationWords[0]}–${spec.narrationWords[1]} words.`}
         running={generation.running}
         job={generation.job}
+        error={generation.error}
         onRun={() => void generation.start()}
       />
 
@@ -508,6 +516,7 @@ export function ReviewPanel({
         label="Checks the script before any media is generated, so bad pacing costs nothing."
         running={generation.running}
         job={generation.job}
+        error={generation.error}
         onRun={() => void generation.start()}
         disabled={workspace.scenes.length === 0}
       />
@@ -624,6 +633,7 @@ export function PackagingPanel({
         label="Publishing metadata: titles, thumbnail direction, caption and hashtags."
         running={generation.running}
         job={generation.job}
+        error={generation.error}
         onRun={() => void generation.start()}
         disabled={workspace.scenes.length === 0}
       />

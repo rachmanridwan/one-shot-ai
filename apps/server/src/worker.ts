@@ -97,14 +97,17 @@ async function main() {
       continue;
     }
 
-    const batchSize = concurrencyFor(queue);
+    // N independent workers that each take one job, rather than one worker taking
+    // a batch of N and waiting for the slowest before fetching more: a long voice
+    // or image job no longer holds up the quick ones next to it.
+    const concurrency = concurrencyFor(queue);
     await boss.work<JobEnvelope>(
       queue,
-      { batchSize, perJobResults: true },
+      { batchSize: 1, localConcurrency: concurrency, perJobResults: true },
       async (jobs) =>
         Promise.all(jobs.map((job) => runOne(queue, handler, job))),
     );
-    log.info(`${queue}: listening (concurrency ${batchSize})`);
+    log.info(`${queue}: listening (concurrency ${concurrency})`);
   }
 
   log.info("worker ready");
