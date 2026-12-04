@@ -49,9 +49,9 @@ is an estimate.
 
 | Phase | What | Depends on | Effort | Status |
 |---|---|---|---|---|
-| UI | Jexa redesign of the web app (see below) | none | 0.5 | **done 2026-12-04**, uncommitted |
-| 0 | Housekeeping: commit the uncommitted Settings/fal work, update the handoff | none | 0.5 | open |
-| 1 | Cost estimator accuracy | 0 | 1–2 | open |
+| UI | Jexa redesign of the web app (see below) | none | 0.5 | **done 2026-12-04** |
+| 0 | Housekeeping: commit the Settings/fal work, update the handoff, calibrate the fal price | none | 0.5 | commits and handoff done; the fal price check waits on your fal usage page |
+| 1 | Cost estimator accuracy | 0 | 1–2 | **done 2026-12-04** (1.1 and 1.4 move to 4b) |
 | 2 | Style choices as data (split the preset) | 1 | 2–3 | open |
 | 3 | User workflows (upload instructions) | 2 | 1–2 | open |
 | 4a | Spike: GPT Image 2 vs FLUX, one Seedance clip (~$1.50) | 1 | 0.5 | open, needs go-ahead |
@@ -104,30 +104,41 @@ because steps 7–11 are built.
 - [ ] **0.3** Calibrate the fal picture price: compare the fal balance drop from that
       test with the recorded $0.0926; set `0.003` per megapixel if fal does not round up.
 
-## Phase 1: Cost estimator accuracy
+## Phase 1: Cost estimator accuracy (done 2026-12-04, except what moves to Phase 4b)
 
-Today `apps/server/src/data/costEstimate.ts` sums voice, picture candidates and music,
-and **leaves motion clips out**. The fal image price is one per-megapixel number. Both
-break as soon as clips or GPT Image 2 arrive.
+Before: `apps/server/src/data/costEstimate.ts` added the full voice and picture cost on
+top of money already spent, so it **double-counted** once media existed. It also had
+one number, no budget verdict, and no way to check prices against a provider.
 
-- [ ] **1.1 Price model per billing unit.** Each provider/model carries a price entry
-      with its real unit: per megapixel (FLUX), per image by quality × size (GPT Image
-      2), per second by resolution and tier (Seedance), per 1M tokens (LLM), per
-      character (ElevenLabs). Editable in Settings.
-- [ ] **1.2 Estimate everything the project will trigger:** every scene or clip, the
-      reference pictures, voice, music, and the LLM cost including the length of the
-      workflow's instructions (a long SOP is sent on every call).
-- [ ] **1.3 Two numbers:** *expected* and *worst case* (every paid item redone once).
-      The paid step is blocked when the worst case exceeds the budget.
-- [ ] **1.4 Budget per pipeline.** Narrated videos keep the $0.50 default; clip videos
-      get their own limit, since one 15s clip costs about $2–7.
-- [ ] **1.5 Drift tracking.** After every job, log estimate against recorded cost.
-      Extend `spend-selftest` so it fails when they differ for deterministic providers.
-- [ ] **1.6 Calibration.** In Settings, enter a provider's real balance drop for a run;
-      the app shows recorded vs real and suggests the corrected price.
+Measured on the real ledger (`paid_requests`, 52 paid calls): pictures were recorded at
+99% of their estimate, voice at exactly 100%, and writing at 13% because its estimate
+is a ceiling reserved for the longest possible reply. The ledger's "recorded" cost is
+units × the price entered in Settings, not an invoice, so only a comparison with the
+provider's own usage page can catch a wrong price.
 
-**Done when:** the estimate shown before a paid step matches the recorded cost after it
-(exactly for mocks, within 5% for real providers after calibration).
+- [x] **1.1 Price per billing unit.** Existing providers already price by their real unit
+      (megapixel, credit, token). **Moved to 4b:** per-image (GPT Image 2) and per-second
+      (Seedance) prices, because no provider uses those units yet.
+- [x] **1.2 Estimate what is still to buy.** `estimateProduction()` prices only scenes
+      without real voice or a real picture (placeholders do not count), and the music
+      bed if none is chosen. Review and packaging writing (a fraction of a cent) and
+      optional motion clips are not included. The workflow-instructions length goes in
+      with Phase 3.
+- [x] **1.3 Two numbers.** Expected, and worst case (every voice line and picture bought
+      once more), each with a within-budget verdict, shown on the Review step and at
+      `GET /api/projects/:id/cost-estimate`. **Changed from the plan:** it warns instead
+      of blocking, because the spend guard already refuses any single purchase that
+      would cross the budget, and blocking on the worst case would stop videos that fit.
+- [ ] **1.4 Budget per pipeline.** Moved to 4b: it only matters once clip videos exist.
+- [x] **1.5 Drift tracking.** Settings → Cost accuracy lists estimated vs recorded per
+      provider and model from the ledger (`GET /api/settings/cost-accuracy`). The
+      estimate rules are covered by checks in `media:selftest`.
+- [x] **1.6 Calibration.** In the same card, type what the provider's usage page shows for
+      a model; the app says how far off the price is and which Settings price to scale.
+      It does not change prices by itself.
+
+**Still open from this phase:** run the check for fal and ElevenLabs against your real
+usage pages (this is also Phase 0.3, calibrating the fal picture price).
 
 ## Phase 2: Style choices as data
 
