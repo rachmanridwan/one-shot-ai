@@ -28,7 +28,7 @@ What works today:
 **Not verified:** the OpenAI, ElevenLabs, fal and Higgsfield adapters compile but have
 never been called against a real endpoint; treat their field names as unconfirmed. Music
 has no real provider yet. The words-per-second constant (`WORDS_PER_SECOND`) has not been
-calibrated against a production voice. See `docs/NEXT-SESSION-HANDOFF.md` for the task
+calibrated against a production voice. See `docs/ROADMAP.md` for the plan and `docs/NEXT-SESSION-HANDOFF.md` for the task
 queue.
 
 ## Stack

@@ -125,6 +125,14 @@ Agreed approach, in order:
 
 ## 8. Your task queue, in order
 
+> **Current plan (2026-12-04): see `docs/ROADMAP.md`.** Tasks 0–4 below are the original
+> bring-up queue and are done (fal pictures, real voice, music and a full MP4 verified end to
+> end, about $0.14 recorded for a 15s video). The next work is the roadmap's phases: estimator
+> accuracy → style choices as data → user workflows → generated clips. Its ground rules
+> override sections 6 and 10 where they conflict (motion clips via fal video, composition
+> changes for clips). **Never hardcode a workflow such as the PS1/PS2 SOPs:** they are
+> user content uploaded in the app.
+
 **Task 0 — spend guards first, before a single paid call.**
 A per-video USD budget that hard-fails a job before submission; an idempotency
 key on every paid request; capped retries with backoff (a retry storm is the only

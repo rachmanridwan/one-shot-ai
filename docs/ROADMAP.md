@@ -1,0 +1,235 @@
+# Roadmap: user-defined styles, workflows and generated clips
+
+Written 2026-12-04. This is the plan of record for the next stretch of work. The
+step-by-step task queue for a single session lives in `NEXT-SESSION-HANDOFF.md`, which
+points here.
+
+Background research: `docs/research/2026-12-04-styles-and-retro-workflows.md`.
+
+---
+
+## 1. Goal
+
+Let the user choose *how* a video is made, the same way they already choose the model,
+voice and duration:
+
+- **Style choices** (content type, visual style, tone, caption style, music mood) are
+  optional pickers when a project is created. The app ships a starter set; the user can
+  edit, duplicate, delete and add their own.
+- **Workflows** are instruction texts the user writes or uploads (for example the PS1
+  low-poly and PS2 character Seedance SOPs). A project may pick one; the AI writing
+  steps then follow it.
+- **Generated clips** become a second production pipeline, next to today's narrated
+  stills, so workflows like the PS ones can produce real animated clips with dialogue.
+- **The cost estimate stays accurate** for whatever the user's choices will trigger.
+
+## 2. Ground rules (decided, do not relitigate)
+
+1. **No workflow is hardcoded.** The PS1/PS2 texts, and anything like them, are user
+   content: entered or uploaded in the app and stored in the database. They are never
+   built-ins, seeds or constants in the codebase.
+2. **The code offers general building blocks only:** AI writing, pictures, voice, video
+   clips, render, cost estimate, and the options that steer them. Nothing in the code
+   knows about PlayStation or any other specific style.
+3. **Generic starter styles are allowed** (for example "Cinematic realism", "Calm and
+   factual"), but as **seed data written once**, editable and deletable afterwards. The
+   current `ensurePresets()` that overwrites rows from code on every start goes away.
+4. **An uploaded workflow changes what the AI writes, not which paid steps exist.** Each
+   workflow declares which pipeline it uses (`narrated` or `clips`).
+5. **Uploaded text is plain prompt text.** It is never executed. The model's reply must
+   still pass our Zod draft schemas, so a bad workflow fails a job, not a project.
+6. **No new paid feature ships before the estimator covers it** (Phase 1 first).
+7. **fal is the one provider for pictures and video.** OpenAI for writing, ElevenLabs
+   for voice. Prices are entered in Settings, not trusted from vendor pages.
+
+## 3. Timeline
+
+Phases run in order; each depends on the one before. Effort is in working sessions and
+is an estimate.
+
+| Phase | What | Depends on | Effort | Status |
+|---|---|---|---|---|
+| UI | Jexa redesign of the web app (see below) | none | 0.5 | **done 2026-12-04**, uncommitted |
+| 0 | Housekeeping: commit the uncommitted Settings/fal work, update the handoff | none | 0.5 | open |
+| 1 | Cost estimator accuracy | 0 | 1–2 | open |
+| 2 | Style choices as data (split the preset) | 1 | 2–3 | open |
+| 3 | User workflows (upload instructions) | 2 | 1–2 | open |
+| 4a | Spike: GPT Image 2 vs FLUX, one Seedance clip (~$1.50) | 1 | 0.5 | open, needs go-ahead |
+| 4b | Generated-clips pipeline | 3, 4a | 3–5 | open |
+
+Phase 4a can run any time after Phase 1, in parallel with 2–3, and its result decides
+whether 4b is worth building.
+
+---
+
+## Phase UI: Jexa redesign (done 2026-12-04)
+
+Source: `docs/design/one-shot-ai-jexa-redesign.dc.html` (a Claude Design export; it needs
+`docs/design/support.js` to open in a browser, and that script is only archived, never run
+by the app). The design covers the seven screens the app already had, so it was applied
+through the shared tokens instead of rewriting each page.
+
+- [x] **UI.1 Tokens.** `apps/web/src/styles.css` is now the light Jexa palette (blue
+      `#005596`), IBM Plex Sans/Mono, 8px radius, 13px body text. All colours come from
+      tokens, including new `warning`, `success-soft` and `primary-soft`.
+- [x] **UI.2 Primitives.** Button, Card (header on its own divider row), fields, badges
+      and progress restyled; hard-coded amber/emerald/sky classes replaced by tokens.
+- [x] **UI.3 Shell.** 232px sidebar, 48px top bar with breadcrumb, page search
+      (Ctrl/Cmd+K) and help link, compact page headers.
+- [x] **UI.4 Screens.** Split sign-in, Projects list with filter and step bar, New project
+      (two columns, sticky summary), the project workspace and stepper, Settings,
+      Preview, Diagnostics.
+- [x] **UI.5 Verified** with typecheck, build and screenshots of every screen in Edge at
+      1440 and 820 px wide.
+
+Not taken from the design, on purpose:
+
+- **EN/ID language switch.** The app has no translations, so the control would do nothing.
+- **Dark theme.** The design is light only; the old dark/orange theme is gone.
+
+Fixed afterwards: the Projects list showed "step 1 of 11" for a finished project because it read the stored `currentStep` counter, which the media steps never advance. The list now gets `progress` from the server, computed with `computeProjectProgress` like the workspace stepper; `currentStep` is now unused by the UI and can be dropped in a later cleanup.
+
+Open points: the design carries the JEXA logo and "© PT Jexa Progresi Teknologi" (the
+handoff says not to tie the product to any company), the mobile layout still has no
+navigation below 768px (as before), and the Diagnostics "Not built yet" list is stale
+because steps 7–11 are built.
+
+## Phase 0: Housekeeping
+
+- [ ] **0.1** Commit the 40 uncommitted files in logical pieces, in the agreed commit
+      format (`type(scope): subject` plus a bullet body). *Needs the user's go-ahead.*
+- [ ] **0.2** Mark handoff Tasks 3 and 4 as done: fal pictures, real ElevenLabs voice,
+      music and a full MP4 were verified end to end (about $0.14 recorded for a 15s
+      video).
+- [ ] **0.3** Calibrate the fal picture price: compare the fal balance drop from that
+      test with the recorded $0.0926; set `0.003` per megapixel if fal does not round up.
+
+## Phase 1: Cost estimator accuracy
+
+Today `apps/server/src/data/costEstimate.ts` sums voice, picture candidates and music,
+and **leaves motion clips out**. The fal image price is one per-megapixel number. Both
+break as soon as clips or GPT Image 2 arrive.
+
+- [ ] **1.1 Price model per billing unit.** Each provider/model carries a price entry
+      with its real unit: per megapixel (FLUX), per image by quality × size (GPT Image
+      2), per second by resolution and tier (Seedance), per 1M tokens (LLM), per
+      character (ElevenLabs). Editable in Settings.
+- [ ] **1.2 Estimate everything the project will trigger:** every scene or clip, the
+      reference pictures, voice, music, and the LLM cost including the length of the
+      workflow's instructions (a long SOP is sent on every call).
+- [ ] **1.3 Two numbers:** *expected* and *worst case* (every paid item redone once).
+      The paid step is blocked when the worst case exceeds the budget.
+- [ ] **1.4 Budget per pipeline.** Narrated videos keep the $0.50 default; clip videos
+      get their own limit, since one 15s clip costs about $2–7.
+- [ ] **1.5 Drift tracking.** After every job, log estimate against recorded cost.
+      Extend `spend-selftest` so it fails when they differ for deterministic providers.
+- [ ] **1.6 Calibration.** In Settings, enter a provider's real balance drop for a run;
+      the app shows recorded vs real and suggests the corrected price.
+
+**Done when:** the estimate shown before a paid step matches the recorded cost after it
+(exactly for mocks, within 5% for real providers after calibration).
+
+## Phase 2: Style choices as data
+
+Today one hardcoded preset (`packages/shared/src/presets.ts`) fuses colours, picture
+style, caption style, tone and music mood. The tools we studied keep these as separate
+menus that the user mixes, and so will we.
+
+- [ ] **2.1 Schema.** A `style_options` table: `kind` (`content_type`, `visual_style`,
+      `tone`, `caption_style`, `music_mood`), `name`, `description`, `payload` (the prompt
+      sentence or theme JSON for that kind), `isSeed`, `archivedAt`. Projects store the
+      chosen id per kind, all nullable. Existing `presets`/`presetId` are migrated.
+- [ ] **2.2 Seed once.** The starter set (section 4) is written on first run only.
+      `STYLE_PRESETS` and the overwrite-on-start seeding are removed.
+- [ ] **2.3 Settings → Styles page.** A list per kind; add, edit, duplicate, delete.
+- [ ] **2.4 New-project screen.** Optional pickers next to duration and format, with
+      "default" meaning the current behaviour.
+- [ ] **2.5 Wiring.** `prompts.ts` reads the chosen content type, tone and visual style.
+      The renderer reads the caption style. New caption renderers: bold keyword, pop,
+      minimal, emoji, off (karaoke and plain exist).
+
+**Done when:** a project can be created with any mix of choices, every choice visibly
+changes the output, and deleting a seed style does not bring it back on restart.
+
+## Phase 3: User workflows
+
+- [ ] **3.1 Schema.** A `workflows` table: `name`, `description`, `instructions`,
+      `pipeline` (`narrated` | `clips`), `inputs` (which of dialogue, character image,
+      product image, voice sample to ask for), `locks` (for example captions off,
+      max clip seconds, resolution), timestamps. Size cap with a warning when long.
+- [ ] **3.2 Settings → Workflows page.** Paste text or upload `.md`/`.txt`. A leading
+      `name:`/`description:` header fills those fields. Shows the token length and what
+      it adds to each writing call's cost.
+- [ ] **3.3 Project picks a workflow** (optional). The project then asks only for the
+      inputs the workflow declared.
+- [ ] **3.4 Writing steps use it.** The workflow text becomes the system instructions;
+      the code appends only the output contract (JSON schema). Output is validated as
+      today.
+
+**Done when:** the user uploads a workflow through the UI and a narrated project follows
+it. Clip workflows (like the PS ones) run end to end after Phase 4b.
+
+## Phase 4a: Spike (needs the user's go-ahead, ~$1.50)
+
+- [ ] **4a.1** One picture prompt through FLUX dev, GPT Image 2 medium and GPT Image 2
+      high on fal (~$0.25). The user judges.
+- [ ] **4a.2** One 5s, 480p Seedance clip on fal: a character reference picture, one
+      ElevenLabs line passed as the voice reference (~$0.70–1.00).
+- [ ] **4a.3** Check against the fal balance: real price, lip-sync quality in Bahasa
+      Indonesia, character match.
+
+**Decides:** which picture model the character reference uses, whether Seedance 2.0 or
+2.5, which tier, and whether 4b goes ahead.
+
+## Phase 4b: Generated-clips pipeline
+
+- [ ] **4b.1 Project steps for `clips`:** idea and exact dialogue → reference pictures
+      (generate or upload, each with a stated role) → voice lines (ElevenLabs) → clip
+      plan (AI writing, following the workflow) → clips (cheap draft, then final) →
+      stitch and export.
+- [ ] **4b.2 fal video provider:** Seedance endpoints chosen in Settings, queue and poll
+      like `fal.ts`, `BilledFailureError` after billing, per-second price by tier and
+      resolution, optional last-frame output for chaining clips.
+- [ ] **4b.3 fal picture models:** `fal.ts` gets a per-model-family request and price
+      (FLUX today; GPT Image 2 and its `/edit` with reference images).
+- [ ] **4b.4 Renderer:** play the clip's own audio when it carries dialogue, skip the
+      narration track for those scenes, and apply the chosen caption style (or none).
+- [ ] **4b.5 Manual mode:** each clip prompt has a copy button, so the user can run it in
+      Seedance outside the app at no cost to the app.
+- [ ] **4b.6 Handoff update:** the old decisions "motion = Ken Burns only, fal video
+      ≈$0.07/s audio off" and "do not rewrite the composition for motion clips" are
+      superseded by this phase.
+
+**Done when:** a user-uploaded clip workflow produces a stitched MP4 with dialogue, and
+its recorded cost matches the estimate shown before generation.
+
+---
+
+## 4. Starter set (seed data, editable)
+
+From the research file. Names are generic on purpose: no brand or creator names
+(Minecraft, Lego, Pixar, GTA, "Hormozi", "Beast"), because of trademark risk and
+because some image models refuse them. Users can add those themselves.
+
+| Kind | Starter options |
+|---|---|
+| Content type | Explainer / facts · First-person story · Horror / creepy story · Dark history / true crime · Motivation / stoic · Money tips · Top-N countdown · Tutorial / how-to · Kids' story · Sleep / meditation |
+| Visual style | Cinematic realism · Documentary photo · Anime · 3D cartoon · Claymation · Fantasy painting · Neon / cyberpunk · Dark and eerie · Historical painting · Comic / flat illustration |
+| Tone | Calm and factual · Energetic hype · Suspenseful · Inspirational · Warm storyteller · Authoritative documentary · Humorous · Soothing |
+| Caption style | Karaoke · Bold keyword · Pop · Minimal · Emoji · Off |
+| Music mood | Ambient · Lo-fi · Synth · Cinematic / epic · Dark suspense · Upbeat · Inspirational piano · Soft sleep · None |
+
+The three current presets (Clean dark, Warm editorial, Neon tech) are migrated into
+these rows, so existing projects keep their look.
+
+## 5. Open questions and risks
+
+- **Lip-sync in Bahasa Indonesia** is unverified (Phase 4a).
+- **Character consistency across clips:** Seedance has no memory between clips. The
+  reference picture, the same voice and the last-frame hand-off should help; how much
+  is unknown.
+- **Seedance prices:** fal's pages disagree on some figures (per-second vs token-based,
+  1080p rates). Prices stay editable until a balance check confirms them.
+- **GPT Image 2 "best for retro"** is a claim from the user's source, not verified.
+- **Music provider** is still undecided (Lyria or Stable Audio); the bed is a placeholder.
+- **fal key restriction:** restrict the key to the models in use once Phase 4 settles.
