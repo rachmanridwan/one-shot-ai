@@ -15,8 +15,23 @@ export const sessionSchema = z.object({
 });
 export type Session = z.infer<typeof sessionSchema>;
 
+/**
+ * A project as shown in the list. `progress` is computed from what exists (see
+ * `computeProjectProgress`), the same as the workspace stepper, and NOT from the
+ * stored `currentStep` counter, which the media steps never advance.
+ */
+export const projectListItemSchema = projectSchema.extend({
+  progress: z.object({
+    completed: z.number().int().min(0),
+    total: z.number().int().min(1),
+    /** The first step that is not fully done. */
+    nextStep: z.number().int().min(1),
+  }),
+});
+export type ProjectListItem = z.infer<typeof projectListItemSchema>;
+
 export const listProjectsResponseSchema = z.object({
-  projects: z.array(projectSchema),
+  projects: z.array(projectListItemSchema),
 });
 export type ListProjectsResponse = z.infer<typeof listProjectsResponseSchema>;
 

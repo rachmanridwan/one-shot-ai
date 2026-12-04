@@ -1,11 +1,14 @@
 import {
+  computeProjectProgress,
   createProjectSchema,
   updateProjectSchema,
   type Project,
+  type ProjectListItem,
 } from "@cg/shared";
 import { FORMAT_SPECS, defaultModeFor } from "@cg/shared";
 import { desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
+import { loadWorkspace } from "../../data/workspace";
 import { db } from "../../db/client";
 import { projects } from "../../db/schema";
 import { toWireProject } from "../mappers";
@@ -18,7 +21,30 @@ projectRoutes.get("/", async (c) => {
     .from(projects)
     .orderBy(desc(projects.updatedAt))
     .limit(100);
-  return c.json({ projects: rows.map(toWireProject) });
+
+  // Progress is computed from what exists, exactly as the workspace stepper does,
+  // so the list can never disagree with the project page. Batched so a long list
+  // does not open hundreds of queries at once.
+  const items: ProjectListItem[] = [];
+  for (let start = 0; start < rows.length; start += 8) {
+    const batch = await Promise.all(
+      rows.slice(start, start + 8).map(async (row): Promise<ProjectListItem> => {
+        const workspace = await loadWorkspace(row.id);
+        const progress = workspace ? computeProjectProgress(workspace) : null;
+        return {
+          ...toWireProject(row),
+          progress: {
+            completed: progress?.completed ?? 0,
+            total: progress?.steps.length ?? 11,
+            nextStep: progress?.next ?? 1,
+          },
+        };
+      }),
+    );
+    items.push(...batch);
+  }
+
+  return c.json({ projects: items });
 });
 
 projectRoutes.post("/", async (c) => {
