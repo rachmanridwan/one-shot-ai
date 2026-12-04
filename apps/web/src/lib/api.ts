@@ -1,17 +1,29 @@
 import type {
+  BudgetSettings,
+  BudgetSettingsResponse,
   CreateProjectInput,
+  ImageSettings,
+  ImageSettingsResponse,
   Job,
   JobType,
   ListJobsResponse,
   ListProjectsResponse,
+  LlmSettings,
+  LlmSettingsResponse,
   LlmTask,
+  ModelOption,
   Project,
   ProjectResponse,
   Scene,
   Session,
   UpdatePackagingInput,
+  UpdateProjectInput,
   UpdateSceneInput,
   VideoProps,
+  VoiceListResponse,
+  VoiceModelOption,
+  VoiceSettings,
+  VoiceSettingsResponse,
   Workspace,
 } from "@cg/shared";
 
@@ -72,6 +84,12 @@ export const api = {
     }),
 
   getProject: (id: string) => request<ProjectResponse>(`/api/projects/${id}`),
+
+  updateProject: (id: string, patch: UpdateProjectInput) =>
+    request<ProjectResponse>(`/api/projects/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
 
   /** Everything step 2–6 needs, in one call. */
   workspace: (id: string) => request<Workspace>(`/api/projects/${id}/workspace`),
@@ -179,6 +197,44 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ note }),
     }),
+
+  // --- Settings -----------------------------------------------------------
+
+  llmSettings: () => request<LlmSettingsResponse>("/api/settings/llm"),
+  saveLlmSettings: (settings: LlmSettings) =>
+    request<{ ok: boolean }>("/api/settings/llm", {
+      method: "PUT",
+      body: JSON.stringify(settings),
+    }),
+  llmModels: () => request<{ models: ModelOption[] }>("/api/settings/llm/models"),
+
+  imageSettings: () => request<ImageSettingsResponse>("/api/settings/images"),
+  saveImageSettings: (settings: ImageSettings) =>
+    request<{ ok: boolean }>("/api/settings/images", {
+      method: "PUT",
+      body: JSON.stringify(settings),
+    }),
+
+  budgetSettings: () => request<BudgetSettingsResponse>("/api/settings/budget"),
+  saveBudgetSettings: (settings: BudgetSettings) =>
+    request<{ ok: boolean }>("/api/settings/budget", {
+      method: "PUT",
+      body: JSON.stringify(settings),
+    }),
+
+  voiceSettings: () => request<VoiceSettingsResponse>("/api/settings/voice"),
+  saveVoiceSettings: (settings: VoiceSettings) =>
+    request<{ ok: boolean }>("/api/settings/voice", {
+      method: "PUT",
+      body: JSON.stringify(settings),
+    }),
+  voiceModels: () => request<{ models: VoiceModelOption[] }>("/api/settings/voice/models"),
+  voices: (query: { scope: "account" | "library"; q?: string; page?: number }) => {
+    const params = new URLSearchParams({ scope: query.scope });
+    if (query.q?.trim()) params.set("q", query.q.trim());
+    if (query.page) params.set("page", String(query.page));
+    return request<VoiceListResponse>(`/api/settings/voices?${params}`);
+  },
 
   systemInfo: () =>
     request<{

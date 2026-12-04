@@ -1,8 +1,16 @@
-import type { Language, Usage, WordTiming } from "@cg/shared";
+import type {
+  Language,
+  Usage,
+  VoiceListResponse,
+  VoiceModelOption,
+  VoiceOption,
+  WordTiming,
+} from "@cg/shared";
+import { envVoiceSettings, voiceUsdPerCharacter } from "../config";
 import { env } from "../env";
 import { createLogger } from "../logger";
 import { BilledFailureError } from "../spend";
-import type { TtsProvider, TtsRequest, TtsResult } from "./tts";
+import type { TtsProvider, TtsRequest, TtsResult, VoiceListQuery } from "./tts";
 import type { CallOptions } from "./types";
 
 const log = createLogger("tts:elevenlabs");
@@ -69,15 +77,128 @@ function lastEndMs(alignment: CharacterAlignment): number {
   return Math.round((last ?? 0) * 1000);
 }
 
+// --- Voice lists ----------------------------------------------------------
+
+interface RawVoice {
+  voice_id?: string;
+  name?: string;
+  description?: string | null;
+  preview_url?: string | null;
+  labels?: Record<string, string> | null;
+  // Library voices carry these at the top level instead of under `labels`.
+  gender?: string | null;
+  accent?: string | null;
+  age?: string | null;
+  use_case?: string | null;
+  language?: string | null;
+}
+
+/**
+ * One ElevenLabs voice → our `VoiceOption`. Account voices keep their facts under
+ * `labels`; public-library voices put them at the top level; this reads both.
+ * Returns null for an entry without an id so a bad row never breaks the list.
+ */
+export function toVoiceOption(raw: RawVoice, source: "account" | "library"): VoiceOption | null {
+  if (!raw.voice_id) return null;
+  const labels = raw.labels ?? {};
+  const pick = (top: string | null | undefined, label: string) => top ?? labels[label] ?? null;
+  return {
+    id: raw.voice_id,
+    name: raw.name ?? raw.voice_id,
+    description: raw.description?.trim() || null,
+    gender: pick(raw.gender, "gender"),
+    accent: pick(raw.accent, "accent"),
+    age: pick(raw.age, "age"),
+    useCase: pick(raw.use_case, "use_case"),
+    language: pick(raw.language, "language"),
+    previewUrl: raw.preview_url ?? null,
+    source,
+  };
+}
+
+interface RawModel {
+  model_id?: string;
+  name?: string;
+  can_do_text_to_speech?: boolean;
+  /** Credits per character: Flash 0.5, Multilingual 1. This is where the real value is. */
+  model_rates?: { character_cost_multiplier?: number } | null;
+  /** Present on every model but not the credit factor (it reads 1 everywhere). */
+  token_cost_factor?: number;
+  languages?: { language_id?: string; name?: string }[];
+}
+
+export function toVoiceModelOption(raw: RawModel): VoiceModelOption | null {
+  if (!raw.model_id || !raw.can_do_text_to_speech) return null;
+  const languages = raw.languages ?? [];
+  return {
+    id: raw.model_id,
+    name: raw.name ?? raw.model_id,
+    creditFactor: raw.model_rates?.character_cost_multiplier ?? 1,
+    supportsIndonesian: languages.some(
+      (language) => language.language_id === "id" || /indonesian/i.test(language.name ?? ""),
+    ),
+    languageCount: languages.length,
+  };
+}
+
+async function elevenFetch(path: string): Promise<unknown> {
+  if (!env.ELEVENLABS_API_KEY) throw new Error("ELEVENLABS_API_KEY is empty.");
+  const response = await fetch(`https://api.elevenlabs.io${path}`, {
+    headers: { "xi-api-key": env.ELEVENLABS_API_KEY },
+  });
+  if (!response.ok) {
+    const body = await response.text().catch(() => "");
+    throw new Error(`elevenlabs returned ${response.status}: ${body.slice(0, 200)}`);
+  }
+  return response.json();
+}
+
 export class ElevenLabsTtsProvider implements TtsProvider {
   readonly name = "elevenlabs";
   readonly model = env.ELEVENLABS_MODEL_ID;
 
   /** Billed per character, so the estimate is exact before the call. */
   estimateUsd(request: TtsRequest): number {
-    return Number(
-      ((request.text.length / 1000) * env.ELEVENLABS_COST_PER_1K_CHARS).toFixed(6),
-    );
+    const config = request.config ?? envVoiceSettings();
+    return Number((request.text.length * voiceUsdPerCharacter(config)).toFixed(6));
+  }
+
+  /** Free calls (no credits). Account voices, or the public library by language. */
+  async listVoices(query: VoiceListQuery): Promise<VoiceListResponse> {
+    if (query.scope === "account") {
+      const body = (await elevenFetch("/v1/voices")) as { voices?: RawVoice[] };
+      const needle = query.search?.trim().toLowerCase() ?? "";
+      const voices = (body.voices ?? [])
+        .map((raw) => toVoiceOption(raw, "account"))
+        .filter((voice): voice is VoiceOption => voice !== null)
+        .filter((voice) => !needle || voice.name.toLowerCase().includes(needle));
+      return { voices, hasMore: false, note: null };
+    }
+
+    const params = new URLSearchParams({ page_size: "30", sort: "trending" });
+    if (query.language) params.set("language", query.language);
+    if (query.search?.trim()) params.set("search", query.search.trim());
+    if (query.page) params.set("page", String(query.page));
+    const body = (await elevenFetch(`/v1/shared-voices?${params}`)) as {
+      voices?: RawVoice[];
+      has_more?: boolean;
+    };
+    return {
+      voices: (body.voices ?? [])
+        .map((raw) => toVoiceOption(raw, "library"))
+        .filter((voice): voice is VoiceOption => voice !== null),
+      hasMore: body.has_more ?? false,
+      note: null,
+    };
+  }
+
+  /** Speech models, with their credit cost and whether they speak Indonesian. */
+  async listModels(): Promise<VoiceModelOption[]> {
+    const body = (await elevenFetch("/v1/models")) as RawModel[];
+    return body
+      .map(toVoiceModelOption)
+      .filter((model): model is VoiceModelOption => model !== null)
+      .sort((a, b) => Number(b.supportsIndonesian) - Number(a.supportsIndonesian) || a.creditFactor - b.creditFactor);
   }
 
   async synthesize(request: TtsRequest, _options?: CallOptions): Promise<TtsResult> {
@@ -89,10 +210,11 @@ export class ElevenLabsTtsProvider implements TtsProvider {
       );
     }
 
+    const config = request.config ?? envVoiceSettings();
     const voiceId = request.voiceId ?? env.ELEVENLABS_VOICE_ID;
     if (!voiceId) {
       throw new Error(
-        "No voice selected. Set ELEVENLABS_VOICE_ID (or TTS_VOICE_ID) to a voice id from your ElevenLabs account.",
+        "No voice selected. Choose one on the project's voice step (or set ELEVENLABS_VOICE_ID in .env as a default).",
       );
     }
 
@@ -113,7 +235,7 @@ export class ElevenLabsTtsProvider implements TtsProvider {
         },
         body: JSON.stringify({
           text: request.text,
-          model_id: env.ELEVENLABS_MODEL_ID,
+          model_id: config.modelId,
           voice_settings: {
             stability: 0.5,
             similarity_boost: 0.75,
@@ -132,12 +254,10 @@ export class ElevenLabsTtsProvider implements TtsProvider {
       // out first: if the reply turns out to be unusable the money still counts.
       const usage: Usage = {
         provider: this.name,
-        model: `${env.ELEVENLABS_MODEL_ID}:${voiceId}`,
+        model: `${config.modelId}:${voiceId}`,
         units: request.text.length,
         unitType: "characters",
-        costUsd: Number(
-          ((request.text.length / 1000) * env.ELEVENLABS_COST_PER_1K_CHARS).toFixed(6),
-        ),
+        costUsd: Number((request.text.length * voiceUsdPerCharacter(config)).toFixed(6)),
       };
 
       const payload = (await response.json()) as TimestampsResponse;

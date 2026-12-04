@@ -1,4 +1,4 @@
-import type { AspectRatio, Usage } from "@cg/shared";
+import type { AspectRatio, ImageSettings, Usage } from "@cg/shared";
 import { renderSceneArtwork } from "../media/svg";
 import type { CallOptions } from "./types";
 
@@ -23,6 +23,8 @@ export interface ImageRequest {
    * it, regenerating re-buys the identical image.
    */
   seedSalt?: string;
+  /** Model, tier and price in force (saved settings over .env). */
+  config?: ImageSettings;
 }
 
 export interface ImageResult {

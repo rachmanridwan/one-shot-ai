@@ -83,6 +83,16 @@ const envSchema = z.object({
    */
   LLM_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(256).default(4000),
   /**
+   * How much a "reasoning" model thinks before answering: none, minimal, low,
+   * medium, high or xhigh. Empty = don't send it (models without reasoning reject
+   * the field). Thinking tokens count against LLM_MAX_OUTPUT_TOKENS and are billed
+   * as output, so for plain structured writing "none" or "low" is cheaper and
+   * stops the cap being used up before any answer appears.
+   */
+  LLM_REASONING_EFFORT: z
+    .enum(["", "none", "minimal", "low", "medium", "high", "xhigh"])
+    .default(""),
+  /**
    * Sampling temperature. Empty = don't send it (some newer "reasoning" models
    * reject any value other than their default).
    */
@@ -156,20 +166,6 @@ if (!parsed.success) {
 }
 
 const raw = parsed.data;
-
-// A real LLM with no price would bypass the budget guard entirely (a call that
-// "costs" $0 is never reserved) and log real spend as $0. Refuse to start.
-if (
-  raw.LLM_PROVIDER !== "mock" &&
-  raw.LLM_INPUT_USD_PER_1M === 0 &&
-  raw.LLM_OUTPUT_USD_PER_1M === 0
-) {
-  throw new Error(
-    `LLM_PROVIDER=${raw.LLM_PROVIDER} needs LLM_INPUT_USD_PER_1M and LLM_OUTPUT_USD_PER_1M ` +
-      `(USD per 1M tokens, from the provider's pricing page). With both at 0 the ` +
-      `spend guard cannot protect you.`,
-  );
-}
 
 export const env = {
   ...raw,

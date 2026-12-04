@@ -15,6 +15,7 @@ import { LoginPage } from "@/pages/login";
 import { NewProjectPage } from "@/pages/new-project";
 import { PreviewPage } from "@/pages/preview";
 import { ProjectPage } from "@/pages/project";
+import { SettingsPage } from "@/pages/settings";
 
 export interface RouterContext {
   queryClient: QueryClient;
@@ -85,6 +86,12 @@ const diagnosticsRoute = createRoute({
   component: DiagnosticsPage,
 });
 
+const settingsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/settings",
+  component: SettingsPage,
+});
+
 const previewRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/preview",
@@ -99,6 +106,7 @@ const routeTree = rootRoute.addChildren([
     projectRoute,
     diagnosticsRoute,
     previewRoute,
+    settingsRoute,
   ]),
 ]);
 

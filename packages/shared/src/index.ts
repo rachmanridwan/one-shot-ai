@@ -6,3 +6,4 @@ export * from "./pipeline";
 export * from "./media";
 export * from "./video";
 export * from "./api";
+export * from "./settings";

@@ -1,5 +1,6 @@
 import { visualsJobInputSchema } from "@cg/shared";
-import { imageProvider, musicProvider, ttsProvider } from "../providers";
+import { getImageSettings, getVoiceSettings } from "../config";
+import { imageProviderFor, musicProvider, ttsProviderFor } from "../providers";
 import type { PipelineContext } from "../providers/types";
 import { spentUsd } from "../spend";
 
@@ -21,11 +22,13 @@ export async function estimateProductionUsd(
   const { project } = context;
   const scenes = context.scenes ?? [];
 
-  const tts = ttsProvider();
-  const image = imageProvider();
+  const { settings: imageConfig } = await getImageSettings();
+  const image = imageProviderFor(imageConfig.provider);
   const music = musicProvider();
   const variants = visualsJobInputSchema.parse({}).variants;
 
+  const { settings: voiceConfig } = await getVoiceSettings();
+  const tts = ttsProviderFor(voiceConfig.provider);
   let total = await spentUsd(projectId);
 
   for (const [index, scene] of scenes.entries()) {
@@ -34,6 +37,7 @@ export async function estimateProductionUsd(
         text: scene.narration,
         language: project.language,
         voiceId: null,
+        config: voiceConfig,
       }) ?? 0;
 
     for (let variant = 0; variant < variants; variant += 1) {
@@ -43,6 +47,7 @@ export async function estimateProductionUsd(
           ratio: project.aspectRatio,
           index: index + 1,
           variant,
+          config: imageConfig,
         }) ?? 0;
     }
   }

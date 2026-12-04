@@ -12,6 +12,7 @@ import { jobRoutes } from "./routes/jobs";
 import { pipelineRoutes } from "./routes/pipeline";
 import { mediaRoutes } from "./routes/media";
 import { projectRoutes } from "./routes/projects";
+import { settingsRoutes } from "./routes/settings";
 import { systemRoutes } from "./routes/system";
 
 const log = createLogger("api");
@@ -41,6 +42,7 @@ export function createApp() {
   secured.route("/projects", pipelineRoutes);
   secured.route("/projects", mediaRoutes);
   secured.route("/jobs", jobRoutes);
+  secured.route("/settings", settingsRoutes);
   secured.route("/system", systemRoutes);
   api.route("/", secured);
 

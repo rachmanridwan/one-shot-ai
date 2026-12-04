@@ -6,7 +6,7 @@ import {
   type Scene,
   type Workspace,
 } from "@cg/shared";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { VideoPlayer } from "@cg/video";
 import {
   Check,
@@ -20,6 +20,7 @@ import {
 import { useEffect, useState } from "react";
 import { useJobRunner } from "@/components/use-job";
 import { EmptyHint, GenerateBar } from "@/components/step-panels";
+import { VoicePicker } from "@/components/voice-picker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge, Progress, Separator } from "@/components/ui/feedback";
@@ -127,6 +128,59 @@ export function StylePanel({
 
 // --- Step 8 ---------------------------------------------------------------
 
+/**
+ * Says plainly when the voice step is on PLACEHOLDER beeps. Choosing a narrator
+ * does nothing while the app is set to the placeholder voice, and nothing used to
+ * tell you, so you got beeps and no explanation. One click switches to the real voice.
+ */
+function VoiceProviderNotice({ narrator }: { narrator: string | null }) {
+  const queryClient = useQueryClient();
+  const current = useQuery({ queryKey: ["settings", "voice"], queryFn: () => api.voiceSettings() });
+  const switchOn = useMutation({
+    mutationFn: () => {
+      if (!current.data) throw new Error("settings not loaded");
+      return api.saveVoiceSettings({ ...current.data.settings, provider: "elevenlabs" });
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["settings", "voice"] }),
+  });
+
+  const data = current.data;
+  if (!data || data.settings.provider === "elevenlabs") return null;
+
+  // About 900 characters of narration in a 60-second video.
+  const perVideo = (900 / 1000) * data.settings.usdPer1kCredits * data.settings.creditFactor;
+
+  return (
+    <Card className="border-amber-500/40 bg-amber-500/5">
+      <CardContent className="space-y-2 pt-5">
+        <p className="text-sm font-medium text-amber-300">
+          The voice is set to placeholder beeps
+        </p>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          While this is on, pressing Generate makes plain beeps
+          {narrator ? <> and ignores your chosen narrator (<strong>{narrator}</strong>)</> : null}.
+          Switch to the real voice to hear an actual narrator. It uses your ElevenLabs
+          credits, roughly <strong>${perVideo.toFixed(2)}</strong> for a 60-second video.
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button size="sm" disabled={!data.keySet || switchOn.isPending} onClick={() => switchOn.mutate()}>
+            {switchOn.isPending ? <Loader2 className="animate-spin" /> : null}
+            Use the real voice (ElevenLabs)
+          </Button>
+          {!data.keySet ? (
+            <span className="text-[11px] text-destructive">
+              ELEVENLABS_API_KEY is missing from .env. Add it and restart the app first.
+            </span>
+          ) : null}
+          {switchOn.error ? (
+            <span className="text-[11px] text-destructive">{(switchOn.error as Error).message}</span>
+          ) : null}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function VoicePanel({
   projectId,
   workspace,
@@ -140,7 +194,17 @@ export function VoicePanel({
     (sum, scene) => sum + (scene.actualSeconds ?? 0),
     0,
   );
-  const measured = measureWordsPerSecond(workspace.scenes);
+  // The audio actually in use for a scene, and whether it is placeholder beeps.
+  const chosenAudio = (sceneId: string) => {
+    const options = byScene.get(sceneId) ?? [];
+    return options.find((asset) => asset.isSelected) ?? options[0];
+  };
+  const voicedScenes = workspace.scenes.filter((scene) => scene.actualSeconds && chosenAudio(scene.id));
+  const placeholderScenes = voicedScenes.filter((scene) => chosenAudio(scene.id)?.provider === "mock");
+  // Speaking speed is only meaningful for a REAL voice; beeps say nothing about it.
+  const measured = measureWordsPerSecond(
+    voicedScenes.filter((scene) => chosenAudio(scene.id)?.provider !== "mock"),
+  );
   // How far the voice is from what the script was written for. Over ~10% off,
   // the video will miss its target length.
   const speedGap = measured
@@ -149,6 +213,9 @@ export function VoicePanel({
 
   return (
     <div className="space-y-4">
+      <VoicePicker project={workspace.project} />
+      <VoiceProviderNotice narrator={workspace.project.voiceName} />
+
       <GenerateBar
         label="One narration track per scene. The real audio length replaces the estimate."
         running={runner.running}
@@ -162,13 +229,23 @@ export function VoicePanel({
         <Card>
           <CardContent className="space-y-1 pt-5">
             <div className="flex items-baseline justify-between text-xs">
-              <span className="text-muted-foreground">Real audio length</span>
+              <span className="text-muted-foreground">
+                {placeholderScenes.length === voicedScenes.length ? "Placeholder audio length" : "Real audio length"}
+              </span>
               <span className="font-mono">{totalActual.toFixed(1)}s</span>
             </div>
             <p className="text-[11px] text-muted-foreground">
               The composition times itself against this, not against the script
               estimate.
             </p>
+            {placeholderScenes.length > 0 ? (
+              <p className="pt-2 text-[11px] text-amber-400">
+                {placeholderScenes.length === voicedScenes.length
+                  ? "All of this audio is placeholder beeps, not a real voice."
+                  : `${placeholderScenes.length} scene${placeholderScenes.length === 1 ? " is" : "s are"} placeholder beeps, not a real voice.`}{" "}
+                Switch to the real voice above, then press Regenerate.
+              </p>
+            ) : null}
             {measured ? (
               <>
                 <div className="flex items-baseline justify-between pt-2 text-xs">
@@ -194,7 +271,7 @@ export function VoicePanel({
                   ). Based on {measured.scenes} voiced scene
                   {measured.scenes === 1 ? "" : "s"}.
                   {speedGap !== null && Math.abs(speedGap) > 0.1
-                    ? " That is more than 10% off, so the video will miss its target length. Update WORDS_PER_SECOND in packages/shared/src/formats.ts."
+                    ? ` This voice is ${Math.abs(speedGap * 100).toFixed(0)}% ${speedGap > 0 ? "faster" : "slower"} than the plan, so the finished video will come out about ${Math.abs(speedGap * 100).toFixed(0)}% ${speedGap > 0 ? "shorter" : "longer"} than the target. The planning speed is set in the app's code (WORDS_PER_SECOND) and needs updating for this voice.`
                     : ""}
                 </p>
               </>
@@ -246,8 +323,8 @@ function VoiceRow({
             </span>
             <Badge tone="muted">est {scene.estSeconds.toFixed(1)}s</Badge>
             {scene.actualSeconds ? (
-              <Badge tone={drift && Math.abs(drift) > 1.5 ? "warning" : "success"}>
-                real {scene.actualSeconds.toFixed(1)}s
+              <Badge tone={selected?.provider === "mock" ? "warning" : drift && Math.abs(drift) > 1.5 ? "warning" : "success"}>
+                {selected?.provider === "mock" ? "placeholder beeps" : `real ${scene.actualSeconds.toFixed(1)}s`}
               </Badge>
             ) : (
               <Badge tone="muted">not voiced</Badge>
@@ -289,6 +366,58 @@ function VoiceRow({
 
 // --- Step 9 ---------------------------------------------------------------
 
+/**
+ * Says plainly when the Visuals step is on PLACEHOLDER art, the same way the voice
+ * step warns about beeps. One click switches to real pictures.
+ */
+function PictureProviderNotice({ sceneCount }: { sceneCount: number }) {
+  const queryClient = useQueryClient();
+  const current = useQuery({ queryKey: ["settings", "images"], queryFn: () => api.imageSettings() });
+  const switchOn = useMutation({
+    mutationFn: () => {
+      if (!current.data) throw new Error("settings not loaded");
+      return api.saveImageSettings({ ...current.data.settings, provider: "fal" });
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["settings", "images"] }),
+  });
+
+  const data = current.data;
+  if (!data || data.settings.provider === "fal") return null;
+
+  const s = data.settings;
+  const price = s.tier === "final" ? s.finalUsdPerMegapixel : s.draftUsdPerMegapixel;
+  // 1080x1920 is about 2.07 megapixels; 2 choices per scene by default.
+  const estimate = price * ((1080 * 1920) / 1_000_000) * 2 * Math.max(sceneCount, 1);
+
+  return (
+    <Card className="border-amber-500/40 bg-amber-500/5">
+      <CardContent className="space-y-2 pt-5">
+        <p className="text-sm font-medium text-amber-300">Pictures are set to placeholder art</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          While this is on, Generate draws flat placeholder graphics, not real pictures. Switch to
+          real pictures (fal) to get the actual images. It charges your fal balance, roughly{" "}
+          <strong>${estimate.toFixed(2)}</strong> for 2 choices on each of this project's{" "}
+          {sceneCount} scenes.
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button size="sm" disabled={!data.keySet || switchOn.isPending} onClick={() => switchOn.mutate()}>
+            {switchOn.isPending ? <Loader2 className="animate-spin" /> : null}
+            Use real pictures (fal)
+          </Button>
+          {!data.keySet ? (
+            <span className="text-[11px] text-destructive">
+              FAL_KEY is missing from .env. Add it and restart the app first.
+            </span>
+          ) : null}
+          {switchOn.error ? (
+            <span className="text-[11px] text-destructive">{(switchOn.error as Error).message}</span>
+          ) : null}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function VisualsPanel({
   projectId,
   workspace,
@@ -310,6 +439,7 @@ export function VisualsPanel({
 
   return (
     <div className="space-y-4">
+      <PictureProviderNotice sceneCount={workspace.scenes.length} />
       <Card>
         <CardContent className="space-y-3 pt-5">
           <div className="flex flex-wrap items-center justify-between gap-3">

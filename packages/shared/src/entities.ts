@@ -47,6 +47,9 @@ export const projectSchema = z.object({
   /** 1–11, mirrors the stepper. */
   currentStep: z.number().int().min(1).max(11).default(1),
   presetId: z.string().nullable().default(null),
+  /** Narrator chosen for this project; null = the default voice. */
+  voiceId: z.string().nullable().default(null),
+  voiceName: z.string().nullable().default(null),
   status: z.enum(PROJECT_STATUSES).default("draft"),
   staleFlags: z.array(z.enum(PROJECT_STALE_FLAGS)).default([]),
   createdAt: iso,

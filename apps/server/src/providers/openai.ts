@@ -1,4 +1,5 @@
-import type { Usage } from "@cg/shared";
+import type { LlmSettings, ModelOption, Usage } from "@cg/shared";
+import { envLlmSettings } from "../config";
 import { env } from "../env";
 import { createLogger } from "../logger";
 import { BilledFailureError } from "../spend";
@@ -9,10 +10,21 @@ const log = createLogger("llm:openai");
 /** Rough tokens-per-character ratio, used only when the reply has no usage block. */
 const CHARS_PER_TOKEN = 4;
 
-function priceUsd(inputTokens: number, outputTokens: number): number {
+function priceUsd(inputTokens: number, outputTokens: number, config: LlmSettings): number {
   return (
-    (inputTokens / 1_000_000) * env.LLM_INPUT_USD_PER_1M +
-    (outputTokens / 1_000_000) * env.LLM_OUTPUT_USD_PER_1M
+    (inputTokens / 1_000_000) * config.inputUsdPer1M +
+    (outputTokens / 1_000_000) * config.outputUsdPer1M
+  );
+}
+
+/**
+ * Is this model id a text-writing chat model? The model list also holds audio,
+ * image, embedding, moderation and search models that cannot write a script.
+ */
+export function isChatModel(id: string): boolean {
+  return (
+    /^(gpt-|o\d|chatgpt)/.test(id) &&
+    !/(audio|realtime|transcribe|tts|image|embedding|moderation|search|codex|instruct|dall|live)/.test(id)
   );
 }
 
@@ -42,18 +54,48 @@ export class OpenAiProvider implements LlmProvider {
 
   /**
    * Input is estimated from the prompt length; output is assumed to fill the
-   * full LLM_MAX_OUTPUT_TOKENS cap, which the request enforces. The guard
-   * therefore reserves the worst case and the real bill can only be lower.
+   * full max-output cap, which the request enforces. The guard therefore reserves
+   * the worst case and the real bill can only be lower.
    */
   estimateUsd(call: LlmCall): number {
+    const config = call.config ?? envLlmSettings();
     const inputTokens = Math.ceil((call.system.length + call.prompt.length) / CHARS_PER_TOKEN);
-    return Number(priceUsd(inputTokens, env.LLM_MAX_OUTPUT_TOKENS).toFixed(6));
+    return Number(priceUsd(inputTokens, config.maxOutputTokens, config).toFixed(6));
+  }
+
+  /** Free call: the models this key can use, chat models only. */
+  async listModels(): Promise<ModelOption[]> {
+    if (!env.LLM_API_KEY) throw new Error("LLM_API_KEY is empty.");
+    const response = await fetch(`${env.LLM_BASE_URL}/models`, {
+      headers: { authorization: `Bearer ${env.LLM_API_KEY}` },
+    });
+    if (!response.ok) {
+      const body = await response.text().catch(() => "");
+      throw new Error(`provider returned ${response.status}: ${body.slice(0, 200)}`);
+    }
+    const payload = (await response.json()) as { data?: { id?: string }[] };
+    return (payload.data ?? [])
+      .map((model) => model.id ?? "")
+      .filter((id) => id && isChatModel(id))
+      .sort()
+      .map((id) => ({ id }));
   }
 
   async generate<T>(call: LlmCall, parse: (raw: unknown) => T, options?: CallOptions) {
     if (!env.LLM_API_KEY) {
       throw new Error(
         "LLM_API_KEY is empty. Set it, or set LLM_PROVIDER=mock to run the pipeline without a provider.",
+      );
+    }
+
+    const config = call.config ?? envLlmSettings();
+    // A zero price would switch the spend guard off (a call that "costs" $0 is
+    // never reserved) and log real spend as free. Checked here, before anything
+    // is sent, so prices may live in .env or be saved on the settings screen.
+    if (config.inputUsdPer1M === 0 && config.outputUsdPer1M === 0) {
+      throw new Error(
+        `No prices set for ${config.model}. Enter its input and output price per 1M tokens ` +
+          `on the Settings page (from the provider's pricing page); with both at 0 the spend guard cannot protect you.`,
       );
     }
 
@@ -74,10 +116,11 @@ export class OpenAiProvider implements LlmProvider {
             : {}),
         },
         body: JSON.stringify({
-          model: env.LLM_MODEL,
-          ...(env.LLM_TEMPERATURE !== undefined ? { temperature: env.LLM_TEMPERATURE } : {}),
+          model: config.model,
+          ...(config.temperature !== null ? { temperature: config.temperature } : {}),
+          ...(config.reasoningEffort ? { reasoning_effort: config.reasoningEffort } : {}),
           // Hard cap on reply length; the budget estimate assumes exactly this.
-          max_completion_tokens: env.LLM_MAX_OUTPUT_TOKENS,
+          max_completion_tokens: config.maxOutputTokens,
           messages: [
             { role: "system", content: call.system },
             { role: "user", content: call.prompt },
@@ -117,18 +160,18 @@ export class OpenAiProvider implements LlmProvider {
         payload.usage?.completion_tokens ?? Math.ceil(content.length / CHARS_PER_TOKEN);
       const usage: Usage = {
         provider: this.name,
-        model: env.LLM_MODEL,
+        model: config.model,
         units: inputTokens + outputTokens,
         unitType: "tokens",
-        costUsd: priceUsd(inputTokens, outputTokens),
+        costUsd: priceUsd(inputTokens, outputTokens, config),
       };
 
       log.debug(`${call.task} used ${inputTokens} in + ${outputTokens} out tokens`);
 
       if (choice?.finish_reason === "length") {
         throw new BilledFailureError(
-          `${call.task}: reply was cut off at LLM_MAX_OUTPUT_TOKENS=${env.LLM_MAX_OUTPUT_TOKENS}. ` +
-            `Raise it if this keeps happening.`,
+          `${call.task}: reply was cut off at the ${config.maxOutputTokens}-token reply limit. ` +
+            `Raise the maximum reply length in Settings if this keeps happening.`,
           usage,
         );
       }

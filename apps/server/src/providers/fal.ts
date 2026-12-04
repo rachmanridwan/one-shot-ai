@@ -1,4 +1,5 @@
-import type { Usage } from "@cg/shared";
+import type { ImageSettings, Usage } from "@cg/shared";
+import { envImageSettings } from "../config";
 import { env } from "../env";
 import { createLogger } from "../logger";
 import { dimensionsForRatio } from "../media/svg";
@@ -58,11 +59,22 @@ export function seedFor(input: ImageRequest): number {
   return Math.abs(h) % 2_147_483_647;
 }
 
+/** The model for the chosen quality tier. */
+function modelFor(config: ImageSettings): string {
+  return config.tier === "final" ? config.finalModel : config.draftModel;
+}
+
+/** USD per megapixel for the chosen quality tier. */
+function perMegapixelUsd(config: ImageSettings): number {
+  return config.tier === "final" ? config.finalUsdPerMegapixel : config.draftUsdPerMegapixel;
+}
+
 export class FalImageProvider implements ImageProvider {
   readonly name = "fal";
 
+  /** The model from .env, for logs. The real choice is `config` on each request. */
   get model(): string {
-    return env.IMAGE_TIER === "final" ? env.FAL_MODEL_FINAL : env.FAL_MODEL_DRAFT;
+    return modelFor(envImageSettings());
   }
 
   /**
@@ -72,13 +84,7 @@ export class FalImageProvider implements ImageProvider {
   estimateUsd(request: ImageRequest): number {
     const { width, height } = dimensionsForRatio(request.ratio);
     const megapixels = (width * height) / 1_000_000;
-    return Number((megapixels * this.perMegapixelUsd()).toFixed(6));
-  }
-
-  private perMegapixelUsd(): number {
-    return env.IMAGE_TIER === "final"
-      ? env.FAL_COST_FINAL_PER_MP
-      : env.IMAGE_COST_PER_MEGAPIXEL;
+    return Number((megapixels * perMegapixelUsd(request.config ?? envImageSettings())).toFixed(6));
   }
 
   async generate(request: ImageRequest, _options?: CallOptions): Promise<ImageResult> {
@@ -89,7 +95,8 @@ export class FalImageProvider implements ImageProvider {
       );
     }
 
-    const model = this.model;
+    const config = request.config ?? envImageSettings();
+    const model = modelFor(config);
     const { width, height } = dimensionsForRatio(request.ratio);
 
     const submit = await fetch(`${QUEUE_BASE}/${model}`, {
@@ -123,7 +130,7 @@ export class FalImageProvider implements ImageProvider {
     // From here the generation finished, so fal has billed it. Anything that
     // fails below (fetching the result, downloading the picture) must still count
     // against the budget, so the cost is worked out first.
-    const perMegapixel = this.perMegapixelUsd();
+    const perMegapixel = perMegapixelUsd(config);
     const billed = (megapixels: number): Usage => ({
       provider: this.name,
       model,

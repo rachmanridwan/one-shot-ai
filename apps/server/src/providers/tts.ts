@@ -3,7 +3,14 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import type { Language, Usage, WordTiming } from "@cg/shared";
+import type {
+  Language,
+  Usage,
+  VoiceListResponse,
+  VoiceModelOption,
+  VoiceSettings,
+  WordTiming,
+} from "@cg/shared";
 import { createLogger } from "../logger";
 import { readWavInfo, synthesizeSpeechLike } from "../media/wav";
 import type { CallOptions } from "./types";
@@ -16,6 +23,17 @@ export interface TtsRequest {
   language: Language;
   /** Provider-specific voice handle. */
   voiceId?: string | null;
+  /** Voice model and credit price in force (saved settings over `.env`). */
+  config?: VoiceSettings;
+}
+
+export interface VoiceListQuery {
+  /** `account` = voices already available to you, `library` = the public library. */
+  scope: "account" | "library";
+  /** Two-letter language code, for example `id`. Library only. */
+  language?: string;
+  search?: string;
+  page?: number;
 }
 
 export interface TtsResult {
@@ -31,6 +49,10 @@ export interface TtsProvider {
   readonly model: string;
   /** Pre-flight cost estimate; omitted by providers that are free. */
   estimateUsd?(request: TtsRequest): number;
+  /** Narrators to choose from, for the voice picker. */
+  listVoices?(query: VoiceListQuery): Promise<VoiceListResponse>;
+  /** Voice models and their credit cost, for the settings screen. */
+  listModels?(): Promise<VoiceModelOption[]>;
   synthesize(request: TtsRequest, options?: CallOptions): Promise<TtsResult>;
 }
 
@@ -112,6 +134,37 @@ function distribute(durationMs: number, text: string): WordTiming[] {
 export class MockTtsProvider implements TtsProvider {
   readonly name = "mock";
   readonly model = "sine-syllables-v1";
+
+  /** Fake narrators so the picker can be tried with no key. */
+  async listVoices(query: VoiceListQuery): Promise<VoiceListResponse> {
+    const all = [
+      { id: "mock-sari", name: "Sari (mock)", gender: "female", description: "Placeholder voice, plays no sample" },
+      { id: "mock-budi", name: "Budi (mock)", gender: "male", description: "Placeholder voice, plays no sample" },
+      { id: "mock-dewi", name: "Dewi (mock)", gender: "female", description: "Placeholder voice, plays no sample" },
+    ];
+    const needle = query.search?.trim().toLowerCase() ?? "";
+    return {
+      voices: all
+        .filter((voice) => !needle || voice.name.toLowerCase().includes(needle))
+        .map((voice) => ({
+          ...voice,
+          accent: null,
+          age: null,
+          useCase: null,
+          language: "id",
+          previewUrl: null,
+          source: query.scope,
+        })),
+      hasMore: false,
+      note: "Mock voices. Add ELEVENLABS_API_KEY to .env to see real ones.",
+    };
+  }
+
+  async listModels(): Promise<VoiceModelOption[]> {
+    return [
+      { id: "mock", name: "Mock voice", creditFactor: 0, supportsIndonesian: true, languageCount: 1 },
+    ];
+  }
 
   async synthesize(request: TtsRequest, _options?: CallOptions): Promise<TtsResult> {
     const { buffer, durationMs, words } = synthesizeSpeechLike(request.text);

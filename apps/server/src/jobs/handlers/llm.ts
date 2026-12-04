@@ -1,10 +1,14 @@
 import {
+  FORMAT_SPECS,
   angleSetDraftSchema,
+  countWords,
+  estSecondsForNarration,
   hookSetDraftSchema,
   llmJobInputSchema,
   packagingDraftSchema,
   reviewDraftSchema,
   scriptDraftSchema,
+  scriptLengthWithinSlack,
   type LlmJobOutput,
   type Usage,
 } from "@cg/shared";
@@ -22,14 +26,23 @@ import {
   loadPipelineContext,
   setStaleFlags,
 } from "../../data/workspace";
+import { getLlmSettings } from "../../config";
 import { estimateProductionUsd } from "../../data/costEstimate";
 import { createLogger } from "../../logger";
 import { buildCall } from "../../prompts";
-import { llmProvider } from "../../providers";
+import { llmProviderFor } from "../../providers";
+import type { LlmCall } from "../../providers/types";
 import { paidCall } from "../../spend";
-import { throwIfCancelled, type JobHandler } from "../handler";
+import { CancelledError, throwIfCancelled, type JobHandler } from "../handler";
 
 const log = createLogger("job:llm");
+
+/** Extra attempts to bring a script that is clearly off its word budget back in range. */
+const MAX_SCRIPT_REWRITES = 2;
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
 
 /**
  * Steps 2–6, one handler.
@@ -66,8 +79,10 @@ export const llmHandler: JobHandler = async ({
 
   await reportProgress(15);
 
-  const call = buildCall(task, context);
-  const provider = llmProvider();
+  // Model, prices and generation settings: saved on the Settings page, else .env.
+  const { settings: llmConfig } = await getLlmSettings();
+  const call: LlmCall = { ...buildCall(task, context), config: llmConfig };
+  const provider = llmProviderFor(llmConfig.provider);
   const estimatedUsd = provider.estimateUsd?.(call) ?? 0;
 
   await reportProgress(35);
@@ -77,15 +92,20 @@ export const llmHandler: JobHandler = async ({
    * Every paid call is wrapped: budget reserved before it leaves, key derived
    * from the job so a retry is the same request, usage logged when it settles.
    */
-  const generate = <T>(parse: (raw: unknown) => T) =>
-    paidCall({
+  const generate = <T>(
+    parse: (raw: unknown) => T,
+    options?: { call?: LlmCall; discriminator?: string },
+  ) => {
+    const activeCall = options?.call ?? call;
+    return paidCall({
       capability: "llm",
       projectId,
       jobId: dbJobId,
-      discriminator: task,
-      estimatedUsd,
-      run: (idempotencyKey) => provider.generate(call, parse, { idempotencyKey }),
+      discriminator: options?.discriminator ?? task,
+      estimatedUsd: options?.call ? (provider.estimateUsd?.(activeCall) ?? 0) : estimatedUsd,
+      run: (idempotencyKey) => provider.generate(activeCall, parse, { idempotencyKey }),
     });
+  };
 
   let items = 0;
   let usage: Usage;
@@ -130,8 +150,76 @@ export const llmHandler: JobHandler = async ({
     }
 
     case "script": {
-      const result = await generate((raw) => scriptDraftSchema.parse(raw));
+      const parseScript = (raw: unknown) => scriptDraftSchema.parse(raw);
+      const totalWords = (draft: { scenes: { narration: string }[] }) =>
+        draft.scenes.reduce((sum, scene) => sum + countWords(scene.narration), 0);
+
+      const format = context.project.durationFormat;
+      const [minWords, maxWords] = FORMAT_SPECS[format].narrationWords;
+      const middle = (minWords + maxWords) / 2;
+
+      let result = await generate(parseScript);
       usage = result.usage;
+      const firstWords = totalWords(result.data);
+
+      // Language models cannot count their own words (a 42-word script was
+      // reported as ~34, a 121-143 budget came back as 207), so the length is
+      // measured here. While it is clearly off, ask for a rewrite (at most twice)
+      // that names every scene's real word count and how much to cut or add. Keep
+      // whichever attempt lands closest to the middle of the budget.
+      let bestWords = firstWords;
+      let latest = result;
+      let latestWords = firstWords;
+      for (
+        let attempt = 1;
+        attempt <= MAX_SCRIPT_REWRITES && !scriptLengthWithinSlack(latestWords, format);
+        attempt += 1
+      ) {
+        log.warn(
+          `script has ${latestWords} words, budget is ${minWords}–${maxWords}; rewrite ${attempt}/${MAX_SCRIPT_REWRITES}`,
+        );
+        await throwIfCancelled(dbJobId);
+        const perScene = latest.data.scenes
+          .map((scene, i) => `Scene ${i + 1}: ${countWords(scene.narration)} words`)
+          .join("\n");
+        const gap = latestWords > maxWords ? latestWords - maxWords : minWords - latestWords;
+        const direction = latestWords > maxWords ? "cut at least" : "add at least";
+        const repairCall: LlmCall = {
+          ...call,
+          prompt:
+            `${call.prompt}\n\nYour previous attempt was the wrong length. Real word counts, measured by a program:\n` +
+            `${perScene}\nTotal: ${latestWords} words. The required total is ${minWords}–${maxWords} words ` +
+            `(aim for about ${Math.round(middle)}), so ${direction} ${gap} words. ` +
+            `Rewrite the whole script to fit, keeping the same hook, structure and ideas. ` +
+            `Shorter sentences, fewer details per scene. Do not exceed ${maxWords} words in total.`,
+        };
+        try {
+          const next = await generate(parseScript, {
+            call: repairCall,
+            discriminator: `script-repair-${attempt}`,
+          });
+          usage = {
+            ...usage,
+            units: usage.units + next.usage.units,
+            costUsd: usage.costUsd + next.usage.costUsd,
+          };
+          latest = next;
+          latestWords = totalWords(next.data);
+          log.info(`rewrite ${attempt} has ${latestWords} words`);
+          if (Math.abs(latestWords - middle) < Math.abs(bestWords - middle)) {
+            result = next;
+            bestWords = latestWords;
+          }
+        } catch (error) {
+          if (error instanceof CancelledError) throw error;
+          // The best script so far is still usable; its length shows as off-target in the UI.
+          log.warn(`rewrite ${attempt} failed, keeping the best script so far: ${errorMessage(error)}`);
+          break;
+        }
+      }
+      if (!scriptLengthWithinSlack(bestWords, format)) {
+        log.warn(`script still has ${bestWords} words (budget ${minWords}–${maxWords}); it will show as off-target`);
+      }
 
       await db.delete(scenes).where(eq(scenes.projectId, projectId));
       const rows = await db
@@ -144,7 +232,8 @@ export const llmHandler: JobHandler = async ({
             visualDesc: scene.visualDesc,
             onScreenText: scene.onScreenText,
             visualType: scene.visualType,
-            estSeconds: scene.estSeconds,
+            // Measured from the real words, never the model's own estimate.
+            estSeconds: estSecondsForNarration(scene.narration),
           })),
         )
         .returning();

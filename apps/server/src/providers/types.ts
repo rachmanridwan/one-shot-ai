@@ -1,4 +1,12 @@
-import type { Angle, Hook, Project, Scene, Usage } from "@cg/shared";
+import type {
+  Angle,
+  Hook,
+  LlmSettings,
+  ModelOption,
+  Project,
+  Scene,
+  Usage,
+} from "@cg/shared";
 import type { LlmTask } from "@cg/shared";
 
 /**
@@ -33,6 +41,12 @@ export interface LlmCall {
    * without pretending to be a language model.
    */
   context: PipelineContext;
+  /**
+   * The model, prices and generation settings to use for this call: the saved
+   * settings layered over `.env`, resolved once per job. A provider falls back to
+   * `.env` when this is absent (self-tests).
+   */
+  config?: LlmSettings;
 }
 
 export interface LlmResponse<T> {
@@ -58,6 +72,8 @@ export interface LlmProvider {
    * reserves it; a provider that costs nothing leaves this out.
    */
   estimateUsd?(call: LlmCall): number;
+  /** Models the account can use, for the settings screen. Omitted by the mock. */
+  listModels?(): Promise<ModelOption[]>;
   generate<T>(
     call: LlmCall,
     parse: (raw: unknown) => T,

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { PaidCapability, Usage } from "@cg/shared";
 import { sql } from "drizzle-orm";
+import { getBudgetSettings } from "./config";
 import { db } from "./db/client";
 import { env } from "./env";
 import { createLogger } from "./logger";
@@ -40,7 +41,7 @@ export class BudgetExceededError extends Error {
       `budget exceeded: ${input.capability} would take this project to ` +
         `$${total.toFixed(4)} of a $${input.budgetUsd.toFixed(2)} ceiling ` +
         `($${input.spentUsd.toFixed(4)} already committed). ` +
-        `Raise VIDEO_BUDGET_USD or cut the scope.`,
+        `Raise the per-video budget on the Settings page, or cut the scope.`,
     );
     this.name = "BudgetExceededError";
     this.projectId = input.projectId;
@@ -170,7 +171,7 @@ export async function paidCall<T>(input: PaidCallInput<T>): Promise<PaidCallResu
   const paid = input.estimatedUsd > 0;
 
   if (paid && input.projectId) {
-    const budget = env.VIDEO_BUDGET_USD;
+    const budget = (await getBudgetSettings()).settings.perVideoUsd;
     const reserved = await reserve({
       key,
       capability: input.capability,

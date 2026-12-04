@@ -35,6 +35,8 @@ export function toWireProject(row: ProjectRow): Project {
     mode: row.mode,
     currentStep: row.currentStep,
     presetId: row.presetId,
+    voiceId: row.voiceId,
+    voiceName: row.voiceName,
     status: row.status,
     staleFlags: row.staleFlags ?? [],
     createdAt: row.createdAt.toISOString(),

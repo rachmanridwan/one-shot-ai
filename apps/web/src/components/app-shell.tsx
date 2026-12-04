@@ -6,6 +6,7 @@ import {
   FolderKanban,
   LogOut,
   Plus,
+  Settings,
 } from "lucide-react";
 import type * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ import { cn } from "@/lib/utils";
 const NAV = [
   { to: "/", label: "Projects", icon: FolderKanban },
   { to: "/preview", label: "Preview", icon: Clapperboard },
+  { to: "/settings", label: "Settings", icon: Settings },
   { to: "/diagnostics", label: "Diagnostics", icon: Activity },
 ] as const;
 

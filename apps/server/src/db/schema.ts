@@ -80,6 +80,13 @@ export const projects = pgTable(
     status: text("status").$type<ProjectStatus>().notNull().default("draft"),
     /** Music bed level, 0–1. Ducking is applied at render time. */
     musicVolume: doublePrecision("music_volume").notNull().default(0.12),
+    /**
+     * The narrator chosen for this project (provider voice id and a display name,
+     * kept because a library voice is not in the account's own voice list). Null
+     * means "use the default from settings / .env".
+     */
+    voiceId: text("voice_id"),
+    voiceName: text("voice_name"),
     staleFlags: jsonb("stale_flags")
       .$type<ProjectStaleFlag[]>()
       .notNull()
@@ -315,6 +322,17 @@ export const paidRequests = pgTable(
     index("paid_requests_status_idx").on(table.status),
   ],
 );
+
+/**
+ * App-wide choices that are not secrets: which AI model, its prices, which voice
+ * model. One row per area (`llm`, `voice`), the value validated by the shared
+ * settings schemas. API keys are deliberately NOT stored here; they stay in .env.
+ */
+export const settings = pgTable("settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull().default({}),
+  updatedAt,
+});
 
 export type ProjectRow = typeof projects.$inferSelect;
 export type ProjectInsert = typeof projects.$inferInsert;

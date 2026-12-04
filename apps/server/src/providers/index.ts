@@ -14,12 +14,10 @@ import {
   type TtsProvider,
 } from "./tts";
 import type { LlmProvider } from "./types";
+import type { ImageProviderName, LlmProviderName, VoiceProviderName } from "@cg/shared";
 
 const log = createLogger("providers");
 
-let llm: LlmProvider | null = null;
-let tts: TtsProvider | null = null;
-let image: ImageProvider | null = null;
 let music: MusicProvider | null = null;
 let motion: HiggsfieldVideoProvider | null = null;
 
@@ -30,37 +28,47 @@ let motion: HiggsfieldVideoProvider | null = null;
  * never a change to a handler. Every capability keeps a deterministic `mock`
  * so the pipeline is testable without keys or network.
  */
-export function llmProvider(): LlmProvider {
-  if (llm) return llm;
-  llm = env.LLM_PROVIDER === "openai" ? new OpenAiProvider() : new MockLlmProvider();
-  log.info(`llm=${llm.name} model=${llm.model}`);
-  return llm;
-}
-
-export function ttsProvider(): TtsProvider {
-  if (tts) return tts;
-
-  switch (env.TTS_PROVIDER) {
-    case "elevenlabs":
-      tts = new ElevenLabsTtsProvider();
-      break;
-    case "say":
-      tts = new AutoTtsProvider(new SayTtsProvider());
-      break;
-    default:
-      tts = new MockTtsProvider();
+/**
+ * The writer / narrator to use RIGHT NOW. Chosen per job from the settings (saved
+ * in the app, else .env), not once at startup, so switching on the Settings page
+ * takes effect on the next job without a restart.
+ */
+const llmByName = new Map<string, LlmProvider>();
+export function llmProviderFor(name: LlmProviderName): LlmProvider {
+  let provider = llmByName.get(name);
+  if (!provider) {
+    provider = name === "openai" ? new OpenAiProvider() : new MockLlmProvider();
+    llmByName.set(name, provider);
+    log.info(`llm=${provider.name} model=${provider.model}`);
   }
-
-  log.info(`tts=${tts.name} model=${tts.model}`);
-  return tts;
+  return provider;
 }
 
-export function imageProvider(): ImageProvider {
-  if (image) return image;
-  image =
-    env.IMAGE_PROVIDER === "fal" ? new FalImageProvider() : new MockImageProvider();
-  log.info(`image=${image.name} model=${image.model} tier=${env.IMAGE_TIER}`);
-  return image;
+const ttsByName = new Map<string, TtsProvider>();
+export function ttsProviderFor(name: VoiceProviderName | "say"): TtsProvider {
+  let provider = ttsByName.get(name);
+  if (!provider) {
+    provider =
+      name === "elevenlabs"
+        ? new ElevenLabsTtsProvider()
+        : name === "say"
+          ? new AutoTtsProvider(new SayTtsProvider())
+          : new MockTtsProvider();
+    ttsByName.set(name, provider);
+    log.info(`tts=${provider.name} model=${provider.model}`);
+  }
+  return provider;
+}
+
+const imageByName = new Map<string, ImageProvider>();
+export function imageProviderFor(name: ImageProviderName): ImageProvider {
+  let provider = imageByName.get(name);
+  if (!provider) {
+    provider = name === "fal" ? new FalImageProvider() : new MockImageProvider();
+    imageByName.set(name, provider);
+    log.info(`image=${provider.name}`);
+  }
+  return provider;
 }
 
 export function musicProvider(): MusicProvider {
@@ -68,6 +76,20 @@ export function musicProvider(): MusicProvider {
   music = new MockMusicProvider();
   log.info(`music=${music.name} model=${music.model}`);
   return music;
+}
+
+/**
+ * Providers used only to LIST things (models, voices) for the settings screen.
+ * They use the real service whenever its key is in .env, even while the active
+ * provider is still `mock`: so you can browse and choose a voice or model before
+ * switching anything on, and nothing here ever generates (or costs) anything.
+ */
+export function llmCatalogProvider(): LlmProvider {
+  return env.LLM_API_KEY ? new OpenAiProvider() : new MockLlmProvider();
+}
+
+export function voiceCatalogProvider(): TtsProvider {
+  return env.ELEVENLABS_API_KEY ? new ElevenLabsTtsProvider() : new MockTtsProvider();
 }
 
 /** Null when motion is disabled, so handlers can skip rather than fail. */

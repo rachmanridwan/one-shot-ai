@@ -15,13 +15,14 @@ import {
   scenes,
   type SceneRow,
 } from "../../db/schema";
+import { getImageSettings, getVoiceSettings } from "../../config";
 import { addAsset, selectAsset } from "../../data/assets";
 import { getProjectRow, setStaleFlags } from "../../data/workspace";
 import { createLogger } from "../../logger";
 import {
-  imageProvider,
+  imageProviderFor,
   musicProvider,
-  ttsProvider,
+  ttsProviderFor,
   videoMotionProvider,
 } from "../../providers";
 import { extensionForMime, storage } from "../../storage";
@@ -73,7 +74,8 @@ export const voiceHandler: JobHandler = async ({
   const targets = await loadScenes(projectId, input.sceneIds);
   if (targets.length === 0) throw new Error("no scenes to voice");
 
-  const provider = ttsProvider();
+  const { settings: voiceConfig } = await getVoiceSettings();
+  const provider = ttsProviderFor(voiceConfig.provider);
   const startedAt = Date.now();
   let assets = 0;
   let totalMs = 0;
@@ -86,7 +88,10 @@ export const voiceHandler: JobHandler = async ({
     const request = {
       text: scene.narration,
       language: project.language,
-      voiceId: input.voiceId ?? null,
+      // Narrator: asked for explicitly, else the one chosen for this project;
+      // null falls back to the provider's default from .env.
+      voiceId: input.voiceId ?? project.voiceId ?? null,
+      config: voiceConfig,
     };
 
     // One scene, one paid request: the guard holds its budget before the call
@@ -159,7 +164,7 @@ export const voiceHandler: JobHandler = async ({
   const output: MediaJobOutput = {
     kind: "voice",
     provider: provider.name,
-    model: provider.model,
+    model: voiceConfig.modelId,
     scenes: targets.length,
     assets,
     totalMs,
@@ -187,7 +192,8 @@ export const visualsHandler: JobHandler = async ({
   const targets = await loadScenes(projectId, input.sceneIds);
   if (targets.length === 0) throw new Error("no scenes to illustrate");
 
-  const provider = imageProvider();
+  const { settings: imageConfig } = await getImageSettings();
+  const provider = imageProviderFor(imageConfig.provider);
   const startedAt = Date.now();
   let assets = 0;
   const usages: Usage[] = [];
@@ -213,6 +219,7 @@ export const visualsHandler: JobHandler = async ({
         index: index + 1,
         variant,
         seedSalt: dbJobId,
+        config: imageConfig,
       };
 
       // Saving the picture happens inside the paid call, so a settled ledger row
@@ -280,7 +287,8 @@ export const visualsHandler: JobHandler = async ({
   const output: MediaJobOutput = {
     kind: "image",
     provider: provider.name,
-    model: provider.model,
+    // The model actually used, not the one from .env.
+    model: usage.model !== "unknown" ? usage.model : provider.model,
     scenes: targets.length,
     assets,
     totalMs: Date.now() - startedAt,
