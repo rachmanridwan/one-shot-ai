@@ -1,5 +1,7 @@
 import type {
   BudgetSettings,
+  CostAccuracyResponse,
+  CostEstimate,
   BudgetSettingsResponse,
   CreateProjectInput,
   ImageSettings,
@@ -214,6 +216,10 @@ export const api = {
       method: "PUT",
       body: JSON.stringify(settings),
     }),
+
+  costEstimate: (projectId: string) =>
+    request<CostEstimate>(`/api/projects/${projectId}/cost-estimate`),
+  costAccuracy: () => request<CostAccuracyResponse>("/api/settings/cost-accuracy"),
 
   budgetSettings: () => request<BudgetSettingsResponse>("/api/settings/budget"),
   saveBudgetSettings: (settings: BudgetSettings) =>

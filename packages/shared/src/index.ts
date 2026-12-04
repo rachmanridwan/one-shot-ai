@@ -8,3 +8,4 @@ export * from "./video";
 export * from "./api";
 export * from "./settings";
 export * from "./progress";
+export * from "./cost";

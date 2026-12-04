@@ -22,6 +22,7 @@ import { JobStatus, useJobSubscription } from "@/components/job-status";
 import { useJobRunner } from "@/components/use-job";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CostEstimateBlock } from "@/components/cost-estimate";
 import { Badge, Progress, Separator } from "@/components/ui/feedback";
 import { Textarea } from "@/components/ui/field";
 import { api } from "@/lib/api";
@@ -561,11 +562,7 @@ export function ReviewPanel({
                 )}
               </div>
               <p className="text-[10px] text-muted-foreground">Each criterion scored 1–10.</p>
-              {review.costEstimateUsd !== null ? (
-                <p className="text-[11px] text-muted-foreground">
-                  Estimated production cost: ${review.costEstimateUsd.toFixed(2)}
-                </p>
-              ) : null}
+              <CostEstimateBlock projectId={projectId} />
             </CardContent>
           </Card>
 

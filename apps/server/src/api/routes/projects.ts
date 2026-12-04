@@ -8,6 +8,7 @@ import {
 import { FORMAT_SPECS, defaultModeFor } from "@cg/shared";
 import { desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
+import { estimateProduction } from "../../data/costEstimate";
 import { loadWorkspace } from "../../data/workspace";
 import { db } from "../../db/client";
 import { projects } from "../../db/schema";
@@ -77,6 +78,17 @@ projectRoutes.post("/", async (c) => {
 
   const project: Project = toWireProject(row);
   return c.json({ project }, 201);
+});
+
+/**
+ * Expected and worst-case cost of producing this video, from the current price
+ * settings and the media that already exists.
+ */
+projectRoutes.get("/:id/cost-estimate", async (c) => {
+  const id = c.req.param("id");
+  const [row] = await db.select({ id: projects.id }).from(projects).where(eq(projects.id, id)).limit(1);
+  if (!row) return c.json({ error: "not found" }, 404);
+  return c.json(await estimateProduction(id));
 });
 
 projectRoutes.get("/:id", async (c) => {

@@ -5,6 +5,7 @@ import {
   imageSettingsSchema,
   llmSettingsSchema,
   scriptLengthWithinSlack,
+  summariseEstimate,
   voiceSettingsSchema,
 } from "@cg/shared";
 import { eq } from "drizzle-orm";
@@ -278,6 +279,20 @@ check("a 1080x1920 draft picture is priced by its 2.07 megapixels", Math.abs(dra
 check("the final tier uses the final price", Math.abs(finalCost - 0.025 * 2.0736) < 1e-6 && finalCost > draftCost * 4);
 check("a saved price changes the estimate (not .env)", fal.estimateUsd({ ...portrait, config: { ...imageDefaults, draftUsdPerMegapixel: 0.01 } }) > draftCost);
 check("budget must be a non-negative dollar amount", budgetSettingsSchema.safeParse({ perVideoUsd: 0.5 }).success && !budgetSettingsSchema.safeParse({ perVideoUsd: -1 }).success);
+
+// --- Production cost estimate ----------------------------------------------
+
+const estimateInput = { spentUsd: 0.01, voiceToBuyUsd: 0.08, voiceFullUsd: 0.08, imagesToBuyUsd: 0.2, imagesFullUsd: 0.2, musicToBuyUsd: 0, budgetUsd: 0.5 };
+const fresh0 = summariseEstimate(estimateInput);
+check("a project with only a script: expected is spent plus everything still to buy", Math.abs(fresh0.expectedUsd - 0.29) < 1e-9, String(fresh0.expectedUsd));
+check("the worst case buys every voice line and picture once more", Math.abs(fresh0.worstCaseUsd - 0.57) < 1e-9, String(fresh0.worstCaseUsd));
+const finished0 = summariseEstimate({ ...estimateInput, spentUsd: 0.29, voiceToBuyUsd: 0, imagesToBuyUsd: 0 });
+check("a finished project is not priced twice: expected equals what was spent", Math.abs(finished0.expectedUsd - 0.29) < 1e-9, String(finished0.expectedUsd));
+check("a finished project still has a worst case for redoing everything", Math.abs(finished0.worstCaseUsd - 0.57) < 1e-9, String(finished0.worstCaseUsd));
+check("the budget verdicts are separate for expected and worst case", fresh0.expectedWithinBudget && !fresh0.worstCaseWithinBudget);
+check("a cost exactly at the budget is within it", summariseEstimate({ ...estimateInput, spentUsd: 0.22, budgetUsd: 0.5 }).expectedWithinBudget);
+check("free providers give a zero estimate", summariseEstimate({ spentUsd: 0, voiceToBuyUsd: 0, voiceFullUsd: 0, imagesToBuyUsd: 0, imagesFullUsd: 0, musicToBuyUsd: 0, budgetUsd: 0.5 }).worstCaseUsd === 0);
+check("amounts are rounded to four decimals", summariseEstimate({ ...estimateInput, spentUsd: 0.1, voiceToBuyUsd: 0.2, voiceFullUsd: 0, imagesToBuyUsd: 0, imagesFullUsd: 0 }).expectedUsd === 0.3);
 
 // --- Model and voice lists --------------------------------------------------
 

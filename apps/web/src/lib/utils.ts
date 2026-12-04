@@ -20,6 +20,12 @@ export function relativeTime(iso: string): string {
   return new Date(iso).toLocaleDateString();
 }
 
+/** Dollars, with enough decimals that a fraction of a cent is still visible. */
+export function formatUsd(value: number): string {
+  if (value === 0) return "$0";
+  return value < 0.1 ? `$${value.toFixed(3)}` : `$${value.toFixed(2)}`;
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;

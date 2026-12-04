@@ -249,7 +249,7 @@ export const llmHandler: JobHandler = async ({
       const result = await generate((raw) => reviewDraftSchema.parse(raw));
       usage = result.usage;
       // Computed from our own price settings, never taken from the model's guess.
-      const costEstimateUsd = await estimateProductionUsd(projectId, context);
+      const costEstimateUsd = await estimateProductionUsd(projectId);
       const [row] = await db
         .insert(reviews)
         .values({
