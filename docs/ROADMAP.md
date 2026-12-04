@@ -52,6 +52,7 @@ is an estimate.
 | UI | Jexa redesign of the web app (see below) | none | 0.5 | **done 2026-12-04** |
 | 0 | Housekeeping: commit the Settings/fal work, update the handoff, calibrate the fal price | none | 0.5 | **done 2026-12-04** (fal price set to 0.003 from the usage page) |
 | 1 | Cost estimator accuracy | 0 | 1–2 | **done 2026-12-04** (1.1 and 1.4 move to 4b) |
+| 1b | Usage management: friendlier limits and a Spend page (`docs/usage-management.md`) | 1 | 1.5–2 | **proposed**, waiting for the decisions listed there |
 | 2 | Style choices as data (split the preset) | 1 | 2–3 | open |
 | 3 | User workflows (upload instructions) | 2 | 1–2 | open |
 | 4a | Spike: GPT Image 2 vs FLUX, one Seedance clip (~$1.50) | 1 | 0.5 | open, needs go-ahead |
@@ -147,6 +148,28 @@ the safe side). The saved draft price is now 0.003. The final-tier price (0.025 
 **Still open from this phase:** run the same check for ElevenLabs (and OpenAI) against
 their usage pages.
 
+## Phase 1b: Usage management (proposed, not started)
+
+Full findings, numbers and sources: **`docs/usage-management.md`**. In short: the $0.50
+per-video budget also blocks a user who is redoing work on purpose, so it is replaced by
+limits that stop bugs without stopping people, plus a Spend page.
+
+- [ ] **1b.1 Per-job cap.** A job may spend only its own quote plus a small margin. Stops
+      runaway loops; a deliberate click gets a fresh quote.
+- [ ] **1b.2 Per-video alert.** Replace the hard stop with a confirmation ("this takes the
+      video to $0.62, continue?"), with a way to stop asking for that video.
+- [ ] **1b.3 Monthly hard limit** across all projects (suggested $20, warning at 80%).
+- [ ] **1b.4 Prices on paid buttons**, and a confirmation dialog.
+- [ ] **1b.5 Spend page (step A).** Per-provider card: recorded spend this month plus live
+      ElevenLabs quota and fal balance where a key allows it.
+- [ ] **1b.6 Step B.** Pre-flight check, automatic price comparison and one-click
+      correction, savings hints, per-project cost history, alerts.
+- [ ] **1b.7 Tests.** Update `spend:selftest`: a job over its quote is refused, the monthly
+      limit holds, a confirmed click passes the alert.
+
+Needs from the owner first: go-ahead, the monthly limit default, a fal Billing-preset key
+(`FAL_BILLING_KEY`) for the live balance. See section 6 of `docs/usage-management.md`.
+
 ## Phase 2: Style choices as data
 
 Today one hardcoded preset (`packages/shared/src/presets.ts`) fuses colours, picture
@@ -165,6 +188,27 @@ menus that the user mixes, and so will we.
 - [ ] **2.5 Wiring.** `prompts.ts` reads the chosen content type, tone and visual style.
       The renderer reads the caption style. New caption renderers: bold keyword, pop,
       minimal, emoji, off (karaoke and plain exist).
+
+**Decided in discussion: one screen for every content type.** There is no separate screen
+per type, because that would mean hardcoding each type. A content type is a *record* that a
+generic screen reads:
+
+- **Beats:** the ordered parts of the video with a rough share of the time (for example
+  Setup 20% · Escalation 50% · Twist 30%). They replace the hardcoded
+  `FORMAT_SPECS[...].structure` strings, which today are set by duration, and feed the
+  writing prompt.
+- **Extra inputs:** fields the type needs on the new-project form (for example "number of
+  items" for a countdown, "source story" for a story). The form renders whatever the type
+  declares.
+- **Steps and review criteria:** whether the hook step runs and which scores apply (a
+  sleep video has no hook and no CTA score; today the review always scores hook, pacing,
+  clarity, CTA and loopability).
+- **Output stays the same scene list**, each scene tagged with its beat, so the editor can
+  show "Twist" or "Step 3" instead of "Scene 5".
+
+A user-defined content type is therefore a small form (name, beats, optional inputs), while
+a workflow (Phase 3) stays plain text. Open: whether a content type could also be free
+text only.
 
 **Done when:** a project can be created with any mix of choices, every choice visibly
 changes the output, and deleting a seed style does not bring it back on restart.
@@ -251,3 +295,17 @@ these rows, so existing projects keep their look.
 - **GPT Image 2 "best for retro"** is a claim from the user's source, not verified.
 - **Music provider** is still undecided (Lyria or Stable Audio); the bed is a placeholder.
 - **fal key restriction:** restrict the key to the models in use once Phase 4 settles.
+- **Branding.** The redesign carries the JEXA logo and "© PT Jexa Progresi Teknologi"
+  (in `app-shell.tsx` and `login.tsx`, logos in `apps/web/public/brand/`). The handoff
+  says not to tie the product to any company. Undecided: keep or remove.
+- **Other users.** The app is single-user (one password in `.env`). Real accounts would
+  need a user table, per-user scoping of every query, per-user keys or budgets, and a
+  decision on who pays for API use; estimated 2–4 sessions. Recommendation, not decided:
+  stay single-user, add a nullable `owner_id` to the new Phase 2 and 3 tables, keep the
+  library global, and let a friend run their own copy with their own keys.
+- **Calibration still to do:** ElevenLabs and OpenAI against their usage pages (fal done).
+  The fal final-tier price (0.025 for `flux/dev`) is unverified.
+- **Stale counter:** `projects.current_step` is still written but no longer read by the
+  UI; it can be dropped in a cleanup.
+- **Diagnostics page** still lists steps 7–11 as "Not built yet" although they are built.
+- **Mobile layout** has no navigation below 768px wide (the sidebar is hidden).
