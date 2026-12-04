@@ -14,6 +14,44 @@ restate the plan.
 > with mock providers only; Tasks 1–4 below still need real keys. `pnpm spend:selftest`
 > passes (a settle-time race that let concurrent calls overspend was fixed in `spend.ts`).
 
+## 0. Continuing on a different machine (written 2026-12-04)
+
+**Read first:** `docs/ROADMAP.md` (the plan), `docs/usage-management.md` (the usage and
+budget proposal and its open decisions), `docs/research/2026-12-04-styles-and-retro-workflows.md`
+(sources), `docs/design/` (the Jexa redesign source).
+
+**Set up:**
+
+1. `git pull` on `main`. Work done up to 2026-12-04 sits in the local commits; it is only on
+   GitHub once the owner has pushed it.
+2. Node 22 and pnpm 11 or newer, then `pnpm install` (see the `allowBuilds` gotcha below).
+3. `docker compose up -d postgres` (port 5433, user and password `cg`), then
+   `pnpm db:migrate`.
+4. **`.env` is not in git.** Copy `.env.example` to `.env` and fill in `AUTH_PASSWORD`, the
+   `LLM_*` settings, `ELEVENLABS_API_KEY` and `FAL_KEY`. Never put keys in chat, commits or
+   docs.
+5. `pnpm dev` starts the API (8787), the worker and the web app (5173).
+6. Check: `pnpm typecheck`, `pnpm build`, `pnpm spend:selftest`, `pnpm media:selftest`.
+
+**What does not travel with git:** the database (projects, scenes, assets, the usage ledger,
+saved Settings) and `.storage/` (voice, pictures, renders). On the machine used so far the
+saved Settings were: pictures = fal, draft model `fal-ai/flux/schnell` at **0.003** per
+megapixel (calibrated against fal's usage page), final model `fal-ai/flux/dev` at 0.025;
+voice = ElevenLabs Multilingual v2 at $0.20 per 1,000 credits. A fresh machine starts from
+`.env` values until these are saved again on the Settings page. Test projects stay behind.
+
+**Rules for the next session:**
+
+- No workflow (PS1, PS2, anything like them) is ever hardcoded. They are user content,
+  uploaded in the app.
+- Commits use `type(scope): subject` with a bullet body, and **no `Co-Authored-By` line**.
+- Not yet decided (owner): the Step A usage-management go-ahead and the monthly limit, a fal
+  Billing-preset key, whether to keep the JEXA branding, and the Phase 2 content-type
+  design (see `docs/ROADMAP.md`, section 5 and Phase 2).
+- Suggested next step: Phase 1b (usage management) if approved, otherwise Phase 2.
+
+---
+
 ## 1. What this is
 
 A single-user tool that turns a topic into a publish-ready vertical video
