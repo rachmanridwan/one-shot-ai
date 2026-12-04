@@ -4,12 +4,13 @@ import { cn } from "@/lib/utils";
 type Tone = "default" | "primary" | "success" | "warning" | "danger" | "muted";
 
 const TONES: Record<Tone, string> = {
-  default: "border-border bg-secondary text-secondary-foreground",
-  primary: "border-primary/30 bg-primary/12 text-primary",
-  success: "border-success/30 bg-success/12 text-success",
-  warning: "border-amber-500/30 bg-amber-500/12 text-amber-400",
-  danger: "border-destructive/30 bg-destructive/12 text-destructive",
-  muted: "border-border bg-transparent text-muted-foreground",
+  default: "bg-secondary text-muted-foreground",
+  primary: "bg-primary-soft text-primary",
+  success: "bg-success-soft text-success",
+  warning: "bg-warning-soft text-warning",
+  danger: "bg-destructive/10 text-destructive",
+  // Same as default; kept so existing call sites read the same.
+  muted: "bg-secondary text-muted-foreground",
 };
 
 export function Badge({
@@ -21,7 +22,7 @@ export function Badge({
     <span
       data-slot="badge"
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium leading-4 whitespace-nowrap",
+        "inline-flex items-center gap-1 rounded-sm px-1.5 py-px text-[11.5px] font-medium leading-4 whitespace-nowrap",
         TONES[tone],
         className,
       )}
@@ -55,5 +56,5 @@ export function Progress({
 }
 
 export function Separator({ className }: { className?: string }) {
-  return <div role="separator" className={cn("h-px w-full bg-border", className)} />;
+  return <div role="separator" className={cn("h-px w-full bg-border/60", className)} />;
 }

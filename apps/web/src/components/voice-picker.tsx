@@ -107,7 +107,7 @@ export function VoicePicker({ project }: { project: Project }) {
                   className={cn(
                     "rounded border px-2.5 py-1 text-xs",
                     scope === value
-                      ? "border-primary/50 bg-primary/12 text-primary"
+                      ? "border-primary bg-primary-soft text-primary"
                       : "border-border text-muted-foreground",
                   )}
                 >

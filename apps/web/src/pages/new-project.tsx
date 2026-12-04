@@ -40,10 +40,10 @@ function Chip({
       type="button"
       onClick={onClick}
       className={cn(
-        "rounded-md border px-3 py-1.5 text-xs font-medium transition-colors",
+        "min-h-7 whitespace-nowrap rounded-md border px-[11px] py-1 text-xs font-medium transition-colors",
         active
-          ? "border-primary/50 bg-primary/12 text-primary"
-          : "border-border bg-transparent text-muted-foreground hover:border-border/80 hover:bg-accent hover:text-foreground",
+          ? "border-primary bg-primary-soft text-primary"
+          : "border-input bg-card text-secondary-foreground hover:bg-muted hover:text-foreground",
       )}
     >
       {children}
@@ -128,7 +128,7 @@ export function NewProjectPage() {
         title="New project"
         description="Step 1 of 11. Duration decides the script length, structure and scene count."
         actions={
-          <Button asChild variant="ghost" size="sm">
+          <Button asChild variant="outline" size="sm">
             <a href="/">
               <ArrowLeft />
               Back
@@ -138,7 +138,7 @@ export function NewProjectPage() {
       />
 
       <form
-        className="grid gap-5 lg:grid-cols-[1.6fr_1fr]"
+        className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(300px,1fr)]"
         onSubmit={(event) => {
           event.preventDefault();
           setError(null);
@@ -149,13 +149,13 @@ export function NewProjectPage() {
           create.mutate();
         }}
       >
-        <div className="space-y-5">
+        <div className="grid gap-4">
           <Card>
             <CardHeader>
               <CardTitle>What is it about?</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
+            <CardContent className="grid gap-3.5">
+              <div className="space-y-1.5">
                 <Label htmlFor="topic">Topic</Label>
                 <Textarea
                   id="topic"
@@ -166,7 +166,7 @@ export function NewProjectPage() {
                   className="min-h-20"
                 />
               </div>
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="notes">Notes or references (optional)</Label>
                 <Textarea
                   id="notes"
@@ -176,7 +176,7 @@ export function NewProjectPage() {
                   className="min-h-20"
                 />
               </div>
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label>Goal</Label>
                 <div className="flex flex-wrap gap-2">
                   {PROJECT_GOALS.map((value) => (
@@ -197,8 +197,8 @@ export function NewProjectPage() {
             <CardHeader>
               <CardTitle>Duration</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <CardContent className="grid gap-3">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(110px,1fr))]">
                 {DURATION_FORMATS.map((value) => {
                   const item = FORMAT_SPECS[value];
                   const active = durationFormat === value;
@@ -208,16 +208,16 @@ export function NewProjectPage() {
                       type="button"
                       onClick={() => chooseFormat(value)}
                       className={cn(
-                        "rounded-lg border p-3 text-left transition-colors",
+                        "rounded-md border px-3 py-2.5 text-left transition-colors",
                         active
-                          ? "border-primary/50 bg-primary/10"
-                          : "border-border hover:bg-accent",
+                          ? "border-primary bg-primary-soft"
+                          : "border-input bg-card hover:bg-muted",
                       )}
                     >
                       <div
                         className={cn(
                           "text-sm font-semibold",
-                          active ? "text-primary" : "text-foreground",
+                          active ? "text-primary" : "text-secondary-foreground",
                         )}
                       >
                         {item.label}
@@ -240,8 +240,8 @@ export function NewProjectPage() {
             <CardHeader>
               <CardTitle>Platform and framing</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
+            <CardContent className="grid gap-3.5">
+              <div className="space-y-1.5">
                 <Label>Platform</Label>
                 <div className="flex flex-wrap gap-2">
                   {PLATFORMS.map((value) => (
@@ -255,8 +255,8 @@ export function NewProjectPage() {
                   ))}
                 </div>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <div className="space-y-1.5">
                   <Label>Aspect ratio</Label>
                   <div className="flex flex-wrap gap-2">
                     {ASPECT_RATIOS.map((value) => (
@@ -270,7 +270,7 @@ export function NewProjectPage() {
                     ))}
                   </div>
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <Label>Language</Label>
                   <div className="flex flex-wrap gap-2">
                     {LANGUAGES.map((value) => (
@@ -289,76 +289,70 @@ export function NewProjectPage() {
           </Card>
         </div>
 
-        <div className="lg:sticky lg:top-8 lg:self-start">
+        <div className="lg:sticky lg:top-0 lg:self-start">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Sparkles className="size-4 text-primary" />
+                <Sparkles className="size-[15px] text-primary" />
                 What happens next
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4 text-sm">
-              <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+            <CardContent className="grid gap-3.5">
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5">
                 <div>
-                  <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                    Duration
-                  </dt>
-                  <dd className="font-medium">{spec.label}</dd>
+                  <dt className="eyebrow">Duration</dt>
+                  <dd className="mt-0.5 font-medium">{spec.label}</dd>
                 </div>
                 <div>
-                  <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                    Scenes
-                  </dt>
-                  <dd className="font-medium">
+                  <dt className="eyebrow">Scenes</dt>
+                  <dd className="mt-0.5 font-medium">
                     {spec.scenes[0]}–{spec.scenes[1]}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                    Aspect
-                  </dt>
-                  <dd className="font-medium">{aspectRatio}</dd>
+                  <dt className="eyebrow">Aspect</dt>
+                  <dd className="mt-0.5 font-medium">{aspectRatio}</dd>
                 </div>
                 <div>
-                  <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                    Mode
-                  </dt>
-                  <dd className="font-medium">{defaultModeFor(durationFormat)}</dd>
+                  <dt className="eyebrow">Mode</dt>
+                  <dd className="mt-0.5 font-medium capitalize">{defaultModeFor(durationFormat)}</dd>
                 </div>
               </dl>
 
               <Separator />
 
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Up next
-              </div>
-              <ol className="space-y-2 text-xs text-muted-foreground">
-                <li className="flex gap-2">
-                  <span className="font-mono text-foreground/70">2</span>
+              <div className="eyebrow">Up next</div>
+              <ol className="grid gap-2 text-xs text-secondary-foreground">
+                <li className="flex gap-2.5">
+                  <span className="font-mono font-medium text-primary">2</span>
                   Five angles sized for a {formatAdjective(durationFormat)} video
                 </li>
-                <li className="flex gap-2">
-                  <span className="font-mono text-foreground/70">3</span>
+                <li className="flex gap-2.5">
+                  <span className="font-mono font-medium text-primary">3</span>
                   Three to five hooks, each with a visual idea
                 </li>
-                <li className="flex gap-2">
-                  <span className="font-mono text-foreground/70">4</span>
+                <li className="flex gap-2.5">
+                  <span className="font-mono font-medium text-primary">4</span>
                   Full script as {spec.scenes[0]}–{spec.scenes[1]} scenes
                 </li>
-                <li className="flex gap-2">
-                  <span className="font-mono text-foreground/70">5</span>
+                <li className="flex gap-2.5">
+                  <span className="font-mono font-medium text-primary">5</span>
                   AI review before any media is generated
                 </li>
               </ol>
 
               <Separator />
 
-              <p className="text-[11px] leading-relaxed text-muted-foreground">
+              <p className="rounded-md border border-border/60 bg-muted px-3 py-2.5 text-xs leading-normal text-secondary-foreground">
                 Steps 1–6 are text only and effectively free. Voice, images and
                 rendering start at step 7, after you approve the review.
               </p>
 
-              {error ? <p className="text-xs text-destructive">{error}</p> : null}
+              {error ? (
+                <p className="rounded-lg border border-destructive/20 bg-destructive/8 px-3 py-2.5 text-xs text-destructive">
+                  {error}
+                </p>
+              ) : null}
 
               <Button
                 type="submit"

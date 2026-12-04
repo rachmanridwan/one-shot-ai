@@ -1,24 +1,65 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
+  CircleHelp,
   Clapperboard,
   FolderKanban,
   LogOut,
   Plus,
+  Search,
   Settings,
 } from "lucide-react";
 import type * as React from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-const NAV = [
-  { to: "/", label: "Projects", icon: FolderKanban },
-  { to: "/preview", label: "Preview", icon: Clapperboard },
-  { to: "/settings", label: "Settings", icon: Settings },
-  { to: "/diagnostics", label: "Diagnostics", icon: Activity },
-] as const;
+type PagePath = "/" | "/projects/new" | "/preview" | "/settings" | "/diagnostics";
+
+const NAV_GROUPS: ReadonlyArray<{
+  label: string;
+  items: ReadonlyArray<{ to: PagePath; label: string; icon: typeof FolderKanban }>;
+}> = [
+  {
+    label: "Studio",
+    items: [
+      { to: "/", label: "Projects", icon: FolderKanban },
+      { to: "/preview", label: "Preview", icon: Clapperboard },
+    ],
+  },
+  {
+    label: "System",
+    items: [
+      { to: "/settings", label: "Settings", icon: Settings },
+      { to: "/diagnostics", label: "Diagnostics", icon: Activity },
+    ],
+  },
+];
+
+/** Everything the page search can jump to. */
+const SEARCH_PAGES: ReadonlyArray<{ to: PagePath; label: string }> = [
+  { to: "/", label: "Projects" },
+  { to: "/projects/new", label: "New project" },
+  { to: "/preview", label: "Preview" },
+  { to: "/settings", label: "Settings" },
+  { to: "/diagnostics", label: "Diagnostics" },
+];
+
+function crumbFor(pathname: string): string {
+  if (pathname === "/projects/new") return "New project";
+  if (pathname.startsWith("/projects/")) return "Project";
+  if (pathname.startsWith("/preview")) return "Preview";
+  if (pathname.startsWith("/settings")) return "Settings";
+  if (pathname.startsWith("/diagnostics")) return "Diagnostics";
+  return "Projects";
+}
+
+function isActive(to: PagePath, pathname: string): boolean {
+  if (to === "/") return pathname === "/" || /^\/projects\/(?!new$)/.test(pathname);
+  return pathname.startsWith(to);
+}
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
@@ -33,64 +74,175 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   });
 
   return (
-    <div className="flex min-h-dvh bg-background">
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-border bg-card/40 md:flex">
-        <div className="flex h-16 items-center gap-2.5 px-5">
-          <div className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
-            <Clapperboard className="size-4" strokeWidth={2.5} />
-          </div>
-          <div className="leading-tight">
-            <div className="text-sm font-semibold tracking-tight">Content Generator</div>
-            <div className="text-[11px] text-muted-foreground">topic → finished video</div>
-          </div>
+    <div className="grid h-dvh grid-cols-1 md:grid-cols-[232px_minmax(0,1fr)]">
+      <aside className="hidden min-h-0 flex-col border-r border-border bg-sidebar md:flex">
+        <div className="flex min-h-12 items-center gap-2.5 border-b border-border px-4">
+          <img
+            src="/brand/jexa-horizontal-blue.png"
+            alt="JEXA"
+            className="h-[19px] w-auto"
+          />
+          <span className="border-l border-border pl-2.5 text-xs font-semibold text-primary">
+            Content
+          </span>
         </div>
 
-        <nav className="flex flex-col gap-0.5 px-3 py-2">
-          {NAV.map((item) => {
-            const active =
-              item.to === "/"
-                ? pathname === "/" || pathname.startsWith("/projects")
-                : pathname.startsWith(item.to);
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                className={cn(
-                  "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors",
-                  active
-                    ? "bg-accent text-foreground"
-                    : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-                )}
-              >
-                <item.icon className="size-4" />
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="mt-auto border-t border-border p-3">
-          <Button asChild variant="outline" size="sm" className="w-full justify-start">
+        <div className="flex-1 overflow-auto px-2.5 pb-2 pt-3">
+          <Button asChild className="mb-3 w-full">
             <Link to="/projects/new">
               <Plus />
               New project
             </Link>
           </Button>
+
+          {NAV_GROUPS.map((group, index) => (
+            <nav key={group.label} className={cn(index > 0 && "mt-4")}>
+              <p className="eyebrow mx-2 mb-1.5 mt-2">{group.label}</p>
+              {group.items.map((item) => (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className={cn(
+                    "mb-px flex min-h-8 items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors",
+                    isActive(item.to, pathname)
+                      ? "bg-primary-soft font-semibold text-primary"
+                      : "text-secondary-foreground hover:bg-accent",
+                  )}
+                >
+                  <item.icon className="size-[17px]" />
+                  <span>{item.label}</span>
+                </Link>
+              ))}
+            </nav>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2 border-t border-border px-3.5 py-2.5">
+          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-[11px] font-semibold text-primary">
+            CG
+          </span>
+          <div className="min-w-0 flex-1">
+            <strong className="block truncate text-[12.5px] font-medium">
+              Content Generator
+            </strong>
+            <small className="block text-[11px] text-muted-foreground">
+              Single-user install
+            </small>
+          </div>
           <button
             type="button"
+            title="Sign out"
+            aria-label="Sign out"
             onClick={() => logout.mutate()}
-            className="mt-1 flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+            className="inline-grid size-[30px] place-items-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
           >
-            <LogOut className="size-3.5" />
-            Sign out
+            <LogOut className="size-4" />
           </button>
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1">
-        <div className="mx-auto w-full max-w-6xl px-6 py-8 lg:px-10">{children}</div>
-      </main>
+      <div className="flex min-h-0 min-w-0 flex-col">
+        <TopBar pathname={pathname} />
+        <main className="min-w-0 flex-1 overflow-auto px-6 pb-8 pt-5">
+          <div className="mx-auto max-w-[1200px]">{children}</div>
+        </main>
+      </div>
     </div>
+  );
+}
+
+function TopBar({ pathname }: { pathname: string }) {
+  const navigate = useNavigate();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+
+  // Cmd/Ctrl+K jumps to the page search from anywhere.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        inputRef.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const needle = query.trim().toLowerCase();
+  const results = SEARCH_PAGES.filter((page) => page.label.toLowerCase().includes(needle));
+
+  function go(to: PagePath) {
+    setQuery("");
+    setOpen(false);
+    inputRef.current?.blur();
+    void navigate({ to });
+  }
+
+  return (
+    <header className="flex h-12 flex-none items-center gap-3 border-b border-border bg-card px-5">
+      <div className="mr-auto flex min-w-0 items-center gap-2 text-muted-foreground">
+        <span className="whitespace-nowrap">Content Generator</span>
+        <span>/</span>
+        <strong className="truncate font-medium text-foreground">{crumbFor(pathname)}</strong>
+      </div>
+
+      <form
+        className="relative flex h-[30px] w-[min(280px,40%)] items-center gap-2 rounded-md border border-border bg-muted px-2 text-muted-foreground"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const first = results[0];
+          if (first) go(first.to);
+        }}
+      >
+        <Search className="size-[15px] flex-none" />
+        <input
+          ref={inputRef}
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onFocus={() => setOpen(true)}
+          onBlur={() => setOpen(false)}
+          placeholder="Search pages"
+          aria-label="Search pages"
+          className="w-full min-w-0 border-0 bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
+        />
+        <kbd className="hidden whitespace-nowrap rounded-sm border border-border bg-card px-1 text-[10px] sm:block">
+          Ctrl K
+        </kbd>
+
+        {open ? (
+          <div className="absolute inset-x-0 top-[calc(100%+5px)] z-10 rounded-md border border-border bg-popover p-1 text-foreground shadow-[0_8px_24px_#0c1b2c1a]">
+            {results.map((page) => (
+              <button
+                key={page.to}
+                type="button"
+                // mousedown fires before the input's blur closes the list.
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  go(page.to);
+                }}
+                className="flex min-h-8 w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-accent"
+              >
+                {page.label}
+              </button>
+            ))}
+            {results.length === 0 ? (
+              <p className="px-2 py-1.5 text-muted-foreground">No pages match.</p>
+            ) : null}
+          </div>
+        ) : null}
+      </form>
+
+      <Link
+        to="/diagnostics"
+        title="Diagnostics"
+        aria-label="Help"
+        className="inline-grid size-[30px] place-items-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+      >
+        <CircleHelp className="size-[17px]" />
+      </Link>
+    </header>
   );
 }
 
@@ -104,11 +256,15 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+    <div className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-2.5">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="text-xl font-semibold leading-tight tracking-[-0.01em] text-pretty">
+          {title}
+        </h1>
         {description ? (
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>
+          <p className="mt-1 max-w-3xl text-sm leading-normal text-muted-foreground">
+            {description}
+          </p>
         ) : null}
       </div>
       {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}

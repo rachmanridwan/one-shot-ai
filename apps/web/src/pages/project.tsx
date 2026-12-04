@@ -44,7 +44,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
   const [manualStep, setManualStep] = useState<number | null>(null);
 
   if (isPending) {
-    return <div className="h-64 animate-pulse rounded-xl border border-border bg-card/50" />;
+    return <div className="h-64 animate-pulse rounded-lg border border-border bg-card" />;
   }
 
   if (!data) {
@@ -74,10 +74,10 @@ export function ProjectPage({ projectId }: { projectId: string }) {
         description={`${spec.label} · ${platformLabel(data.project.platform)} · ${data.project.aspectRatio} · ${data.project.mode} mode`}
         actions={
           <>
-            <Badge tone="muted" className="h-9 px-3">
+            <Badge tone="primary" className="h-7 px-2.5">
               Step {activeStep} of {TOTAL_STEPS} · {progress.completed} done
             </Badge>
-            <Button asChild variant="ghost" size="sm">
+            <Button asChild variant="outline" size="sm">
               <Link to="/">
                 <ArrowLeft />
                 Projects
@@ -87,7 +87,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
         }
       />
 
-      <div className="grid gap-5 lg:grid-cols-[248px_minmax(0,1fr)]">
+      <div className="grid items-start gap-4 lg:grid-cols-[248px_minmax(0,1fr)]">
         <Stepper
           progress={progress}
           activeStep={activeStep}
@@ -96,10 +96,10 @@ export function ProjectPage({ projectId }: { projectId: string }) {
 
         <div className="min-w-0">
           <div className="mb-3 flex items-baseline gap-2">
-            <span className="font-mono text-[11px] text-muted-foreground">
+            <span className="font-mono text-[11.5px] font-medium text-primary">
               {String(activeStep).padStart(2, "0")}
             </span>
-            <h2 className="text-lg font-semibold tracking-tight">
+            <h2 className="text-base font-semibold tracking-[-0.01em]">
               {STEPS[activeStep - 1]?.title}
             </h2>
           </div>
@@ -108,7 +108,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
 
           <div className="mt-4 flex items-center justify-between">
             <Button
-              variant="ghost"
+              variant="outline"
               size="sm"
               disabled={activeStep <= 1}
               onClick={() => setManualStep(Math.max(1, activeStep - 1))}
@@ -135,10 +135,10 @@ export function ProjectPage({ projectId }: { projectId: string }) {
 
 /** How each state looks in the stepper's small circle. */
 const CIRCLE: Record<StepState, string> = {
-  done: "border-success/50 bg-success/15 text-success",
-  partial: "border-amber-400/60 bg-amber-400/15 text-amber-300",
-  stale: "border-amber-400/60 bg-amber-400/15 text-amber-300",
-  todo: "border-border text-muted-foreground/60",
+  done: "border-success bg-success text-white",
+  partial: "border-warning-dot bg-warning-soft text-warning",
+  stale: "border-warning-dot bg-warning-soft text-warning",
+  todo: "border-input bg-card text-muted-foreground",
 };
 
 function Stepper({
@@ -153,120 +153,111 @@ function Stepper({
   const byStep = new Map(progress.steps.map((entry) => [entry.step, entry]));
 
   return (
-    <aside className="lg:sticky lg:top-8 lg:self-start">
+    <aside className="lg:sticky lg:top-0 lg:self-start">
       <Card>
-        <CardContent className="space-y-4 pt-4">
-          <div>
-            <div className="mb-1.5 flex items-baseline justify-between text-[11px]">
-              <span className="font-medium text-foreground">
-                {progress.completed} of {TOTAL_STEPS} done
-              </span>
-              <span className="text-muted-foreground">
-                {progress.completed >= TOTAL_STEPS ? "all finished" : `next: ${STEPS[progress.next - 1]?.title}`}
-              </span>
-            </div>
-            <Progress value={(progress.completed / TOTAL_STEPS) * 100} />
+        <div className="border-b border-border/60 px-3.5 py-3">
+          <div className="mb-[7px] flex items-baseline justify-between text-[11.5px]">
+            <strong className="whitespace-nowrap font-semibold">
+              {progress.completed} of {TOTAL_STEPS} done
+            </strong>
+            <span className="ml-2 truncate text-muted-foreground">
+              {progress.completed >= TOTAL_STEPS
+                ? "all finished"
+                : `next: ${STEPS[progress.next - 1]?.title}`}
+            </span>
           </div>
+          <Progress value={(progress.completed / TOTAL_STEPS) * 100} />
+        </div>
 
+        <div className="px-2 pb-2.5 pt-1.5">
           {(Object.keys(PHASES) as (keyof typeof PHASES)[]).map((phase) => (
             <div key={phase}>
-              <div
-                className={cn(
-                  "mb-1.5 px-1 text-[10px] font-semibold uppercase tracking-widest",
-                  PHASES[phase].color,
-                )}
-              >
+              <div className={cn("eyebrow mx-2 mb-1 mt-2.5", PHASES[phase].color)}>
                 {PHASES[phase].label}
               </div>
-              <div className="space-y-0.5">
-                {stepsForPhase(phase).map((step) => {
-                  const entry = byStep.get(step.step);
-                  const state: StepState = entry?.state ?? "todo";
-                  const active = step.step === activeStep;
-                  const isNext = step.step === progress.next && state !== "done";
-                  const locked = step.step > IMPLEMENTED_THROUGH;
-                  return (
-                    <button
-                      key={step.step}
-                      type="button"
-                      disabled={locked}
-                      aria-current={active ? "step" : undefined}
-                      onClick={() => onSelect(step.step)}
+              {stepsForPhase(phase).map((step) => {
+                const entry = byStep.get(step.step);
+                const state: StepState = entry?.state ?? "todo";
+                const active = step.step === activeStep;
+                const isNext = step.step === progress.next && state !== "done";
+                const locked = step.step > IMPLEMENTED_THROUGH;
+                return (
+                  <button
+                    key={step.step}
+                    type="button"
+                    disabled={locked}
+                    aria-current={active ? "step" : undefined}
+                    onClick={() => onSelect(step.step)}
+                    className={cn(
+                      "flex min-h-8 w-full items-center gap-[9px] rounded-md px-2 py-1.5 text-left transition-colors",
+                      active && "bg-accent",
+                      locked ? "cursor-not-allowed opacity-50" : "hover:bg-accent",
+                    )}
+                  >
+                    <span
                       className={cn(
-                        "flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-xs transition-colors",
-                        active && "bg-accent",
-                        locked
-                          ? "cursor-not-allowed text-muted-foreground/50"
-                          : "hover:bg-accent/60",
+                        "grid size-[18px] shrink-0 place-items-center rounded-full border text-[10px] font-semibold",
+                        CIRCLE[state],
+                        // The step to do next gets the accent ring, unless it is already partly done.
+                        isNext && state === "todo" && "border-primary text-primary",
+                        active && "ring-[3px] ring-primary/20",
                       )}
                     >
+                      {state === "done" ? (
+                        <Check className="size-2.5" strokeWidth={3.5} />
+                      ) : state === "stale" ? (
+                        "!"
+                      ) : (
+                        step.step
+                      )}
+                    </span>
+                    <span
+                      className={cn(
+                        "min-w-0 flex-1 truncate text-[12.5px]",
+                        active ? "font-semibold text-foreground" : "text-secondary-foreground",
+                      )}
+                    >
+                      {step.title}
+                    </span>
+                    {entry?.detail ? (
                       <span
                         className={cn(
-                          "grid size-4 shrink-0 place-items-center rounded-full border text-[9px] font-semibold",
-                          CIRCLE[state],
-                          // The step to do next gets the accent ring, unless it is already partly done.
-                          isNext && state === "todo" && "border-primary/60 bg-primary/15 text-primary",
-                          active && "ring-2 ring-foreground/25",
-                        )}
-                      >
-                        {state === "done" ? (
-                          <Check className="size-2.5" strokeWidth={3} />
-                        ) : state === "stale" ? (
-                          "!"
-                        ) : (
-                          step.step
-                        )}
-                      </span>
-                      <span
-                        className={cn(
-                          "min-w-0 flex-1 truncate",
-                          active || state === "done"
-                            ? "text-foreground"
+                          "shrink-0 text-[11px] font-medium",
+                          state === "partial" || state === "stale"
+                            ? "text-warning"
                             : "text-muted-foreground",
                         )}
                       >
-                        {step.title}
+                        {entry.detail}
                       </span>
-                      {entry?.detail ? (
-                        <span
-                          className={cn(
-                            "shrink-0 text-[10px]",
-                            state === "partial" || state === "stale"
-                              ? "text-amber-300"
-                              : "text-muted-foreground",
-                          )}
-                        >
-                          {entry.detail}
-                        </span>
-                      ) : isNext ? (
-                        <span className="shrink-0 text-[10px] font-medium text-primary">next</span>
-                      ) : null}
-                      {locked ? <Lock className="size-2.5 shrink-0" /> : null}
-                    </button>
-                  );
-                })}
-              </div>
+                    ) : isNext ? (
+                      <span className="shrink-0 text-[11px] font-medium text-primary">next</span>
+                    ) : null}
+                    {locked ? <Lock className="size-2.5 shrink-0" /> : null}
+                  </button>
+                );
+              })}
             </div>
           ))}
+        </div>
 
-          <div className="space-y-1 border-t border-border pt-3 text-[10px] leading-relaxed text-muted-foreground">
-            <div className="flex flex-wrap gap-x-3 gap-y-1">
-              <span className="flex items-center gap-1">
-                <span className="size-2 rounded-full bg-success/60" /> done
-              </span>
-              <span className="flex items-center gap-1">
-                <span className="size-2 rounded-full bg-amber-400/70" /> partly done / redo
-              </span>
-              <span className="flex items-center gap-1">
-                <span className="size-2 rounded-full border border-primary/70" /> next
-              </span>
-            </div>
-            <p>
-              Steps 7–10 generate media and cost money. Nothing is rendered until you
-              press export in step 11.
-            </p>
+        <div className="grid gap-2 border-t border-border/60 px-3.5 pb-3.5 pt-2.5 text-[11px] leading-normal text-muted-foreground">
+          <div className="flex flex-wrap gap-x-3 gap-y-1">
+            <span className="flex items-center gap-[5px]">
+              <span className="size-2 rounded-full bg-success" /> done
+            </span>
+            <span className="flex items-center gap-[5px]">
+              <span className="size-2 rounded-full bg-warning-dot" /> partly done / redo
+            </span>
+            <span className="flex items-center gap-[5px]">
+              <span className="size-2 rounded-full border-[1.5px] border-primary" /> next
+            </span>
           </div>
-        </CardContent>
+          <p>
+            Steps 7–10 generate media and cost money. Nothing is rendered until you press
+            export in step 11.
+          </p>
+        </div>
       </Card>
     </aside>
   );
@@ -321,12 +312,12 @@ function OverviewPanel({ workspace }: { workspace: Workspace }) {
   const scriptSeconds = workspace.scenes.reduce((sum, scene) => sum + scene.estSeconds, 0);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm">Step 1 — recorded</CardTitle>
+          <CardTitle>Step 1 — recorded</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-2.5">
+        <CardContent className="px-4 py-1.5">
           <Row label="Topic" value={project.topic} />
           {project.notes ? <Row label="Notes" value={project.notes} /> : null}
           <Row label="Duration" value={`${spec.label} · ${spec.seconds}s`} />
@@ -346,7 +337,7 @@ function OverviewPanel({ workspace }: { workspace: Workspace }) {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm">Progress</CardTitle>
+          <CardTitle>Progress</CardTitle>
         </CardHeader>
         <CardContent className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           <Stat label="Angles" value={workspace.angles.length} />
@@ -363,20 +354,18 @@ function OverviewPanel({ workspace }: { workspace: Workspace }) {
 
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="rounded-md border border-border bg-muted/30 px-2.5 py-2">
-      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-        {label}
-      </div>
-      <div className="mt-0.5 font-mono text-xs">{value}</div>
+    <div className="rounded-md border border-border/60 bg-muted px-2.5 py-2">
+      <div className="eyebrow">{label}</div>
+      <div className="mt-[3px] font-mono text-[13px] font-medium">{value}</div>
     </div>
   );
 }
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex gap-3">
-      <div className="w-32 shrink-0 text-[11px] text-muted-foreground">{label}</div>
-      <div className="min-w-0 flex-1 text-xs">{value}</div>
+    <div className="flex gap-3 border-b border-border/60 py-[7px] last:border-b-0">
+      <div className="w-[140px] shrink-0 text-xs text-muted-foreground">{label}</div>
+      <div className="min-w-0 flex-1 text-sm">{value}</div>
     </div>
   );
 }

@@ -79,7 +79,7 @@ export function StylePanel({
             disabled={pending !== null}
             className={cn(
               "w-full rounded-lg border p-3 text-left transition-colors",
-              active ? "border-primary/50 bg-primary/8" : "border-border hover:bg-accent",
+              active ? "border-primary bg-primary-soft" : "border-border hover:bg-accent",
             )}
           >
             <div className="flex items-start gap-3">
@@ -151,9 +151,9 @@ function VoiceProviderNotice({ narrator }: { narrator: string | null }) {
   const perVideo = (900 / 1000) * data.settings.usdPer1kCredits * data.settings.creditFactor;
 
   return (
-    <Card className="border-amber-500/40 bg-amber-500/5">
+    <Card className="border-warning/30 bg-warning-soft">
       <CardContent className="space-y-2 pt-5">
-        <p className="text-sm font-medium text-amber-300">
+        <p className="text-sm font-medium text-warning">
           The voice is set to placeholder beeps
         </p>
         <p className="text-xs leading-relaxed text-muted-foreground">
@@ -239,7 +239,7 @@ export function VoicePanel({
               estimate.
             </p>
             {placeholderScenes.length > 0 ? (
-              <p className="pt-2 text-[11px] text-amber-400">
+              <p className="pt-2 text-[11px] text-warning">
                 {placeholderScenes.length === voicedScenes.length
                   ? "All of this audio is placeholder beeps, not a real voice."
                   : `${placeholderScenes.length} scene${placeholderScenes.length === 1 ? " is" : "s are"} placeholder beeps, not a real voice.`}{" "}
@@ -260,7 +260,7 @@ export function VoicePanel({
                   className={cn(
                     "text-[11px]",
                     speedGap !== null && Math.abs(speedGap) > 0.1
-                      ? "text-amber-400"
+                      ? "text-warning"
                       : "text-muted-foreground",
                   )}
                 >
@@ -343,7 +343,7 @@ function VoiceRow({
                     className={cn(
                       "rounded border px-1.5 py-0.5 text-[10px]",
                       asset.isSelected
-                        ? "border-primary/50 bg-primary/12 text-primary"
+                        ? "border-primary bg-primary-soft text-primary"
                         : "border-border text-muted-foreground",
                     )}
                   >
@@ -390,9 +390,9 @@ function PictureProviderNotice({ sceneCount }: { sceneCount: number }) {
   const estimate = price * ((1080 * 1920) / 1_000_000) * 2 * Math.max(sceneCount, 1);
 
   return (
-    <Card className="border-amber-500/40 bg-amber-500/5">
+    <Card className="border-warning/30 bg-warning-soft">
       <CardContent className="space-y-2 pt-5">
-        <p className="text-sm font-medium text-amber-300">Pictures are set to placeholder art</p>
+        <p className="text-sm font-medium text-warning">Pictures are set to placeholder art</p>
         <p className="text-xs leading-relaxed text-muted-foreground">
           While this is on, Generate draws flat placeholder graphics, not real pictures. Switch to
           real pictures (fal) to get the actual images. It charges your fal balance, roughly{" "}
@@ -457,7 +457,7 @@ export function VisualsPanel({
                     className={cn(
                       "rounded border px-2 py-1 text-[10px]",
                       variants === count
-                        ? "border-primary/50 bg-primary/12 text-primary"
+                        ? "border-primary bg-primary-soft text-primary"
                         : "border-border text-muted-foreground",
                     )}
                   >
@@ -534,7 +534,7 @@ export function VisualsPanel({
                           queryClient.setQueryData(["workspace", projectId], next);
                         }}
                         className={cn(
-                          "relative h-28 w-16 shrink-0 overflow-hidden rounded border transition-colors",
+                          "relative h-28 w-16 shrink-0 overflow-hidden rounded border bg-secondary transition-colors",
                           asset.isSelected
                             ? "border-primary"
                             : "border-border hover:border-muted-foreground",
@@ -732,7 +732,7 @@ export function RenderPanel({
 
       {props.data ? (
         <Card className="overflow-hidden">
-          <div className="grid place-items-center bg-black/60 p-3">
+          <div className="grid place-items-center bg-black/90 p-3">
             <div className="w-full" style={{ maxWidth: "min(100%, 300px)" }}>
               <VideoPlayer inputProps={props.data.videoProps} loop />
             </div>

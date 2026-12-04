@@ -44,8 +44,8 @@ export function PreviewPage() {
       />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <Card className="overflow-hidden">
-          <div className="grid place-items-center bg-black/60 p-4">
+        <Card className="flex flex-col self-start">
+          <div className="grid flex-1 place-items-center bg-black/90 p-4">
             <div
               className="w-full"
               style={{ maxWidth: wide ? "100%" : "min(100%, 340px)" }}
@@ -160,7 +160,7 @@ function Toggle({
             className={cn(
               "flex-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors",
               option.active
-                ? "border-primary/50 bg-primary/12 text-primary"
+                ? "border-primary bg-primary-soft text-primary"
                 : "border-border text-muted-foreground hover:bg-accent hover:text-foreground",
             )}
           >

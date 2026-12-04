@@ -171,7 +171,7 @@ export function AnglesPanel({
               className={cn(
                 "w-full rounded-lg border p-3 text-left transition-colors",
                 angle.isSelected
-                  ? "border-primary/50 bg-primary/8"
+                  ? "border-primary bg-primary-soft"
                   : "border-border hover:bg-accent",
               )}
             >
@@ -265,7 +265,7 @@ export function HooksPanel({
               className={cn(
                 "w-full rounded-lg border p-3 text-left transition-colors",
                 hook.isSelected
-                  ? "border-primary/50 bg-primary/8"
+                  ? "border-primary bg-primary-soft"
                   : "border-border hover:bg-accent",
               )}
             >
@@ -340,7 +340,7 @@ export function ScriptPanel({
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="text-xs text-muted-foreground">Estimated length</span>
               <span className="font-mono text-sm">
-                <span className={onTarget ? "text-success" : "text-amber-400"}>
+                <span className={onTarget ? "text-success" : "text-warning"}>
                   {total.toFixed(1)}s
                 </span>
                 <span className="text-muted-foreground"> · target {spec.seconds}s</span>
@@ -365,7 +365,7 @@ export function ScriptPanel({
             </div>
 
             <p className="text-[11px] text-muted-foreground">
-              <span className={onTarget ? "text-success" : "text-amber-400"}>
+              <span className={onTarget ? "text-success" : "text-warning"}>
                 {onTarget
                   ? "Within tolerance"
                   : delta > 0
@@ -522,7 +522,7 @@ export function ReviewPanel({
       />
 
       {stale ? (
-        <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/8 px-3 py-2 text-[11px] text-amber-300">
+        <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-[11px] text-warning">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
           The script changed after this review. Scores below describe the previous
           version.
@@ -658,7 +658,7 @@ export function PackagingPanel({
                   className={cn(
                     "w-full rounded-md border px-3 py-2 text-left text-xs transition-colors",
                     title === option
-                      ? "border-primary/50 bg-primary/8 text-foreground"
+                      ? "border-primary bg-primary-soft text-foreground"
                       : "border-border text-muted-foreground hover:bg-accent hover:text-foreground",
                   )}
                 >

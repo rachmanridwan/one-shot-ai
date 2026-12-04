@@ -16,11 +16,12 @@ export interface StepDefinition {
   cheap: boolean;
 }
 
+/** Phase labels share one quiet colour; the stepper's state colours carry the meaning. */
 export const PHASES: Record<PhaseId, { label: string; color: string }> = {
-  idea: { label: "Idea", color: "text-sky-400" },
-  content: { label: "Content", color: "text-violet-400" },
-  visuals: { label: "Visualization", color: "text-amber-400" },
-  finishing: { label: "Finishing", color: "text-sky-300/70" },
+  idea: { label: "Idea", color: "text-muted-foreground" },
+  content: { label: "Content", color: "text-muted-foreground" },
+  visuals: { label: "Visualization", color: "text-muted-foreground" },
+  finishing: { label: "Finishing", color: "text-muted-foreground" },
 };
 
 export const STEPS: StepDefinition[] = [
