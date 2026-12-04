@@ -50,7 +50,7 @@ is an estimate.
 | Phase | What | Depends on | Effort | Status |
 |---|---|---|---|---|
 | UI | Jexa redesign of the web app (see below) | none | 0.5 | **done 2026-12-04** |
-| 0 | Housekeeping: commit the Settings/fal work, update the handoff, calibrate the fal price | none | 0.5 | commits and handoff done; the fal price check waits on your fal usage page |
+| 0 | Housekeeping: commit the Settings/fal work, update the handoff, calibrate the fal price | none | 0.5 | **done 2026-12-04** (fal price set to 0.003 from the usage page) |
 | 1 | Cost estimator accuracy | 0 | 1–2 | **done 2026-12-04** (1.1 and 1.4 move to 4b) |
 | 2 | Style choices as data (split the preset) | 1 | 2–3 | open |
 | 3 | User workflows (upload instructions) | 2 | 1–2 | open |
@@ -137,8 +137,15 @@ provider's own usage page can catch a wrong price.
       a model; the app says how far off the price is and which Settings price to scale.
       It does not change prices by itself.
 
-**Still open from this phase:** run the check for fal and ElevenLabs against your real
-usage pages (this is also Phase 0.3, calibrating the fal picture price).
+**fal calibrated (2026-12-04, Phase 0.3):** fal's usage page showed `fal-ai/flux/schnell`
+at 18.00 megapixels × $0.003 = $0.054 for the 9 test pictures, against $0.0926 recorded at
+the old $0.005 price. So fal does **not** round up, and it bills 2.00 MP per 1072×1920
+picture (the app counts the real 2.06 MP, so it records about 3% more than fal, which is
+the safe side). The saved draft price is now 0.003. The final-tier price (0.025 for
+`flux/dev`) is still unverified.
+
+**Still open from this phase:** run the same check for ElevenLabs (and OpenAI) against
+their usage pages.
 
 ## Phase 2: Style choices as data
 
