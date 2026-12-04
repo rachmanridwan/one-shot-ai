@@ -5,13 +5,17 @@ import type { AspectRatio, DurationFormat, Platform } from "./enums";
  * when calibrating a real voice: every script length target below, the prompts,
  * the mock generator and the on-screen estimates all derive from it.
  *
- * 2.2 words/sec is 132 words per minute, inside the 125–160 range that voice-over
- * guides quote for English. It is NOT measured for Bahasa Indonesia. To
- * calibrate: voice a real project with the production voice, read the
+ * 1.95 words/sec (117 words per minute) is MEASURED for Bahasa Indonesia, not
+ * guessed: three real narration scenes (35 words) through ElevenLabs gave
+ * 1.98 (Flash v2.5), 1.96 (Flash v2.5, another voice) and 1.89 (Multilingual v2)
+ * words/sec, with the natural pauses between sentences included. That is well
+ * below the 2.2–2.3 that English guides quote, because Indonesian words are longer.
+ *
+ * To recalibrate (new voice, model or speed): voice a real project, read the
  * "Measured speaking speed" line on the voice step, and put that value here.
  * `measureWordsPerSecond` computes the same figure from voiced scenes.
  */
-export const WORDS_PER_SECOND = 2.2;
+export const WORDS_PER_SECOND = 1.95;
 
 /** Script length may land this far under / over the exact target (±8%). */
 const WORD_RANGE_SPREAD = 0.08;
@@ -29,6 +33,29 @@ export function narrationWordRange(seconds: number): readonly [number, number] {
 export function countWords(text: string): number {
   const trimmed = text.trim();
   return trimmed ? trimmed.split(/\s+/).length : 0;
+}
+
+/**
+ * Seconds of narration for a piece of text at the planned speaking speed.
+ * Always computed from the real word count: a language model cannot count its own
+ * words reliably (it wrote 42 words and reported ~34), so its own timing is never
+ * stored.
+ */
+export function estSecondsForNarration(text: string): number {
+  return Math.round((countWords(text) / WORDS_PER_SECOND) * 10) / 10;
+}
+
+/**
+ * Is a script close enough to its word budget to accept? Allows `slack` (default
+ * 10%) beyond either end of the format's range, since models miss by a few words.
+ */
+export function scriptLengthWithinSlack(
+  words: number,
+  format: DurationFormat,
+  slack = 0.1,
+): boolean {
+  const [min, max] = FORMAT_SPECS[format].narrationWords;
+  return words >= min * (1 - slack) && words <= max * (1 + slack);
 }
 
 /**

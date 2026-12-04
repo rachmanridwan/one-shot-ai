@@ -2,6 +2,7 @@ import {
   FORMAT_SPECS,
   WORDS_PER_SECOND,
   angleSetDraftSchema,
+  countWords,
   hookSetDraftSchema,
   packagingDraftSchema,
   reviewDraftSchema,
@@ -99,7 +100,8 @@ Angle: ${context.angle?.text ?? "(none)"}
 Hook line: ${context.hook?.spokenLine ?? "(none)"}
 Opening visual: ${context.hook?.visualIdea ?? "(none)"}
 
-Write the full script as ${spec.scenes[0]}–${spec.scenes[1]} scenes totalling ${spec.narrationWords[0]}–${spec.narrationWords[1]} words.
+Write the full script as ${spec.scenes[0]}–${spec.scenes[1]} scenes.
+LENGTH IS A HARD LIMIT: the narration of ALL scenes added together must total ${spec.narrationWords[0]}–${spec.narrationWords[1]} words (aim for about ${Math.round((spec.narrationWords[0] + spec.narrationWords[1]) / 2)}), which is about ${Math.round(spec.narrationWords[0] / spec.scenes[1])}–${Math.round(spec.narrationWords[1] / spec.scenes[0])} words per scene. Scripts routinely come out too long, so write tight: short sentences, one idea per scene, no filler. Going over is a failure; shorter is better than longer.
 Rules:
 - Scene 1 uses the hook line verbatim as its narration.
 - Each scene's narration is spoken text only — no stage directions, no speaker labels.
@@ -119,6 +121,8 @@ ${(context.scenes ?? [])
       `${i + 1}. [${scene.estSeconds.toFixed(1)}s] narration: ${scene.narration}\n   visual: ${scene.visualDesc}`,
   )
   .join("\n")}
+
+Measured by a program (do not recount; these are exact): ${(context.scenes ?? []).reduce((sum, scene) => sum + countWords(scene.narration), 0)} narration words in total against a budget of ${spec.narrationWords[0]}–${spec.narrationWords[1]}, about ${(context.scenes ?? []).reduce((sum, scene) => sum + scene.estSeconds, 0).toFixed(1)} seconds against a ${spec.seconds}s target.
 
 Score each criterion 1–10: hook, pacing, clarity, cta${spec.usesChapters ? "" : ", loopability"}.
 Then give up to 4 suggestions. Each suggestion names a criterion, states the specific problem, and gives the replacement text or the exact cut. Set sceneOrder to the 1-based position of the scene it targets, or null.
