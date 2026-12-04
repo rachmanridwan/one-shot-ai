@@ -131,6 +131,14 @@ key on every paid request; capped retries with backoff (a retry storm is the onl
 way this plan gets expensive). Every call already writes a `usage_logs` row —
 make the budget check read from it.
 
+> **Status (2026-12-04):** Tasks 1, 2 and 3 are done on this machine. Real OpenAI (`gpt-6-luna`,
+> ~$0.002 of text per 60s video), ElevenLabs (Flash v2.5 / Multilingual v2, real Indonesian
+> narration at 1.96 words/s) and fal (FLUX schnell pictures, about $0.01 each at the prices
+> recorded) all work, and a full 15s MP4 was made end to end for about $0.14 recorded. Model,
+> prices, reasoning effort, provider and voice model are set on the Settings page, as are the
+> pictures provider/models/prices and the per-video budget; the narrator is chosen per project
+> on the Voice step. Music is still the free placeholder.
+
 **Task 1 — verify the LLM adapter.** `LLM_PROVIDER=openai`, `LLM_API_KEY`,
 `LLM_BASE_URL`, `LLM_MODEL` (ask the user for the exact model id; do not guess a
 model string), plus `LLM_INPUT_USD_PER_1M` and `LLM_OUTPUT_USD_PER_1M` from the

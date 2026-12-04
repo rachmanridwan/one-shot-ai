@@ -162,8 +162,16 @@ vs plain captions, and safe-area guides.
 
 ## Decisions worth knowing
 
+- **Settings page.** Everything that is a choice or a price is set in the app, not in
+  `.env`: who writes, speaks and draws (real provider or free placeholder), the model for
+  each, what each costs, reasoning effort, temperature, reply cap, and the per-video budget.
+  The narrator is chosen per project on the Voice step from ElevenLabs' own list, including a
+  search of the Indonesian library. **`.env` keeps only secrets and plumbing** (API keys, the
+  app password, database, ports); any provider, model or price lines left there are just
+  starting values until you press Save on the Settings page. Prices are typed in once because
+  providers do not publish them through their APIs.
 - **One speaking-speed number.** `WORDS_PER_SECOND` in `packages/shared/src/formats.ts`
-  (currently 2.2, a guess for Bahasa Indonesia) drives the script length targets, the
+  (currently 1.95, measured for Bahasa Indonesia with ElevenLabs) drives the script length targets, the
   prompts and the on-screen estimates. After voicing a project with the real voice, the
   voice step shows the "Measured speaking speed"; copy that value into the constant. It
   turns amber when the gap is over 10%.
