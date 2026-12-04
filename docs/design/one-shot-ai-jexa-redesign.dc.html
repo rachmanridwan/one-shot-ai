@@ -1,0 +1,1593 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{margin:0;background:#f4f6f9;color:#0f1b2a;font-family:'IBM Plex Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+button:disabled{cursor:default}
+a{color:#005596;text-decoration:none}
+a:hover{color:#004477;text-decoration:underline}
+::selection{background:#cfe0ee}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#005596 !important;box-shadow:0 0 0 3px #00559620}
+input[type=range]{accent-color:#005596}
+*{scrollbar-width:thin;scrollbar-color:#ccd4df transparent}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</helmet>
+<div style="min-height:100dvh;background:#f4f6f9;color:#0f1b2a;font-size:13px">
+
+<sc-if value="{{ isLogin }}" hint-placeholder-val="{{ false }}">
+<div style="min-height:100dvh;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:#ffffff">
+  <div style="display:flex;flex-direction:column;min-width:0;padding:28px 40px">
+    <header style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <img src="assets/jexa-horizontal-blue.png" alt="JEXA" style="height:24px;width:auto">
+        <span style="border-left:1px solid #e1e6ed;padding-left:10px;color:#005596;font-weight:600">Content Generator</span>
+      </div>
+      <label style="position:relative;display:inline-flex;align-items:center;height:28px">
+        <select value="{{ lang }}" onChange="{{ onLang }}" style="appearance:none;height:100%;padding:0 23px 0 8px;border:1px solid #e1e6ed;border-radius:6px;background:#ffffff;font-size:12px;font-weight:500;cursor:pointer"><option value="EN">EN</option><option value="ID">ID</option></select>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;right:7px;color:#58697d;pointer-events:none"><path d="m6 9 6 6 6-6"></path></svg>
+      </label>
+    </header>
+    <main style="flex:1;display:grid;place-items:center;padding:36px 0">
+      <form onSubmit="{{ onLogin }}" style="width:100%;max-width:360px;display:grid;gap:16px">
+        <h1 style="font-size:22px;font-weight:600;letter-spacing:-0.01em;line-height:1.25">Sign in</h1>
+        <p style="margin-top:-10px;color:#58697d;font-size:13px;line-height:1.5">One project, one video, from topic to export.</p>
+        <label style="display:block;color:#3d4b5c;font-size:12px;font-weight:500">Password
+          <input type="password" value="{{ pw }}" onChange="{{ onPw }}" autocomplete="current-password" placeholder="••••••••" style="display:block;width:100%;height:36px;margin-top:5px;padding:0 10px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:13px">
+        </label>
+        <sc-if value="{{ hasLoginErr }}" hint-placeholder-val="{{ false }}">
+          <p style="margin:0;padding:12px 14px;border-radius:8px;font-size:13px;color:#a12f3b;background:#fff0f1;border:1px solid #ffd9dd">{{ loginErr }}</p>
+        </sc-if>
+        <button type="submit" disabled="{{ loginDisabled }}" style="width:100%;min-height:36px;padding:5px 12px;border-radius:6px;background:#005596;color:#ffffff;font-size:13px;font-weight:600;opacity:{{ loginOp }}" style-hover="background:#004477">Sign in</button>
+        <p style="font-size:12px;color:#58697d;line-height:1.5">Single-user install · password from <code style="font-family:'IBM Plex Mono',monospace;font-size:11.5px">AUTH_PASSWORD</code> in your <code style="font-family:'IBM Plex Mono',monospace;font-size:11.5px">.env</code></p>
+      </form>
+    </main>
+    <footer style="font-size:12px;color:#58697d">© {{ year }} PT Jexa Progresi Teknologi</footer>
+  </div>
+  <aside style="position:relative;isolation:isolate;display:flex;align-items:flex-end;overflow:hidden;padding:48px;background:#0b2540;color:#ffffff">
+    <img src="assets/jexa-mark-white.png" alt="" style="position:absolute;z-index:-1;top:-40px;right:-90px;height:620px;max-width:none;opacity:0.07">
+    <div style="max-width:440px">
+      <p style="font-size:clamp(21px,2.2vw,26px);line-height:1.3;font-weight:500;text-wrap:pretty">From a topic to a publish-ready video — script, voice, visuals, captions and export in one guided flow.</p>
+      <span style="display:block;margin-top:14px;color:#9fb3ca">AI at every step, with your approval before anything is generated.</span>
+    </div>
+  </aside>
+</div>
+</sc-if>
+
+<sc-if value="{{ isApp }}" hint-placeholder-val="{{ true }}">
+<div style="display:grid;grid-template-columns:232px minmax(0,1fr);height:100dvh">
+  <aside style="display:flex;flex-direction:column;min-height:0;background:#fbfcfd;border-right:1px solid #e1e6ed">
+    <div style="display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:0 16px;border-bottom:1px solid #e1e6ed">
+      <div style="display:flex;align-items:center;gap:10px">
+        <img src="assets/jexa-horizontal-blue.png" alt="JEXA" style="height:19px;width:auto">
+        <span style="border-left:1px solid #e1e6ed;padding-left:10px;color:#005596;font-weight:600;font-size:12px">Content</span>
+      </div>
+    </div>
+    <div style="flex:1;overflow:auto;padding:12px 10px 8px">
+      <button type="button" onClick="{{ goNew }}" style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:32px;padding:5px 12px;border-radius:6px;background:#005596;color:#ffffff;font-size:13px;font-weight:600;margin-bottom:12px" style-hover="background:#004477">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>New project
+      </button>
+      <nav>
+        <p style="margin:7px 8px 5px;color:#58697d;font-size:10.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase">Studio</p>
+        <button type="button" onClick="{{ goProjects }}" style="display:flex;align-items:center;gap:10px;width:100%;min-height:32px;margin-bottom:1px;padding:5px 8px;border-radius:6px;text-align:left;color:{{ nav.projects.fg }};background:{{ nav.projects.bg }};font-weight:{{ nav.projects.fw }}" style-hover="background:#eef2f6">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"></path><path d="M8 10v4"></path><path d="M12 10v2"></path><path d="M16 10v6"></path></svg><span>Projects</span>
+        </button>
+        <button type="button" onClick="{{ goPreview }}" style="display:flex;align-items:center;gap:10px;width:100%;min-height:32px;margin-bottom:1px;padding:5px 8px;border-radius:6px;text-align:left;color:{{ nav.preview.fg }};background:{{ nav.preview.bg }};font-weight:{{ nav.preview.fw }}" style-hover="background:#eef2f6">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"></path><path d="m6.2 5.3 3.1 3.9"></path><path d="m12.4 3.4 3.1 4"></path><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"></path></svg><span>Preview</span>
+        </button>
+      </nav>
+      <nav style="margin-top:16px">
+        <p style="margin:7px 8px 5px;color:#58697d;font-size:10.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase">System</p>
+        <button type="button" onClick="{{ goSettings }}" style="display:flex;align-items:center;gap:10px;width:100%;min-height:32px;margin-bottom:1px;padding:5px 8px;border-radius:6px;text-align:left;color:{{ nav.settings.fg }};background:{{ nav.settings.bg }};font-weight:{{ nav.settings.fw }}" style-hover="background:#eef2f6">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"></path><path d="M14 17H5"></path><circle cx="17" cy="17" r="3"></circle><circle cx="7" cy="7" r="3"></circle></svg><span>Settings</span>
+        </button>
+        <button type="button" onClick="{{ goDiag }}" style="display:flex;align-items:center;gap:10px;width:100%;min-height:32px;margin-bottom:1px;padding:5px 8px;border-radius:6px;text-align:left;color:{{ nav.diag.fg }};background:{{ nav.diag.bg }};font-weight:{{ nav.diag.fw }}" style-hover="background:#eef2f6">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"></path></svg><span>Diagnostics</span>
+        </button>
+      </nav>
+    </div>
+    <div style="display:flex;align-items:center;gap:9px;padding:10px 14px;border-top:1px solid #e1e6ed">
+      <span style="display:grid;place-items:center;width:28px;height:28px;border-radius:50%;flex:none;background:#e6eff7;color:#005596;font-size:11px;font-weight:600">CG</span>
+      <div style="flex:1;min-width:0">
+        <strong style="display:block;font-size:12.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Content Generator</strong>
+        <small style="display:block;color:#58697d;font-size:11px">Single-user install</small>
+      </div>
+      <button type="button" onClick="{{ signOut }}" title="Sign out" aria-label="Sign out" style="display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;color:#58697d" style-hover="background:#f4f6f9;color:#0f1b2a">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" x2="9" y1="12" y2="12"></line></svg>
+      </button>
+    </div>
+  </aside>
+
+  <div style="display:flex;flex-direction:column;min-width:0;min-height:0">
+    <header style="display:flex;align-items:center;gap:12px;height:48px;flex:none;padding:0 20px;border-bottom:1px solid #e1e6ed;background:#ffffff">
+      <div style="display:flex;align-items:center;gap:9px;min-width:0;margin-right:auto;color:#58697d">
+        <span style="white-space:nowrap">Content Generator</span><span>/</span><strong style="color:#0f1b2a;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ crumb }}</strong>
+      </div>
+      <form onSubmit="{{ onSearchSubmit }}" style="position:relative;display:flex;align-items:center;gap:8px;width:min(280px,40%);height:30px;padding:0 8px;border:1px solid #e1e6ed;border-radius:6px;background:#f8fafc;color:#58697d">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+        <input type="search" value="{{ search }}" onChange="{{ onSearch }}" onFocus="{{ onSearchFocus }}" onBlur="{{ onSearchBlur }}" placeholder="Search pages" aria-label="Search pages" style="width:100%;min-width:0;border:0;background:transparent;outline:none;box-shadow:none;color:#0f1b2a">
+        <kbd style="border:1px solid #e1e6ed;border-radius:4px;padding:0 4px;background:#ffffff;font-size:10px;white-space:nowrap;font-family:inherit">⌘ K</kbd>
+        <sc-if value="{{ searchOpen }}" hint-placeholder-val="{{ false }}">
+          <div style="position:absolute;z-index:3;top:calc(100% + 5px);left:0;right:0;border:1px solid #e1e6ed;border-radius:6px;padding:4px;background:#ffffff;color:#0f1b2a;box-shadow:0 8px 24px #0c1b2c1a">
+            <sc-for list="{{ searchResults }}" as="r" hint-placeholder-count="4">
+              <button type="button" onMouseDown="{{ r.onClick }}" style="display:flex;align-items:center;gap:8px;width:100%;min-height:32px;border-radius:4px;padding:5px 8px;text-align:left" style-hover="background:#eef2f6">{{ r.label }}</button>
+            </sc-for>
+            <sc-if value="{{ noResults }}" hint-placeholder-val="{{ false }}"><p style="padding:6px 8px;color:#58697d">No pages match.</p></sc-if>
+          </div>
+        </sc-if>
+      </form>
+      <label style="position:relative;display:inline-flex;align-items:center;height:28px">
+        <select value="{{ lang }}" onChange="{{ onLang }}" aria-label="Language" style="appearance:none;height:100%;padding:0 23px 0 8px;border:1px solid #e1e6ed;border-radius:6px;background:#ffffff;font-size:12px;font-weight:500;cursor:pointer"><option value="EN">EN</option><option value="ID">ID</option></select>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;right:7px;color:#58697d;pointer-events:none"><path d="m6 9 6 6 6-6"></path></svg>
+      </label>
+      <button type="button" onClick="{{ goDiag }}" title="Diagnostics" aria-label="Help" style="display:inline-grid;place-items:center;width:30px;height:30px;border-radius:6px;color:#58697d" style-hover="background:#f4f6f9;color:#0f1b2a">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><path d="M12 17h.01"></path></svg>
+      </button>
+    </header>
+
+    <main style="min-width:0;flex:1;overflow:auto;padding:20px 24px 32px">
+     <div style="max-width:1200px;margin:0 auto">
+
+<sc-if value="{{ scr.projects }}" hint-placeholder-val="{{ true }}">
+  <div style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;margin-bottom:16px">
+    <div>
+      <h1 style="font-size:20px;font-weight:600;letter-spacing:-0.01em;line-height:1.25">Projects</h1>
+      <p style="margin-top:4px;color:#58697d;font-size:13px;line-height:1.5">Each project is one video: topic, script, voice, visuals and export.</p>
+    </div>
+    <sc-if value="{{ hasProjects }}" hint-placeholder-val="{{ true }}">
+      <button type="button" onClick="{{ goNew }}" style="white-space:nowrap;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:5px 12px;border-radius:6px;background:#005596;color:#ffffff;font-size:13px;font-weight:600" style-hover="background:#004477">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>New project
+      </button>
+    </sc-if>
+  </div>
+  <sc-if value="{{ hasProjects }}" hint-placeholder-val="{{ true }}">
+    <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+      <div style="padding:12px 16px;border-bottom:1px solid #edf0f4;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:8px">
+          <h2 style="font-weight:600;font-size:13px">All projects</h2>
+          <span style="display:inline-flex;border-radius:4px;padding:2px 7px;white-space:nowrap;background:#e6eff7;color:#005596;font-size:11.5px;font-weight:500">{{ projCount }}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;width:min(260px,100%);height:30px;padding:0 8px;border:1px solid #e1e6ed;border-radius:6px;background:#f8fafc;color:#58697d">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+          <input type="search" value="{{ filter }}" onChange="{{ onFilter }}" placeholder="Filter by topic or platform" style="width:100%;min-width:0;border:0;background:transparent;box-shadow:none;color:#0f1b2a">
+        </div>
+      </div>
+      <sc-for list="{{ projectRows }}" as="p" hint-placeholder-count="3">
+        <button type="button" onClick="{{ p.onClick }}" style="display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 16px;border-bottom:1px solid #edf0f4;text-align:left" style-hover="background:#f8fafc">
+          <span style="width:36px;height:36px;flex:0 0 36px;border-radius:6px;background:#e6eff7;color:#005596;display:grid;place-items:center;font-weight:700;font-size:12px">{{ p.fmt }}</span>
+          <span style="min-width:0;flex:1">
+            <strong style="display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ p.topic }}</strong>
+            <span style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:5px">
+              <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">{{ p.label }}</span>
+              <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">{{ p.plat }}</span>
+              <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">{{ p.ar }}</span>
+              <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;text-transform:capitalize;background:{{ p.modeBg }};color:{{ p.modeFg }}">{{ p.mode }}</span>
+              <span style="font-size:11px;color:#58697d;white-space:nowrap">step {{ p.step }}/11 · {{ p.updated }}</span>
+            </span>
+          </span>
+          <span style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;width:110px;flex:0 1 110px;min-width:80px">
+            <span style="font-size:11px;line-height:1.3;color:#58697d;white-space:nowrap">{{ p.done }} of 11 done</span>
+            <span style="display:block;width:100%;height:4px;border-radius:4px;background:#edf0f4;overflow:hidden"><span style="display:block;height:100%;border-radius:4px;background:#005596;width:{{ p.pct }}"></span></span>
+          </span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#58697d;flex:none"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>
+        </button>
+      </sc-for>
+      <sc-if value="{{ noFilterMatch }}" hint-placeholder-val="{{ false }}"><p style="padding:24px 16px;text-align:center;color:#58697d">No projects match “{{ filter }}”.</p></sc-if>
+    </section>
+  </sc-if>
+  <sc-if value="{{ noProjects }}" hint-placeholder-val="{{ false }}">
+    <section style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e1e6ed;border-radius:8px">
+      <div style="padding:44px 24px;text-align:center;color:#58697d;font-size:13px">
+        <div style="width:42px;height:32px;margin:auto;border-radius:12px;background:#e6eff7;display:grid;place-items:center;color:#005596">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"></path><rect x="2" y="6" width="14" height="12" rx="2"></rect></svg>
+        </div>
+        <h3 style="color:#3d4b5c;font-weight:700;font-size:15px;margin:12px 0 4px">No projects yet</h3>
+        <p style="max-width:320px;margin:0 auto;line-height:1.5">Start with a topic and a duration. Steps 1–6 are text only, so nothing is spent until you approve the script.</p>
+        <button type="button" onClick="{{ goNew }}" style="white-space:nowrap;display:inline-flex;align-items:center;gap:6px;margin-top:16px;min-height:32px;padding:5px 12px;border-radius:6px;background:#005596;color:#ffffff;font-size:13px;font-weight:600" style-hover="background:#004477">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>Create project
+        </button>
+      </div>
+    </section>
+  </sc-if>
+</sc-if>
+
+<sc-if value="{{ scr.newp }}" hint-placeholder-val="{{ false }}">
+  <div style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;margin-bottom:16px">
+    <div>
+      <h1 style="font-size:20px;font-weight:600;letter-spacing:-0.01em;line-height:1.25">New project</h1>
+      <p style="margin-top:4px;color:#58697d;font-size:13px;line-height:1.5">Step 1 of 11. Duration decides the script length, structure and scene count.</p>
+    </div>
+    <button type="button" onClick="{{ goProjects }}" style="white-space:nowrap;display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:4px 9px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:12px;font-weight:500;color:#3d4b5c" style-hover="background:#f8fafc;color:#0f1b2a">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg>Back
+    </button>
+  </div>
+  <form onSubmit="{{ onCreate }}" style="display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:16px;align-items:start">
+    <div style="display:grid;gap:16px">
+      <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+        <div style="padding:12px 16px;border-bottom:1px solid #edf0f4"><h2 style="font-weight:600;font-size:13px">What is it about?</h2></div>
+        <div style="padding:16px;display:grid;gap:14px">
+          <label style="display:block;color:#3d4b5c;font-size:12px;font-weight:500">Topic
+            <textarea value="{{ np.topic }}" onChange="{{ onTopic }}" placeholder="e.g. Why your first coffee should wait 90 minutes" style="display:block;width:100%;min-height:76px;margin-top:5px;padding:7px 10px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:13px;font-weight:400;color:#0f1b2a;resize:vertical;line-height:1.5"></textarea>
+          </label>
+          <label style="display:block;color:#3d4b5c;font-size:12px;font-weight:500">Notes or references (optional)
+            <textarea value="{{ np.notes }}" onChange="{{ onNotes }}" placeholder="Links, facts that must be included, things to avoid…" style="display:block;width:100%;min-height:76px;margin-top:5px;padding:7px 10px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:13px;font-weight:400;color:#0f1b2a;resize:vertical;line-height:1.5"></textarea>
+          </label>
+          <div>
+            <p style="color:#3d4b5c;font-size:12px;font-weight:500">Goal</p>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">
+              <sc-for list="{{ goalChips }}" as="c" hint-placeholder-count="3">
+                <button type="button" onClick="{{ c.onClick }}" style="white-space:nowrap;min-height:28px;padding:4px 11px;border-radius:6px;border:1px solid {{ c.bd }};background:{{ c.bg }};color:{{ c.fg }};font-size:12px;font-weight:500">{{ c.label }}</button>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+        <div style="padding:12px 16px;border-bottom:1px solid #edf0f4"><h2 style="font-weight:600;font-size:13px">Duration</h2></div>
+        <div style="padding:16px;display:grid;gap:12px">
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px">
+            <sc-for list="{{ fmtCards }}" as="f" hint-placeholder-count="5">
+              <button type="button" onClick="{{ f.onClick }}" style="border-radius:6px;border:1px solid {{ f.bd }};background:{{ f.bg }};padding:10px 12px;text-align:left">
+                <span style="display:block;font-size:13px;font-weight:600;color:{{ f.fg }}">{{ f.label }}</span>
+                <span style="display:block;margin-top:2px;font-size:11px;color:#58697d">{{ f.words }}</span>
+              </button>
+            </sc-for>
+          </div>
+          <p style="font-size:12px;color:#58697d">{{ fmtNote }}</p>
+        </div>
+      </section>
+      <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+        <div style="padding:12px 16px;border-bottom:1px solid #edf0f4"><h2 style="font-weight:600;font-size:13px">Platform and framing</h2></div>
+        <div style="padding:16px;display:grid;gap:14px">
+          <div>
+            <p style="color:#3d4b5c;font-size:12px;font-weight:500">Platform</p>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">
+              <sc-for list="{{ platChips }}" as="c" hint-placeholder-count="5">
+                <button type="button" onClick="{{ c.onClick }}" style="white-space:nowrap;min-height:28px;padding:4px 11px;border-radius:6px;border:1px solid {{ c.bd }};background:{{ c.bg }};color:{{ c.fg }};font-size:12px;font-weight:500">{{ c.label }}</button>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
+            <div>
+              <p style="color:#3d4b5c;font-size:12px;font-weight:500">Aspect ratio</p>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">
+                <sc-for list="{{ arChips }}" as="c" hint-placeholder-count="3">
+                  <button type="button" onClick="{{ c.onClick }}" style="white-space:nowrap;min-height:28px;padding:4px 11px;border-radius:6px;border:1px solid {{ c.bd }};background:{{ c.bg }};color:{{ c.fg }};font-size:12px;font-weight:500">{{ c.label }}</button>
+                </sc-for>
+              </div>
+            </div>
+            <div>
+              <p style="color:#3d4b5c;font-size:12px;font-weight:500">Language</p>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">
+                <sc-for list="{{ langChips }}" as="c" hint-placeholder-count="2">
+                  <button type="button" onClick="{{ c.onClick }}" style="white-space:nowrap;min-height:28px;padding:4px 11px;border-radius:6px;border:1px solid {{ c.bd }};background:{{ c.bg }};color:{{ c.fg }};font-size:12px;font-weight:500">{{ c.label }}</button>
+                </sc-for>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <section style="position:sticky;top:0;background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+      <div style="padding:12px 16px;border-bottom:1px solid #edf0f4;display:flex;align-items:center;gap:8px">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#005596" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path></svg>
+        <h2 style="font-weight:600;font-size:13px">What happens next</h2>
+      </div>
+      <div style="padding:16px;display:grid;gap:14px">
+        <dl style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px">
+          <div><dt style="font-size:10.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#58697d">Duration</dt><dd style="margin:2px 0 0;font-weight:500">{{ sum.dur }}</dd></div>
+          <div><dt style="font-size:10.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#58697d">Scenes</dt><dd style="margin:2px 0 0;font-weight:500">{{ sum.scenes }}</dd></div>
+          <div><dt style="font-size:10.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#58697d">Aspect</dt><dd style="margin:2px 0 0;font-weight:500">{{ sum.ar }}</dd></div>
+          <div><dt style="font-size:10.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#58697d">Mode</dt><dd style="margin:2px 0 0;font-weight:500;text-transform:capitalize">{{ sum.mode }}</dd></div>
+        </dl>
+        <div style="height:1px;background:#edf0f4"></div>
+        <p style="font-size:10.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#58697d">Up next</p>
+        <ol style="list-style:none;padding:0;display:grid;gap:8px;font-size:12px;color:#3d4b5c">
+          <li style="display:flex;gap:10px"><span style="font-family:'IBM Plex Mono',monospace;color:#005596;font-weight:500">2</span>Five angles sized for a {{ sum.adj }} video</li>
+          <li style="display:flex;gap:10px"><span style="font-family:'IBM Plex Mono',monospace;color:#005596;font-weight:500">3</span>Three to five hooks, each with a visual idea</li>
+          <li style="display:flex;gap:10px"><span style="font-family:'IBM Plex Mono',monospace;color:#005596;font-weight:500">4</span>Full script as {{ sum.scenes }} scenes</li>
+          <li style="display:flex;gap:10px"><span style="font-family:'IBM Plex Mono',monospace;color:#005596;font-weight:500">5</span>AI review before any media is generated</li>
+        </ol>
+        <div style="height:1px;background:#edf0f4"></div>
+        <p style="padding:10px 12px;border-radius:6px;background:#f8fafc;border:1px solid #edf0f4;font-size:12px;line-height:1.5;color:#3d4b5c">Steps 1–6 are text only and effectively free. Voice, images and rendering start at step 7, after you approve the review.</p>
+        <sc-if value="{{ hasNpErr }}" hint-placeholder-val="{{ false }}"><p style="padding:10px 12px;border-radius:8px;font-size:12px;color:#a12f3b;background:#fff0f1;border:1px solid #ffd9dd">{{ npErr }}</p></sc-if>
+        <button type="submit" disabled="{{ createDisabled }}" style="width:100%;min-height:34px;padding:5px 12px;border-radius:6px;background:#005596;color:#ffffff;font-size:13px;font-weight:600;opacity:{{ createOp }}" style-hover="background:#004477">Create project</button>
+      </div>
+    </section>
+  </form>
+</sc-if>
+
+<sc-if value="{{ scr.project }}" hint-placeholder-val="{{ false }}">
+  <div style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;margin-bottom:16px">
+    <div style="min-width:0">
+      <h1 style="font-size:20px;font-weight:600;letter-spacing:-0.01em;line-height:1.25;text-wrap:pretty">{{ P.topic }}</h1>
+      <p style="margin-top:4px;color:#58697d;font-size:13px">{{ P.meta }}</p>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span style="display:inline-flex;align-items:center;height:28px;border-radius:4px;padding:0 9px;white-space:nowrap;background:#e6eff7;color:#005596;font-size:11.5px;font-weight:500">{{ stepBadge }}</span>
+      <button type="button" onClick="{{ goProjects }}" style="white-space:nowrap;display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:4px 9px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:12px;font-weight:500;color:#3d4b5c" style-hover="background:#f8fafc;color:#0f1b2a">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg>Projects
+      </button>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:248px minmax(0,1fr);gap:16px;align-items:start">
+    <aside style="position:sticky;top:0;background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+      <div style="padding:12px 14px;border-bottom:1px solid #edf0f4">
+        <div style="display:flex;align-items:baseline;justify-content:space-between;font-size:11.5px;margin-bottom:7px">
+          <strong style="font-weight:600;white-space:nowrap">{{ stepper.doneText }}</strong>
+          <span style="color:#58697d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:8px">{{ stepper.nextText }}</span>
+        </div>
+        <div style="height:6px;border-radius:6px;background:#edf0f4;overflow:hidden"><div style="height:100%;border-radius:6px;background:#005596;width:{{ stepper.pct }};transition:width .4s"></div></div>
+      </div>
+      <div style="padding:6px 8px 10px">
+        <sc-for list="{{ phases }}" as="ph" hint-placeholder-count="4">
+          <div>
+            <p style="margin:10px 8px 4px;color:#58697d;font-size:10.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase">{{ ph.label }}</p>
+            <sc-for list="{{ ph.steps }}" as="st" hint-placeholder-count="3">
+              <button type="button" onClick="{{ st.onClick }}" style="display:flex;align-items:center;gap:9px;width:100%;min-height:32px;padding:5px 8px;border-radius:6px;text-align:left;background:{{ st.rowBg }}" style-hover="background:#eef2f6">
+                <span style="display:grid;place-items:center;width:18px;height:18px;flex:none;border-radius:50%;border:1px solid {{ st.cBd }};background:{{ st.cBg }};color:{{ st.cFg }};font-size:10px;font-weight:600;box-shadow:{{ st.ring }}">
+                  <sc-if value="{{ st.isDone }}" hint-placeholder-val="{{ false }}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></sc-if>
+                  <sc-if value="{{ st.isStale }}" hint-placeholder-val="{{ false }}">!</sc-if>
+                  <sc-if value="{{ st.isNum }}" hint-placeholder-val="{{ true }}">{{ st.num }}</sc-if>
+                </span>
+                <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;color:{{ st.titleFg }};font-weight:{{ st.titleFw }}">{{ st.title }}</span>
+                <span style="flex:none;font-size:11px;font-weight:500;color:{{ st.detailFg }}">{{ st.detail }}</span>
+              </button>
+            </sc-for>
+          </div>
+        </sc-for>
+      </div>
+      <div style="padding:10px 14px 14px;border-top:1px solid #edf0f4;font-size:11px;line-height:1.5;color:#58697d;display:grid;gap:8px">
+        <div style="display:flex;flex-wrap:wrap;gap:4px 12px">
+          <span style="display:flex;align-items:center;gap:5px"><span style="width:8px;height:8px;border-radius:50%;background:#146c3e"></span>done</span>
+          <span style="display:flex;align-items:center;gap:5px"><span style="width:8px;height:8px;border-radius:50%;background:#e69a3c"></span>partly done / redo</span>
+          <span style="display:flex;align-items:center;gap:5px"><span style="width:8px;height:8px;border-radius:50%;border:1.5px solid #005596"></span>next</span>
+        </div>
+        <p>Steps 7–10 generate media and cost money. Nothing is rendered until you press export in step 11.</p>
+      </div>
+    </aside>
+
+    <div style="min-width:0">
+      <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:12px">
+        <span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:#005596;font-weight:500">{{ cur.num }}</span>
+        <h2 style="font-size:16px;font-weight:600;letter-spacing:-0.01em">{{ cur.title }}</h2>
+      </div>
+      <div style="display:grid;gap:12px">
+
+        <sc-if value="{{ s1 }}" hint-placeholder-val="{{ false }}">
+          <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+            <div style="padding:12px 16px;border-bottom:1px solid #edf0f4"><h3 style="font-weight:600;font-size:13px">Step 1 — recorded</h3></div>
+            <dl style="padding:6px 16px 10px">
+              <sc-for list="{{ ov }}" as="r" hint-placeholder-count="7">
+                <div style="display:flex;gap:12px;padding:7px 0;border-bottom:1px solid #edf0f4">
+                  <dt style="width:140px;flex:none;font-size:12px;color:#58697d">{{ r.l }}</dt>
+                  <dd style="margin:0;flex:1;min-width:0;font-size:13px">{{ r.v }}</dd>
+                </div>
+              </sc-for>
+            </dl>
+          </section>
+          <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+            <div style="padding:12px 16px;border-bottom:1px solid #edf0f4"><h3 style="font-weight:600;font-size:13px">Progress</h3></div>
+            <div style="padding:16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+              <sc-for list="{{ stats }}" as="t" hint-placeholder-count="6">
+                <div style="border:1px solid #edf0f4;border-radius:6px;background:#f8fafc;padding:9px 11px">
+                  <div style="font-size:10.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#58697d">{{ t.l }}</div>
+                  <div style="margin-top:3px;font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:500">{{ t.v }}</div>
+                </div>
+              </sc-for>
+            </div>
+          </section>
+        </sc-if>
+
+        <sc-if value="{{ s3 }}" hint-placeholder-val="{{ false }}">
+          <sc-if value="{{ noAngle }}" hint-placeholder-val="{{ false }}">
+            <div style="border:1px dashed #ccd4df;border-radius:8px;background:#ffffff;padding:32px 16px;text-align:center;color:#58697d;font-size:12.5px">Choose an angle in step 2 first — hooks are written for a specific promise.</div>
+          </sc-if>
+          <sc-if value="{{ hasAngle }}" hint-placeholder-val="{{ true }}">
+            <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;padding:12px 16px">
+              <div style="font-size:10.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#58697d">Angle</div>
+              <p style="margin-top:4px;font-size:13.5px;font-weight:500">{{ angleText }}</p>
+            </section>
+          </sc-if>
+        </sc-if>
+
+        <sc-if value="{{ s4 }}" hint-placeholder-val="{{ false }}">
+          <sc-if value="{{ noHook }}" hint-placeholder-val="{{ false }}">
+            <div style="border:1px dashed #ccd4df;border-radius:8px;background:#ffffff;padding:32px 16px;text-align:center;color:#58697d;font-size:12.5px">Choose a hook in step 3 first.</div>
+          </sc-if>
+        </sc-if>
+
+        <sc-if value="{{ s8 }}" hint-placeholder-val="{{ false }}">
+          <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+            <div style="padding:12px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+              <div style="display:flex;align-items:center;gap:8px;font-size:12.5px">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#005596" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" x2="12" y1="19" y2="22"></line></svg>
+                <sc-if value="{{ narratorSet }}" hint-placeholder-val="{{ true }}"><span style="white-space:nowrap">Narrator: <strong style="font-weight:600">{{ narratorName }}</strong></span></sc-if>
+                <sc-if value="{{ noNarrator }}" hint-placeholder-val="{{ false }}"><span style="color:#58697d">No narrator chosen yet. Pick one below, or the default from .env is used.</span></sc-if>
+              </div>
+              <div style="display:flex;gap:8px">
+                <sc-if value="{{ narratorSet }}" hint-placeholder-val="{{ true }}">
+                  <button type="button" onClick="{{ clearVoice }}" style="white-space:nowrap;min-height:28px;padding:4px 9px;border-radius:6px;font-size:12px;font-weight:500;color:#58697d" style-hover="background:#eef2f6;color:#0f1b2a">Clear</button>
+                </sc-if>
+                <button type="button" onClick="{{ toggleVoices }}" style="white-space:nowrap;min-height:28px;padding:4px 9px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:12px;font-weight:500;color:#3d4b5c" style-hover="background:#f8fafc;color:#0f1b2a">{{ voiceBtn }}</button>
+              </div>
+            </div>
+            <sc-if value="{{ voiceOpen }}" hint-placeholder-val="{{ false }}">
+              <div style="padding:12px 16px 16px;border-top:1px solid #edf0f4;display:grid;gap:10px">
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+                  <sc-for list="{{ scopeChips }}" as="c" hint-placeholder-count="2">
+                    <button type="button" onClick="{{ c.onClick }}" style="white-space:nowrap;min-height:28px;padding:4px 10px;border-radius:6px;border:1px solid {{ c.bd }};background:{{ c.bg }};color:{{ c.fg }};font-size:12px;font-weight:500">{{ c.label }}</button>
+                  </sc-for>
+                  <form onSubmit="{{ onVqSubmit }}" style="margin-left:auto;display:flex;align-items:center;gap:6px">
+                    <input value="{{ vqDraft }}" onChange="{{ onVq }}" placeholder="Search by name or style" style="width:210px;height:28px;padding:0 10px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:12px">
+                    <button type="submit" aria-label="Search" style="display:inline-grid;place-items:center;width:28px;height:28px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;color:#3d4b5c" style-hover="background:#f8fafc">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+                    </button>
+                  </form>
+                </div>
+                <sc-if value="{{ noVoices }}" hint-placeholder-val="{{ false }}"><p style="font-size:12px;color:#58697d">No voices found{{ vqLabel }}.</p></sc-if>
+                <sc-for list="{{ voiceRows }}" as="v" hint-placeholder-count="4">
+                  <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border-radius:8px;border:1px solid {{ v.bd }};background:{{ v.bg }};padding:10px 12px">
+                    <div style="flex:1;min-width:220px;display:grid;gap:4px">
+                      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px">
+                        <strong style="font-size:13px;font-weight:600">{{ v.name }}</strong>
+                        <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">{{ v.lang }}</span>
+                        <sc-for list="{{ v.facts }}" as="f" hint-placeholder-count="3"><span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">{{ f }}</span></sc-for>
+                      </div>
+                      <p style="font-size:12px;color:#58697d">{{ v.desc }}</p>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px">
+                      <audio controls="" preload="none" style="height:30px;width:190px"></audio>
+                      <sc-if value="{{ v.chosen }}" hint-placeholder-val="{{ false }}">
+                        <span style="display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:4px 10px;border-radius:6px;background:#e6eff7;color:#005596;font-size:12px;font-weight:600"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>Chosen</span>
+                      </sc-if>
+                      <sc-if value="{{ v.notChosen }}" hint-placeholder-val="{{ true }}">
+                        <button type="button" onClick="{{ v.onChoose }}" style="white-space:nowrap;min-height:28px;padding:4px 10px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:12px;font-weight:500;color:#3d4b5c" style-hover="background:#f8fafc;color:#0f1b2a">Use this voice</button>
+                      </sc-if>
+                    </div>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-if>
+          </section>
+          <sc-if value="{{ showVoiceNotice }}" hint-placeholder-val="{{ true }}">
+            <section style="border:1px solid #fcd9a8;background:#fff7ed;border-radius:8px;padding:12px 16px;display:grid;gap:8px">
+              <p style="font-size:13px;font-weight:600;color:#7c2d12">The voice is set to placeholder beeps</p>
+              <p style="font-size:12.5px;line-height:1.55;color:#3d4b5c">While this is on, pressing Generate makes plain beeps and ignores your chosen narrator (<strong>{{ narratorName }}</strong>). Switch to the real voice to hear an actual narrator. It uses your ElevenLabs credits, roughly <strong>{{ perVideo }}</strong> for a 60-second video.</p>
+              <div><button type="button" onClick="{{ onRealVoice }}" style="white-space:nowrap;min-height:30px;padding:5px 12px;border-radius:6px;background:#005596;color:#ffffff;font-size:12.5px;font-weight:600" style-hover="background:#004477">Use the real voice (ElevenLabs)</button></div>
+            </section>
+          </sc-if>
+        </sc-if>
+
+        <sc-if value="{{ hasBar }}" hint-placeholder-val="{{ false }}">
+          <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;padding:12px 16px;display:grid;gap:10px">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+              <div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:#3d4b5c">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#005596" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path></svg>
+                {{ gbar.label }}
+              </div>
+              <button type="button" onClick="{{ gbar.onRun }}" disabled="{{ gbar.disabled }}" style="white-space:nowrap;display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:5px 12px;border-radius:6px;background:#005596;color:#ffffff;font-size:12.5px;font-weight:600;opacity:{{ gbar.op }}" style-hover="background:#004477">
+                <sc-if value="{{ gbar.running }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="animation:spin .8s linear infinite"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg></sc-if>
+                <sc-if value="{{ gbar.idle }}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"></path><path d="m14 7 3 3"></path></svg></sc-if>
+                {{ gbar.btn }}
+              </button>
+            </div>
+            <sc-if value="{{ gbar.show }}" hint-placeholder-val="{{ false }}">
+              <div style="height:6px;border-radius:6px;background:#edf0f4;overflow:hidden"><div style="height:100%;border-radius:6px;background:#005596;width:{{ gbar.pct }}"></div></div>
+            </sc-if>
+          </section>
+        </sc-if>
+
+        <sc-if value="{{ s2 }}" hint-placeholder-val="{{ false }}">
+          <sc-if value="{{ noAngles }}" hint-placeholder-val="{{ false }}">
+            <div style="border:1px dashed #ccd4df;border-radius:8px;background:#ffffff;padding:32px 16px;text-align:center;color:#58697d;font-size:12.5px">No angles yet. Generating one set here does not spend anything on media.</div>
+          </sc-if>
+          <sc-if value="{{ hasAngles }}" hint-placeholder-val="{{ true }}">
+            <div style="display:flex;align-items:center;gap:8px"><h3 style="font-size:13px;font-weight:600">Choose one</h3><span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">{{ anglesCount }}</span></div>
+            <div style="display:grid;gap:8px">
+              <sc-for list="{{ angleCards }}" as="a" hint-placeholder-count="5">
+                <button type="button" onClick="{{ a.onClick }}" style="display:flex;align-items:flex-start;gap:10px;width:100%;border-radius:8px;border:1px solid {{ a.bd }};background:{{ a.bg }};padding:12px 14px;text-align:left" style-hover="border-color:#99b9d3">
+                  <span style="margin-top:2px;display:grid;place-items:center;width:16px;height:16px;flex:none;border-radius:50%;border:1px solid {{ a.dotBd }};background:{{ a.dotBg }};color:#ffffff">
+                    <sc-if value="{{ a.isSel }}" hint-placeholder-val="{{ false }}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></sc-if>
+                  </span>
+                  <span style="flex:1;min-width:0">
+                    <span style="display:block;font-size:13.5px;font-weight:500;line-height:1.4">{{ a.text }}</span>
+                    <span style="display:block;margin-top:3px;font-size:12px;line-height:1.5;color:#58697d">{{ a.why }}</span>
+                  </span>
+                </button>
+              </sc-for>
+            </div>
+          </sc-if>
+        </sc-if>
+
+        <sc-if value="{{ s3 }}" hint-placeholder-val="{{ false }}">
+          <sc-if value="{{ hasAngle }}" hint-placeholder-val="{{ true }}">
+            <sc-if value="{{ noHooks }}" hint-placeholder-val="{{ false }}">
+              <div style="border:1px dashed #ccd4df;border-radius:8px;background:#ffffff;padding:32px 16px;text-align:center;color:#58697d;font-size:12.5px">No hooks yet.</div>
+            </sc-if>
+            <sc-if value="{{ hasHooks }}" hint-placeholder-val="{{ true }}">
+              <div style="display:flex;align-items:center;gap:8px"><h3 style="font-size:13px;font-weight:600">Choose one</h3><span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">{{ hooksCount }}</span></div>
+              <div style="display:grid;gap:8px">
+                <sc-for list="{{ hookCards }}" as="h" hint-placeholder-count="3">
+                  <button type="button" onClick="{{ h.onClick }}" style="display:flex;align-items:flex-start;gap:10px;width:100%;border-radius:8px;border:1px solid {{ h.bd }};background:{{ h.bg }};padding:12px 14px;text-align:left" style-hover="border-color:#99b9d3">
+                    <span style="margin-top:2px;display:grid;place-items:center;width:16px;height:16px;flex:none;border-radius:50%;border:1px solid {{ h.dotBd }};background:{{ h.dotBg }};color:#ffffff">
+                      <sc-if value="{{ h.isSel }}" hint-placeholder-val="{{ false }}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></sc-if>
+                    </span>
+                    <span style="flex:1;min-width:0;display:grid;gap:4px;justify-items:start">
+                      <span style="font-size:13.5px;font-weight:500;line-height:1.4">{{ h.line }}</span>
+                      <span style="font-size:12px;line-height:1.5;color:#58697d">{{ h.vis }}</span>
+                      <sc-if value="{{ h.hasOn }}" hint-placeholder-val="{{ true }}"><span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:600;background:#e6eff7;color:#005596;letter-spacing:0.02em">{{ h.on }}</span></sc-if>
+                    </span>
+                  </button>
+                </sc-for>
+              </div>
+            </sc-if>
+          </sc-if>
+        </sc-if>
+
+        <sc-if value="{{ s4 }}" hint-placeholder-val="{{ false }}">
+          <sc-if value="{{ hasHook }}" hint-placeholder-val="{{ true }}">
+            <sc-if value="{{ noScenes }}" hint-placeholder-val="{{ false }}">
+              <div style="border:1px dashed #ccd4df;border-radius:8px;background:#ffffff;padding:32px 16px;text-align:center;color:#58697d;font-size:12.5px">No script yet.</div>
+            </sc-if>
+            <sc-if value="{{ hasScenes }}" hint-placeholder-val="{{ true }}">
+              <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;padding:12px 16px;display:grid;gap:10px">
+                <div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px">
+                  <span style="font-size:12px;color:#58697d">Estimated length</span>
+                  <span style="font-family:'IBM Plex Mono',monospace;font-size:13px"><span style="color:{{ gauge.color }};font-weight:500">{{ gauge.total }}</span><span style="color:#58697d"> · target {{ gauge.target }}</span></span>
+                </div>
+                <div style="position:relative;height:8px;border-radius:8px;background:#edf0f4">
+                  <div style="position:absolute;top:0;bottom:0;border-radius:8px;background:#bfdfcd;left:{{ gauge.bandL }};width:{{ gauge.bandW }}"></div>
+                  <div style="position:absolute;top:-4px;height:16px;width:3px;border-radius:3px;transform:translateX(-50%);left:{{ gauge.markL }};background:{{ gauge.color }}"></div>
+                </div>
+                <p style="font-size:12px;color:#58697d"><span style="color:{{ gauge.color }};font-weight:500">{{ gauge.status }}</span> · {{ gauge.meta }}</p>
+              </section>
+              <sc-for list="{{ sceneEds }}" as="e" hint-placeholder-count="4">
+                <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;padding:12px 16px;display:grid;gap:8px">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                    <div style="display:flex;align-items:center;gap:8px">
+                      <span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:#58697d">{{ e.num }}</span>
+                      <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">{{ e.est }}</span>
+                    </div>
+                    <sc-if value="{{ e.dirty }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ e.onSave }}" style="font-size:12px;font-weight:500;color:#005596" style-hover="text-decoration:underline">Save</button></sc-if>
+                  </div>
+                  <div>
+                    <div style="font-size:10.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#58697d;margin-bottom:5px">Narration</div>
+                    <textarea value="{{ e.narr }}" onChange="{{ e.onChange }}" onBlur="{{ e.onSave }}" style="display:block;width:100%;min-height:56px;padding:8px 10px;border:1px solid #e1e6ed;border-radius:6px;background:#f8fafc;font-size:13px;line-height:1.55;resize:none;color:#0f1b2a"></textarea>
+                  </div>
+                  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:11.5px;color:#58697d">
+                    <span>{{ e.words }}</span>
+                    <sc-if value="{{ e.hasOn }}" hint-placeholder-val="{{ false }}"><span>·</span><span>on-screen</span><span style="color:#005596;font-weight:600">{{ e.on }}</span></sc-if>
+                  </div>
+                  <p style="font-size:12px;line-height:1.5;color:#58697d">{{ e.vis }}</p>
+                </section>
+              </sc-for>
+            </sc-if>
+          </sc-if>
+        </sc-if>
+
+        <sc-if value="{{ s5 }}" hint-placeholder-val="{{ false }}">
+          <sc-if value="{{ reviewStale }}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex;align-items:flex-start;gap:8px;border-radius:8px;border:1px solid #fcd9a8;background:#fff7ed;padding:10px 12px;font-size:12.5px;color:#7c2d12">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:1px"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+              The script changed after this review. Scores below describe the previous version.
+            </div>
+          </sc-if>
+          <sc-if value="{{ noReview }}" hint-placeholder-val="{{ false }}">
+            <div style="border:1px dashed #ccd4df;border-radius:8px;background:#ffffff;padding:32px 16px;text-align:center;color:#58697d;font-size:12.5px">No review yet.</div>
+          </sc-if>
+          <sc-if value="{{ hasReview }}" hint-placeholder-val="{{ true }}">
+            <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;padding:16px;display:grid;gap:14px">
+              <div style="display:flex;align-items:flex-end;gap:10px">
+                <span style="font-size:32px;font-weight:600;line-height:1;color:#005596">{{ overall }}</span>
+                <span style="padding-bottom:3px;font-size:12px;color:#58697d">/ 10 overall</span>
+              </div>
+              <div style="height:1px;background:#edf0f4"></div>
+              <div style="display:grid;gap:9px">
+                <sc-for list="{{ crit }}" as="c" hint-placeholder-count="5">
+                  <div style="display:flex;align-items:center;gap:12px">
+                    <span style="width:96px;flex:none;font-size:12px;color:#58697d">{{ c.label }}</span>
+                    <span style="flex:1;height:5px;border-radius:5px;background:#edf0f4;overflow:hidden"><span style="display:block;height:100%;border-radius:5px;background:#005596;width:{{ c.pct }}"></span></span>
+                    <span style="width:22px;text-align:right;font-family:'IBM Plex Mono',monospace;font-size:12px">{{ c.v }}</span>
+                  </div>
+                </sc-for>
+              </div>
+              <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:12px;color:#58697d">
+                <span>Each criterion scored 1–10.</span>
+                <span>Estimated production cost: <strong style="color:#0f1b2a;font-weight:600">{{ cost }}</strong></span>
+              </div>
+            </section>
+            <sc-if value="{{ hasSugg }}" hint-placeholder-val="{{ true }}">
+              <div style="display:flex;align-items:center;gap:8px"><h3 style="font-size:13px;font-weight:600">Suggestions</h3><span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">{{ suggCount }}</span></div>
+              <sc-for list="{{ sugg }}" as="g" hint-placeholder-count="3">
+                <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;padding:12px 16px;display:grid;gap:6px">
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:600;background:#e6eff7;color:#005596">{{ g.crit }}</span>
+                    <sc-if value="{{ g.hasScene }}" hint-placeholder-val="{{ false }}"><span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#58697d">{{ g.sceneLabel }}</span></sc-if>
+                  </div>
+                  <p style="font-size:13px">{{ g.issue }}</p>
+                  <p style="font-size:12px;line-height:1.5;color:#58697d">{{ g.fix }}</p>
+                </section>
+              </sc-for>
+            </sc-if>
+          </sc-if>
+        </sc-if>
+
+        <sc-if value="{{ s6 }}" hint-placeholder-val="{{ false }}">
+          <sc-if value="{{ noPack }}" hint-placeholder-val="{{ false }}">
+            <div style="border:1px dashed #ccd4df;border-radius:8px;background:#ffffff;padding:32px 16px;text-align:center;color:#58697d;font-size:12.5px">No packaging yet.</div>
+          </sc-if>
+          <sc-if value="{{ hasPack }}" hint-placeholder-val="{{ true }}">
+            <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+              <div style="padding:12px 16px;border-bottom:1px solid #edf0f4"><h3 style="font-weight:600;font-size:13px">Title</h3></div>
+              <div style="padding:12px 16px;display:grid;gap:8px">
+                <sc-for list="{{ titleOpts }}" as="t" hint-placeholder-count="3">
+                  <button type="button" onClick="{{ t.onClick }}" style="width:100%;border-radius:6px;border:1px solid {{ t.bd }};background:{{ t.bg }};color:{{ t.fg }};padding:9px 12px;text-align:left;font-size:13px" style-hover="border-color:#99b9d3">{{ t.t }}</button>
+                </sc-for>
+              </div>
+            </section>
+            <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+              <div style="padding:12px 16px;border-bottom:1px solid #edf0f4"><h3 style="font-weight:600;font-size:13px">Caption</h3></div>
+              <div style="padding:12px 16px;display:grid;gap:10px">
+                <textarea value="{{ caption }}" onChange="{{ onCaption }}" style="display:block;width:100%;min-height:92px;padding:8px 10px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:13px;line-height:1.55;resize:vertical"></textarea>
+                <div style="display:flex;flex-wrap:wrap;gap:6px">
+                  <sc-for list="{{ tags }}" as="tg" hint-placeholder-count="5"><span style="border-radius:4px;padding:1px 7px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#3d4b5c">{{ tg }}</span></sc-for>
+                </div>
+              </div>
+            </section>
+            <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+              <div style="padding:12px 16px;border-bottom:1px solid #edf0f4"><h3 style="font-weight:600;font-size:13px">Thumbnail</h3></div>
+              <p style="padding:12px 16px;font-size:12.5px;line-height:1.55;color:#3d4b5c">{{ thumb }}</p>
+            </section>
+          </sc-if>
+        </sc-if>
+
+        <sc-if value="{{ s7 }}" hint-placeholder-val="{{ false }}">
+          <p style="font-size:12.5px;line-height:1.55;color:#58697d">The style preset sets the palette, caption treatment and music mood used by the composition. Changing it re-skins the preview without regenerating media.</p>
+          <sc-for list="{{ presetCards }}" as="p" hint-placeholder-count="3">
+            <button type="button" onClick="{{ p.onClick }}" style="display:flex;align-items:flex-start;gap:12px;width:100%;border-radius:8px;border:1px solid {{ p.bd }};background:{{ p.bg }};padding:12px 14px;text-align:left" style-hover="border-color:#99b9d3">
+              <span style="margin-top:2px;display:flex;flex-direction:column;justify-content:space-between;width:44px;height:44px;flex:none;border-radius:6px;border:1px solid #e1e6ed;padding:6px;background:{{ p.bg }}">
+                <span style="display:block;height:4px;width:60%;border-radius:4px;background:{{ p.fg }}"></span>
+                <span style="display:block;height:6px;width:100%;border-radius:4px;background:{{ p.accent }}"></span>
+              </span>
+              <span style="flex:1;min-width:0">
+                <span style="display:flex;align-items:center;gap:8px">
+                  <span style="font-size:13.5px;font-weight:600">{{ p.name }}</span>
+                  <sc-if value="{{ p.active }}" hint-placeholder-val="{{ false }}"><span style="display:inline-flex;align-items:center;gap:4px;border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:600;background:#005596;color:#ffffff"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>active</span></sc-if>
+                </span>
+                <span style="display:block;margin-top:3px;font-size:12px;line-height:1.5;color:#58697d">{{ p.desc }}</span>
+                <span style="display:flex;flex-wrap:wrap;gap:6px;margin-top:7px">
+                  <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">{{ p.cap }}</span>
+                  <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">{{ p.mood }}</span>
+                  <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">{{ p.tone }}</span>
+                </span>
+              </span>
+            </button>
+          </sc-for>
+        </sc-if>
+
+        <sc-if value="{{ s8 }}" hint-placeholder-val="{{ false }}">
+          <sc-if value="{{ hasAudio }}" hint-placeholder-val="{{ true }}">
+            <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;padding:12px 16px;display:grid;gap:5px">
+              <div style="display:flex;align-items:baseline;justify-content:space-between;font-size:12.5px"><span style="color:#58697d">{{ audioLabel }}</span><span style="font-family:'IBM Plex Mono',monospace">{{ totalActual }}</span></div>
+              <p style="font-size:12px;color:#58697d">The composition times itself against this, not against the script estimate.</p>
+              <sc-if value="{{ beepNote }}" hint-placeholder-val="{{ false }}"><p style="padding-top:4px;font-size:12px;color:#7c2d12">All of this audio is placeholder beeps, not a real voice. Switch to the real voice above, then press Regenerate.</p></sc-if>
+              <sc-if value="{{ measured }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex;align-items:baseline;justify-content:space-between;padding-top:6px;font-size:12.5px"><span style="color:#58697d">Measured speaking speed</span><span style="font-family:'IBM Plex Mono',monospace">{{ measuredWps }}</span></div>
+                <p style="font-size:12px;color:{{ speedFg }}">{{ speedNote }}</p>
+              </sc-if>
+            </section>
+          </sc-if>
+          <sc-for list="{{ voiceList }}" as="r" hint-placeholder-count="4">
+            <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;padding:12px 16px;display:grid;gap:8px">
+              <div style="display:flex;align-items:center;gap:8px">
+                <span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:#58697d">{{ r.num }}</span>
+                <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">{{ r.est }}</span>
+                <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:{{ r.bBg }};color:{{ r.bFg }}">{{ r.bLabel }}</span>
+              </div>
+              <p style="font-size:13px;line-height:1.5;color:#3d4b5c">{{ r.narr }}</p>
+              <sc-if value="{{ r.hasAudio }}" hint-placeholder-val="{{ true }}"><audio controls="" preload="none" style="width:100%;height:32px"></audio></sc-if>
+            </section>
+          </sc-for>
+        </sc-if>
+
+        <sc-if value="{{ s9 }}" hint-placeholder-val="{{ false }}">
+          <sc-if value="{{ showPicNotice }}" hint-placeholder-val="{{ true }}">
+            <section style="border:1px solid #fcd9a8;background:#fff7ed;border-radius:8px;padding:12px 16px;display:grid;gap:8px">
+              <p style="font-size:13px;font-weight:600;color:#7c2d12">Pictures are set to placeholder art</p>
+              <p style="font-size:12.5px;line-height:1.55;color:#3d4b5c">While this is on, Generate draws flat placeholder graphics, not real pictures. Switch to real pictures (fal) to get the actual images. It charges your fal balance, roughly <strong>{{ picEstimate }}</strong> for 2 choices on each of this project's {{ sceneCount }} scenes.</p>
+              <div><button type="button" onClick="{{ onRealPics }}" style="white-space:nowrap;min-height:30px;padding:5px 12px;border-radius:6px;background:#005596;color:#ffffff;font-size:12.5px;font-weight:600" style-hover="background:#004477">Use real pictures (fal)</button></div>
+            </section>
+          </sc-if>
+          <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;padding:12px 16px;display:grid;gap:10px">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+              <div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:#3d4b5c">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#005596" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M7 3v18"></path><path d="M3 7.5h4"></path><path d="M3 12h18"></path><path d="M3 16.5h4"></path><path d="M17 3v18"></path><path d="M17 7.5h4"></path><path d="M17 16.5h4"></path></svg>{{ visHave }}
+              </div>
+              <div style="display:flex;align-items:center;gap:8px">
+                <div style="display:flex;gap:4px">
+                  <sc-for list="{{ variantChips }}" as="c" hint-placeholder-count="3">
+                    <button type="button" onClick="{{ c.onClick }}" style="white-space:nowrap;min-height:28px;min-width:32px;padding:3px 8px;border-radius:6px;border:1px solid {{ c.bd }};background:{{ c.bg }};color:{{ c.fg }};font-size:11.5px;font-weight:500">{{ c.label }}</button>
+                  </sc-for>
+                </div>
+                <button type="button" onClick="{{ onGenVis }}" style="white-space:nowrap;display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:5px 12px;border-radius:6px;background:#005596;color:#ffffff;font-size:12.5px;font-weight:600" style-hover="background:#004477">
+                  <sc-if value="{{ visRunning }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="animation:spin .8s linear infinite"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg></sc-if>
+                  <sc-if value="{{ visIdle }}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg></sc-if>
+                  {{ visBtn }}
+                </button>
+                <button type="button" onClick="{{ onMotion }}" title="Animate each scene's chosen still into a short clip (requires VIDEO_MOTION=higgsfield)" style="white-space:nowrap;display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:4px 10px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:12px;font-weight:500;color:#3d4b5c" style-hover="background:#f8fafc;color:#0f1b2a">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M7 3v18"></path><path d="M3 12h18"></path><path d="M17 3v18"></path></svg>{{ motionLabel }}
+                </button>
+              </div>
+            </div>
+            <sc-if value="{{ visRunning }}" hint-placeholder-val="{{ false }}">
+              <div style="height:6px;border-radius:6px;background:#edf0f4;overflow:hidden"><div style="height:100%;border-radius:6px;background:#005596;width:{{ visPct }}"></div></div>
+            </sc-if>
+          </section>
+          <sc-for list="{{ visScenes }}" as="v" hint-placeholder-count="4">
+            <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;padding:12px 16px;display:grid;gap:8px">
+              <div style="display:flex;align-items:center;gap:8px;min-width:0">
+                <span style="font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:#58697d">{{ v.num }}</span>
+                <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:#58697d">{{ v.desc }}</span>
+                <sc-if value="{{ v.hasMotion }}" hint-placeholder-val="{{ false }}"><span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#e6f4ec;color:#146c3e">motion</span></sc-if>
+              </div>
+              <sc-if value="{{ v.noCands }}" hint-placeholder-val="{{ false }}"><p style="font-size:12px;color:#58697d">No visual yet.</p></sc-if>
+              <sc-if value="{{ v.hasCands }}" hint-placeholder-val="{{ true }}">
+                <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:2px">
+                  <sc-for list="{{ v.cands }}" as="c" hint-placeholder-count="2">
+                    <button type="button" onClick="{{ c.onClick }}" style="position:relative;width:64px;height:112px;flex:none;overflow:hidden;border-radius:6px;outline:{{ c.bw }} solid {{ c.bd }};outline-offset:-1px;background:{{ c.bg }}">
+                      <span style="position:absolute;bottom:3px;right:3px;border-radius:3px;background:rgba(0,0,0,.7);padding:0 4px;font-family:'IBM Plex Mono',monospace;font-size:9px;color:#ffffff">{{ c.v }}</span>
+                      <sc-if value="{{ c.isSel }}" hint-placeholder-val="{{ false }}"><span style="position:absolute;top:4px;left:4px;display:grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#005596;color:#ffffff"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span></sc-if>
+                    </button>
+                  </sc-for>
+                </div>
+              </sc-if>
+            </section>
+          </sc-for>
+        </sc-if>
+
+        <sc-if value="{{ s10 }}" hint-placeholder-val="{{ false }}">
+          <sc-if value="{{ noMusic }}" hint-placeholder-val="{{ false }}">
+            <div style="border:1px dashed #ccd4df;border-radius:8px;background:#ffffff;padding:32px 16px;text-align:center;color:#58697d;font-size:12.5px">No music bed yet.</div>
+          </sc-if>
+          <sc-if value="{{ hasMusic }}" hint-placeholder-val="{{ true }}">
+            <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+              <div style="padding:12px 16px;border-bottom:1px solid #edf0f4;display:flex;align-items:center;gap:8px">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#58697d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="18" r="4"></circle><path d="M12 18V2l7 4"></path></svg>
+                <h3 style="font-weight:600;font-size:13px">Bed</h3>
+              </div>
+              <div style="padding:12px 16px;display:grid;gap:12px">
+                <div style="display:flex;flex-wrap:wrap;gap:6px">
+                  <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">62.0s</span>
+                  <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">v1</span>
+                  <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">ambient</span>
+                </div>
+                <audio controls="" preload="none" style="width:100%;height:32px"></audio>
+                <div style="height:1px;background:#edf0f4"></div>
+                <div style="display:grid;gap:6px">
+                  <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#58697d">
+                    <span style="display:flex;align-items:center;gap:6px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"></path><path d="M16 9a5 5 0 0 1 0 6"></path><path d="M19.364 18.364a9 9 0 0 0 0-12.728"></path></svg>Mix level</span>
+                    <span style="font-family:'IBM Plex Mono',monospace">{{ volPct }}</span>
+                  </div>
+                  <input type="range" min="0" max="100" value="{{ volVal }}" onChange="{{ onVol }}" style="width:100%">
+                </div>
+              </div>
+            </section>
+          </sc-if>
+          <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;padding:12px 16px;display:grid;gap:4px">
+            <div style="font-size:10.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#58697d">Captions</div>
+            <p style="font-size:12.5px;line-height:1.55;color:#58697d">Caption style comes from the step 7 preset — currently <span style="color:#0f1b2a;font-weight:500">{{ presetCaption }}</span>. Word timings come from the voice takes.</p>
+          </section>
+        </sc-if>
+
+        <sc-if value="{{ s11 }}" hint-placeholder-val="{{ false }}">
+          <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;padding:12px 16px;display:grid;gap:10px">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+              <div style="display:flex;flex-wrap:wrap;gap:6px">
+                <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:{{ voicedBg }};color:{{ voicedFg }}">{{ voicedLabel }}</span>
+                <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">{{ propsLabel }}</span>
+              </div>
+              <button type="button" onClick="{{ onRender }}" style="white-space:nowrap;display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:5px 12px;border-radius:6px;background:#005596;color:#ffffff;font-size:12.5px;font-weight:600;opacity:{{ renderOp }}" style-hover="background:#004477">
+                <sc-if value="{{ renderRunning }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="animation:spin .8s linear infinite"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg></sc-if>
+                <sc-if value="{{ renderIdle }}" hint-placeholder-val="{{ true }}"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg></sc-if>
+                {{ renderBtn }}
+              </button>
+            </div>
+            <sc-if value="{{ renderRunning }}" hint-placeholder-val="{{ false }}">
+              <div style="height:6px;border-radius:6px;background:#edf0f4;overflow:hidden"><div style="height:100%;border-radius:6px;background:#005596;width:{{ renderPct }}"></div></div>
+            </sc-if>
+          </section>
+          <sc-if value="{{ hasProps }}" hint-placeholder-val="{{ true }}">
+            <section style="background:#0c1b2c;border:1px solid #e1e6ed;border-radius:8px;padding:16px;display:grid;place-items:center">
+              <div style="position:relative;width:100%;max-width:{{ pl.maxW }};aspect-ratio:{{ pl.ratio }};border-radius:6px;overflow:hidden;background:{{ pl.bg }};display:flex;flex-direction:column;justify-content:flex-end;padding:18px">
+                <div style="position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.035) 0 10px,transparent 10px 20px)"></div>
+                <span style="position:absolute;top:10px;left:10px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:rgba(255,255,255,.55)">Remotion Player · scene 01</span>
+                <sc-if value="{{ pl.on }}" hint-placeholder-val="{{ false }}"><span style="position:relative;align-self:flex-start;margin-bottom:auto;margin-top:30px;padding:3px 8px;border-radius:4px;background:{{ pl.accent }};color:#100a06;font-weight:700;font-size:12px;letter-spacing:0.03em">{{ pl.on }}</span></sc-if>
+                <p style="position:relative;color:{{ pl.fg }};font-weight:600;font-size:15px;line-height:1.35;text-align:center">{{ pl.line }}</p>
+                <div style="position:relative;margin-top:14px;height:3px;border-radius:3px;background:rgba(255,255,255,.18)"><div style="width:22%;height:100%;border-radius:3px;background:{{ pl.accent }}"></div></div>
+              </div>
+            </section>
+          </sc-if>
+          <sc-if value="{{ exported }}" hint-placeholder-val="{{ false }}">
+            <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+              <div style="padding:12px 16px;border-bottom:1px solid #edf0f4;display:flex;align-items:center;justify-content:space-between"><h3 style="font-weight:600;font-size:13px">Export</h3><span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#e6f4ec;color:#146c3e">completed</span></div>
+              <div style="padding:12px 16px;display:grid;gap:10px">
+                <div style="width:180px;aspect-ratio:9 / 16;border-radius:6px;border:1px solid #e1e6ed;background:#0b0b0f;display:grid;place-items:center;color:rgba(255,255,255,.6)">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px">
+                  <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#e6f4ec;color:#146c3e">{{ exportLen }}</span>
+                  <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">{{ exportMb }}</span>
+                  <a href="#" style="font-size:12px;font-weight:500">open</a>
+                </div>
+              </div>
+            </section>
+          </sc-if>
+        </sc-if>
+
+      </div>
+      <div style="margin-top:16px;display:flex;align-items:center;justify-content:space-between">
+        <button type="button" onClick="{{ prev }}" disabled="{{ prevDisabled }}" style="white-space:nowrap;display:inline-flex;align-items:center;gap:4px;min-height:30px;padding:4px 10px;border-radius:6px;font-size:12.5px;font-weight:500;color:#3d4b5c;opacity:{{ prevOp }}" style-hover="background:#eef2f6">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg>Previous
+        </button>
+        <button type="button" onClick="{{ next }}" disabled="{{ nextDisabled }}" style="white-space:nowrap;display:inline-flex;align-items:center;gap:4px;min-height:30px;padding:5px 10px 5px 12px;border-radius:6px;background:#005596;color:#ffffff;font-size:12.5px;font-weight:600;opacity:{{ nextOp }}" style-hover="background:#004477">
+          Next step<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</sc-if>
+<sc-if value="{{ scr.preview }}" hint-placeholder-val="{{ false }}">
+  <div style="margin-bottom:16px">
+    <h1 style="font-size:20px;font-weight:600;letter-spacing:-0.01em;line-height:1.25">Preview</h1>
+    <p style="margin-top:4px;color:#58697d;font-size:13px;line-height:1.5">The Remotion Player, on the demo composition. The worker renders this exact component to MP4.</p>
+  </div>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start">
+    <section style="background:#0c1b2c;border:1px solid #e1e6ed;border-radius:8px;padding:20px;display:grid;place-items:center">
+      <div style="position:relative;width:100%;max-width:{{ pvMaxW }};aspect-ratio:{{ pvRatio }};border-radius:6px;overflow:hidden;background:#0b0b0f;display:flex;flex-direction:column;justify-content:flex-end;padding:22px">
+        <div style="position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.035) 0 10px,transparent 10px 20px)"></div>
+        <span style="position:absolute;top:10px;left:10px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:rgba(255,255,255,.55)">Remotion Player · demo composition</span>
+        <sc-if value="{{ pvSafeOn }}" hint-placeholder-val="{{ false }}"><div style="position:absolute;inset:8% 6% 14% 6%;border:1px dashed rgba(56,225,255,.7);border-radius:4px"></div></sc-if>
+        <span style="position:relative;align-self:flex-start;margin-bottom:auto;margin-top:30px;padding:3px 8px;border-radius:4px;background:#ff5a1f;color:#100a06;font-weight:700;font-size:12px;letter-spacing:0.03em">TERLALU PAGI</span>
+        <sc-if value="{{ pvKaraoke }}" hint-placeholder-val="{{ true }}"><p style="position:relative;color:#f4f4f6;font-weight:600;font-size:16px;line-height:1.35;text-align:center"><span style="color:#ff5a1f">Kebanyakan orang minum</span> kopi terlalu pagi.</p></sc-if>
+        <sc-if value="{{ pvPlain }}" hint-placeholder-val="{{ false }}"><p style="position:relative;color:#f4f4f6;font-weight:500;font-size:15px;line-height:1.35;text-align:center">Kebanyakan orang minum kopi terlalu pagi.</p></sc-if>
+        <div style="position:relative;margin-top:14px;height:3px;border-radius:3px;background:rgba(255,255,255,.18)"><div style="width:30%;height:100%;border-radius:3px;background:#ff5a1f"></div></div>
+      </div>
+    </section>
+    <div style="display:grid;gap:16px">
+      <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+        <div style="padding:12px 16px;border-bottom:1px solid #edf0f4;display:flex;align-items:center;gap:8px">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#58697d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" x2="14" y1="3" y2="10"></line><line x1="3" x2="10" y1="21" y2="14"></line></svg>
+          <h2 style="font-weight:600;font-size:13px">Composition</h2>
+        </div>
+        <div style="padding:14px 16px;display:grid;gap:14px">
+          <div><p style="font-size:10.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#58697d;margin-bottom:6px">Aspect</p>
+            <div style="display:flex;gap:6px"><sc-for list="{{ pvAspect }}" as="c" hint-placeholder-count="2"><button type="button" onClick="{{ c.onClick }}" style="white-space:nowrap;flex:1;min-height:28px;border-radius:6px;border:1px solid {{ c.bd }};background:{{ c.bg }};color:{{ c.fg }};font-size:12px;font-weight:500">{{ c.label }}</button></sc-for></div></div>
+          <div><p style="font-size:10.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#58697d;margin-bottom:6px">Captions</p>
+            <div style="display:flex;gap:6px"><sc-for list="{{ pvCap }}" as="c" hint-placeholder-count="3"><button type="button" onClick="{{ c.onClick }}" style="white-space:nowrap;flex:1;min-height:28px;border-radius:6px;border:1px solid {{ c.bd }};background:{{ c.bg }};color:{{ c.fg }};font-size:12px;font-weight:500">{{ c.label }}</button></sc-for></div></div>
+          <div><p style="font-size:10.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#58697d;margin-bottom:6px">Safe area</p>
+            <div style="display:flex;gap:6px"><sc-for list="{{ pvSafe }}" as="c" hint-placeholder-count="2"><button type="button" onClick="{{ c.onClick }}" style="white-space:nowrap;flex:1;min-height:28px;border-radius:6px;border:1px solid {{ c.bd }};background:{{ c.bg }};color:{{ c.fg }};font-size:12px;font-weight:500">{{ c.label }}</button></sc-for></div></div>
+          <div style="height:1px;background:#edf0f4"></div>
+          <dl style="display:grid;gap:6px;font-family:'IBM Plex Mono',monospace;font-size:11.5px">
+            <div style="display:flex;justify-content:space-between"><dt style="color:#58697d">frame</dt><dd style="margin:0">{{ pvFrame }}</dd></div>
+            <div style="display:flex;justify-content:space-between"><dt style="color:#58697d">fps</dt><dd style="margin:0">30</dd></div>
+            <div style="display:flex;justify-content:space-between"><dt style="color:#58697d">scenes</dt><dd style="margin:0">3</dd></div>
+            <div style="display:flex;justify-content:space-between"><dt style="color:#58697d">duration</dt><dd style="margin:0">{{ pvTotal }}</dd></div>
+          </dl>
+        </div>
+      </section>
+      <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+        <div style="padding:12px 16px;border-bottom:1px solid #edf0f4;display:flex;align-items:center;gap:8px">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#58697d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M7 3v18"></path><path d="M3 7.5h4"></path><path d="M3 12h18"></path><path d="M3 16.5h4"></path><path d="M17 3v18"></path><path d="M17 7.5h4"></path><path d="M17 16.5h4"></path></svg>
+          <h2 style="font-weight:600;font-size:13px">Scenes</h2>
+        </div>
+        <div style="padding:12px 16px;display:grid;gap:8px">
+          <sc-for list="{{ demo }}" as="d" hint-placeholder-count="3">
+            <div style="border:1px solid #edf0f4;border-radius:6px;padding:9px 11px;font-size:12px">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+                <span style="font-family:'IBM Plex Mono',monospace;color:#58697d">{{ d.num }}</span>
+                <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">{{ d.d }}</span>
+              </div>
+              <p style="line-height:1.45">{{ d.n }}</p>
+              <sc-if value="{{ d.hasOn }}" hint-placeholder-val="{{ false }}"><p style="margin-top:4px;font-size:10.5px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#005596">{{ d.on }}</p></sc-if>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+    </div>
+  </div>
+</sc-if>
+<sc-if value="{{ scr.settings }}" hint-placeholder-val="{{ false }}">
+  <div style="margin-bottom:16px">
+    <h1 style="font-size:20px;font-weight:600;letter-spacing:-0.01em;line-height:1.25">Settings</h1>
+    <p style="margin-top:4px;max-width:720px;color:#58697d;font-size:13px;line-height:1.5">Choose who writes, speaks and draws, and tell the app what each costs so the budget guard can protect you. Only API keys stay in .env.</p>
+  </div>
+  <div style="display:grid;gap:16px">
+
+    <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+      <div style="padding:12px 16px;border-bottom:1px solid #edf0f4">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
+          <h2 style="font-weight:600;font-size:14px;white-space:nowrap">AI writing</h2>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#e6f4ec;color:#146c3e">using OpenAI</span>
+            <span style="display:inline-flex;align-items:center;gap:4px;border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#e6f4ec;color:#146c3e"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"></path><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"></circle></svg>LLM_API_KEY set in .env</span>
+            <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">saved here</span>
+          </div>
+        </div>
+        <p style="margin-top:4px;font-size:12.5px;line-height:1.5;color:#58697d">Writes angles, hooks, the script, the review and the titles. Every call is checked against the per-video budget using the prices below.</p>
+      </div>
+      <div style="padding:16px;display:grid;gap:16px">
+        <label style="display:block;color:#3d4b5c;font-size:12px;font-weight:500;max-width:calc(50% - 8px)">Who writes
+          <select defaultValue="openai" style="display:block;width:100%;height:32px;margin-top:5px;padding:0 8px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:13px;font-weight:400"><option value="mock">Built-in stand-in — free, canned text</option><option value="openai">OpenAI — real writing, costs money</option></select>
+          <span style="display:block;margin-top:5px;font-size:11.5px;line-height:1.5;color:#58697d;font-weight:400">The stand-in returns canned text and costs nothing. OpenAI writes the real thing and is charged per call.</span>
+        </label>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+          <label style="display:block;color:#3d4b5c;font-size:12px;font-weight:500">Model<input defaultValue="gpt-5-mini" spellcheck="false" style="display:block;width:100%;height:32px;margin-top:5px;padding:0 10px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:13px;font-weight:400"><span style="display:block;margin-top:5px;font-size:11.5px;line-height:1.5;color:#58697d;font-weight:400">42 text models available to your key. Start typing to search, or type any name.</span></label>
+          <label style="display:block;color:#3d4b5c;font-size:12px;font-weight:500">Longest reply (tokens)<input type="number" defaultValue="4000" style="display:block;width:100%;height:32px;margin-top:5px;padding:0 10px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:13px;font-weight:400"><span style="display:block;margin-top:5px;font-size:11.5px;line-height:1.5;color:#58697d;font-weight:400">A hard cap on one reply. The budget guard reserves money for exactly this size, so a runaway reply can never cost more. About 4,000 fits a 5-minute script.</span></label>
+          <label style="display:block;color:#3d4b5c;font-size:12px;font-weight:500">Input price (USD per 1M tokens)<input type="number" step="0.01" defaultValue="0.25" style="display:block;width:100%;height:32px;margin-top:5px;padding:0 10px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:13px;font-weight:400"><span style="display:block;margin-top:5px;font-size:11.5px;line-height:1.5;color:#58697d;font-weight:400">What you pay for what the app sends. Copy it from the provider's pricing page for this exact model; the app cannot look it up.</span></label>
+          <label style="display:block;color:#3d4b5c;font-size:12px;font-weight:500">Output price (USD per 1M tokens)<input type="number" step="0.01" defaultValue="2.00" style="display:block;width:100%;height:32px;margin-top:5px;padding:0 10px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:13px;font-weight:400"><span style="display:block;margin-top:5px;font-size:11.5px;line-height:1.5;color:#58697d;font-weight:400">What you pay for what the model writes (usually several times the input price).</span></label>
+          <label style="display:block;color:#3d4b5c;font-size:12px;font-weight:500">Reasoning effort<select defaultValue="low" style="display:block;width:100%;height:32px;margin-top:5px;padding:0 8px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:13px;font-weight:400"><option value="">Not sent (the model's own default)</option><option value="none">none — fastest and cheapest</option><option value="minimal">minimal</option><option value="low">low</option><option value="medium">medium</option><option value="high">high</option><option value="xhigh">xhigh — slowest, most expensive</option></select><span style="display:block;margin-top:5px;font-size:11.5px;line-height:1.5;color:#58697d;font-weight:400">How long a thinking model thinks before it writes. Its thinking is billed as output and counts toward the reply cap. For scripts, none or low is usually enough.</span></label>
+          <label style="display:block;color:#3d4b5c;font-size:12px;font-weight:500">Temperature (creativity)<input type="number" step="0.1" placeholder="not sent" style="display:block;width:100%;height:32px;margin-top:5px;padding:0 10px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:13px;font-weight:400"><span style="display:block;margin-top:5px;font-size:11.5px;line-height:1.5;color:#58697d;font-weight:400">Low (near 0) is predictable and repeatable; 0.7–1 is more varied. Leave empty to not send it, which thinking models require.</span></label>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding-top:4px;border-top:1px solid #edf0f4;padding-top:14px">
+          <button type="button" onClick="{{ saveLlm }}" style="white-space:nowrap;min-height:30px;padding:5px 16px;border-radius:6px;background:#005596;color:#ffffff;font-size:12.5px;font-weight:600" style-hover="background:#004477">Save</button>
+          <sc-if value="{{ llmSaved }}" hint-placeholder-val="{{ false }}"><span style="display:flex;align-items:center;gap:5px;font-size:12px;color:#146c3e"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>Saved. The next job uses it.</span></sc-if>
+        </div>
+      </div>
+    </section>
+
+    <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+      <div style="padding:12px 16px;border-bottom:1px solid #edf0f4">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
+          <h2 style="font-weight:600;font-size:14px;white-space:nowrap">Voice</h2>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            <sc-if value="{{ voiceReal }}" hint-placeholder-val="{{ false }}"><span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#e6f4ec;color:#146c3e">real voice (ElevenLabs)</span></sc-if>
+            <sc-if value="{{ voiceMock }}" hint-placeholder-val="{{ true }}"><span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#fff7ed;color:#7c2d12">placeholder beeps</span></sc-if>
+            <span style="display:inline-flex;align-items:center;gap:4px;border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#e6f4ec;color:#146c3e"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"></path><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"></circle></svg>ELEVENLABS_API_KEY set in .env</span>
+            <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">from .env</span>
+          </div>
+        </div>
+        <p style="margin-top:4px;font-size:12.5px;line-height:1.5;color:#58697d">The voice model and what it costs. The narrator itself is chosen per project, on the project's Voice step.</p>
+      </div>
+      <div style="padding:16px;display:grid;gap:16px">
+        <label style="display:block;color:#3d4b5c;font-size:12px;font-weight:500;max-width:calc(50% - 8px)">Who speaks
+          <select value="{{ voiceProv }}" onChange="{{ onVoiceProv }}" style="display:block;width:100%;height:32px;margin-top:5px;padding:0 8px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:13px;font-weight:400"><option value="mock">Placeholder beeps — free, not a real voice</option><option value="elevenlabs">ElevenLabs — real narration, uses credits</option></select>
+          <span style="display:block;margin-top:5px;font-size:11.5px;line-height:1.5;color:#58697d;font-weight:400">Placeholder makes plain beeps (free) and ignores the narrator you pick. ElevenLabs makes the real narration and uses your credits.</span>
+        </label>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+          <label style="display:block;color:#3d4b5c;font-size:12px;font-weight:500">Voice model<select defaultValue="eleven_flash_v2_5" style="display:block;width:100%;height:32px;margin-top:5px;padding:0 8px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:13px;font-weight:400"><option value="eleven_flash_v2_5">Eleven Flash v2.5 — 0.5× credits — Indonesian ✓</option><option value="eleven_multilingual_v2">Eleven Multilingual v2 — 1× credits — Indonesian ✓</option><option value="eleven_turbo_v2">Eleven Turbo v2 — 0.5× credits — no Indonesian</option></select><span style="display:block;margin-top:5px;font-size:11.5px;line-height:1.5;color:#58697d;font-weight:400">Flash costs half the credits of Multilingual. Only models that speak Indonesian are shown first.</span></label>
+          <label style="display:block;color:#3d4b5c;font-size:12px;font-weight:500">Value of 1,000 credits (USD)<input type="number" step="0.01" defaultValue="0.20" style="display:block;width:100%;height:32px;margin-top:5px;padding:0 10px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:13px;font-weight:400"><span style="display:block;margin-top:5px;font-size:11.5px;line-height:1.5;color:#58697d;font-weight:400">Your plan price ÷ its credits × 1,000. Starter: $6 ÷ 30,000 × 1,000 = 0.20. Use the plan you actually pay for.</span></label>
+        </div>
+        <p style="font-size:12.5px;color:#58697d">That is about <strong style="color:#0f1b2a">$0.100</strong> per 1,000 characters of narration (a 60-second video is roughly 800–1,000 characters).</p>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;border-top:1px solid #edf0f4;padding-top:14px">
+          <button type="button" onClick="{{ saveVoice }}" style="white-space:nowrap;min-height:30px;padding:5px 16px;border-radius:6px;background:#005596;color:#ffffff;font-size:12.5px;font-weight:600" style-hover="background:#004477">Save</button>
+          <sc-if value="{{ voiceSaved }}" hint-placeholder-val="{{ false }}"><span style="display:flex;align-items:center;gap:5px;font-size:12px;color:#146c3e"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>Saved. The next job uses it.</span></sc-if>
+        </div>
+      </div>
+    </section>
+
+    <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+      <div style="padding:12px 16px;border-bottom:1px solid #edf0f4">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
+          <h2 style="font-weight:600;font-size:14px;white-space:nowrap">Pictures</h2>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            <sc-if value="{{ picsReal }}" hint-placeholder-val="{{ false }}"><span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#e6f4ec;color:#146c3e">real pictures (fal)</span></sc-if>
+            <sc-if value="{{ picsMock }}" hint-placeholder-val="{{ true }}"><span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#fff7ed;color:#7c2d12">placeholder art</span></sc-if>
+            <span style="display:inline-flex;align-items:center;gap:4px;border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#fff7ed;color:#7c2d12"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"></path><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"></circle></svg>FAL_KEY missing in .env</span>
+            <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">from .env</span>
+          </div>
+        </div>
+        <p style="margin-top:4px;font-size:12.5px;line-height:1.5;color:#58697d">Draws one picture per scene (and a few alternatives to choose from). Each picture is charged by its size, in megapixels.</p>
+      </div>
+      <div style="padding:16px;display:grid;gap:16px">
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+          <label style="display:block;color:#3d4b5c;font-size:12px;font-weight:500">Who draws<select value="{{ picProv }}" onChange="{{ onPicProv }}" style="display:block;width:100%;height:32px;margin-top:5px;padding:0 8px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:13px;font-weight:400"><option value="mock">Placeholder art — free, not real pictures</option><option value="fal">fal — real pictures, charged per picture</option></select><span style="display:block;margin-top:5px;font-size:11.5px;line-height:1.5;color:#58697d;font-weight:400">Placeholder art is flat free graphics, not a real picture. fal makes real pictures and charges per picture.</span></label>
+          <label style="display:block;color:#3d4b5c;font-size:12px;font-weight:500">Quality<select defaultValue="draft" style="display:block;width:100%;height:32px;margin-top:5px;padding:0 8px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:13px;font-weight:400"><option value="draft">Draft — fast and cheap</option><option value="final">Final — better quality, costs more</option></select><span style="display:block;margin-top:5px;font-size:11.5px;line-height:1.5;color:#58697d;font-weight:400">Draft is the fast cheap model, good for trying ideas. Final uses the better model for every picture and costs several times more.</span></label>
+          <label style="display:block;color:#3d4b5c;font-size:12px;font-weight:500">Draft model<input defaultValue="fal-ai/flux/schnell" spellcheck="false" style="display:block;width:100%;height:32px;margin-top:5px;padding:0 10px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:13px;font-weight:400;font-family:'IBM Plex Mono',monospace"><span style="display:block;margin-top:5px;font-size:11.5px;line-height:1.5;color:#58697d;font-weight:400">The fal model used for Draft.</span></label>
+          <label style="display:block;color:#3d4b5c;font-size:12px;font-weight:500">Final model<input defaultValue="fal-ai/flux-pro/v1.1" spellcheck="false" style="display:block;width:100%;height:32px;margin-top:5px;padding:0 10px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:13px;font-weight:400;font-family:'IBM Plex Mono',monospace"><span style="display:block;margin-top:5px;font-size:11.5px;line-height:1.5;color:#58697d;font-weight:400">The fal model used for Final.</span></label>
+          <label style="display:block;color:#3d4b5c;font-size:12px;font-weight:500">Draft price (USD per megapixel)<input type="number" step="0.001" defaultValue="0.003" style="display:block;width:100%;height:32px;margin-top:5px;padding:0 10px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:13px;font-weight:400"><span style="display:block;margin-top:5px;font-size:11.5px;line-height:1.5;color:#58697d;font-weight:400">From fal's pricing page for the draft model. fal does not say whether it rounds up, so a slightly higher number than listed is the safe choice.</span></label>
+          <label style="display:block;color:#3d4b5c;font-size:12px;font-weight:500">Final price (USD per megapixel)<input type="number" step="0.001" defaultValue="0.040" style="display:block;width:100%;height:32px;margin-top:5px;padding:0 10px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:13px;font-weight:400"><span style="display:block;margin-top:5px;font-size:11.5px;line-height:1.5;color:#58697d;font-weight:400">From fal's pricing page for the final model. Its docs disagree on per megapixel versus per picture, so check the live page before using Final.</span></label>
+        </div>
+        <p style="font-size:12.5px;color:#58697d">That is about <strong style="color:#0f1b2a">$0.006</strong> per picture (2.1 megapixels), or about <strong style="color:#0f1b2a">$0.12</strong> for 2 choices on each of 10 scenes.</p>
+        <sc-if value="{{ picsReal }}" hint-placeholder-val="{{ false }}"><p style="padding:10px 12px;border-radius:8px;font-size:12.5px;color:#a12f3b;background:#fff0f1;border:1px solid #ffd9dd">There is no <code style="font-family:'IBM Plex Mono',monospace">FAL_KEY</code> in .env, so picture generation will fail. Add the key and restart the app.</p></sc-if>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;border-top:1px solid #edf0f4;padding-top:14px">
+          <button type="button" onClick="{{ savePics }}" style="white-space:nowrap;min-height:30px;padding:5px 16px;border-radius:6px;background:#005596;color:#ffffff;font-size:12.5px;font-weight:600" style-hover="background:#004477">Save</button>
+          <sc-if value="{{ picSaved }}" hint-placeholder-val="{{ false }}"><span style="display:flex;align-items:center;gap:5px;font-size:12px;color:#146c3e"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>Saved. The next job uses it.</span></sc-if>
+        </div>
+      </div>
+    </section>
+
+    <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+      <div style="padding:12px 16px;border-bottom:1px solid #edf0f4">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
+          <h2 style="font-weight:600;font-size:14px;white-space:nowrap">Budget</h2>
+          <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">saved here</span>
+        </div>
+        <p style="margin-top:4px;font-size:12.5px;line-height:1.5;color:#58697d">The most one video may cost in total (writing, voice and pictures). A request that would cross it is refused before it is sent, so a mistake cannot run up a bill.</p>
+      </div>
+      <div style="padding:16px;display:grid;gap:16px">
+        <label style="display:block;max-width:320px;color:#3d4b5c;font-size:12px;font-weight:500">Per-video limit (USD)<input type="number" step="0.05" defaultValue="1.00" style="display:block;width:100%;height:32px;margin-top:5px;padding:0 10px;border:1px solid #ccd4df;border-radius:6px;background:#ffffff;font-size:13px;font-weight:400"><span style="display:block;margin-top:5px;font-size:11.5px;line-height:1.5;color:#58697d;font-weight:400">A typical video costs a few cents to about a quarter with real pictures and voice. Leave room above that for retries and regenerating.</span></label>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;border-top:1px solid #edf0f4;padding-top:14px">
+          <button type="button" onClick="{{ saveBudget }}" style="white-space:nowrap;min-height:30px;padding:5px 16px;border-radius:6px;background:#005596;color:#ffffff;font-size:12.5px;font-weight:600" style-hover="background:#004477">Save</button>
+          <sc-if value="{{ budgetSaved }}" hint-placeholder-val="{{ false }}"><span style="display:flex;align-items:center;gap:5px;font-size:12px;color:#146c3e"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>Saved. The next job uses it.</span></sc-if>
+        </div>
+      </div>
+    </section>
+  </div>
+</sc-if>
+<sc-if value="{{ scr.diag }}" hint-placeholder-val="{{ false }}">
+  <div style="margin-bottom:16px">
+    <h1 style="font-size:20px;font-weight:600;letter-spacing:-0.01em;line-height:1.25">Diagnostics</h1>
+    <p style="margin-top:4px;color:#58697d;font-size:13px;line-height:1.5">Infrastructure verification for Phase 0. These run real jobs through the real worker.</p>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start">
+    <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+      <div style="padding:12px 16px;border-bottom:1px solid #edf0f4;display:flex;align-items:center;gap:8px">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#58697d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path><path d="m3.3 7 8.7 5 8.7-5"></path><path d="M12 22V12"></path></svg>
+        <h2 style="font-weight:600;font-size:13px">Runtime</h2>
+      </div>
+      <dl style="padding:14px 16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;font-family:'IBM Plex Mono',monospace;font-size:12px">
+        <div><dt style="color:#58697d">node</dt><dd style="margin:0">v22.12.0</dd></div>
+        <div><dt style="color:#58697d">platform</dt><dd style="margin:0">linux</dd></div>
+        <div><dt style="color:#58697d">pid</dt><dd style="margin:0">48211</dd></div>
+        <div><dt style="color:#58697d">uptime</dt><dd style="margin:0">8412s</dd></div>
+        <div><dt style="color:#58697d">storage</dt><dd style="margin:0">local</dd></div>
+        <div><dt style="color:#58697d">env</dt><dd style="margin:0">production</dd></div>
+        <div><dt style="color:#58697d">chromium</dt><dd style="margin:0">headless-shell</dd></div>
+        <div><dt style="color:#58697d">web dist</dt><dd style="margin:0">served</dd></div>
+      </dl>
+    </section>
+    <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+      <div style="padding:12px 16px;border-bottom:1px solid #edf0f4;display:flex;align-items:center;gap:8px">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#58697d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" x2="2" y1="12" y2="12"></line><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path><line x1="6" x2="6.01" y1="16" y2="16"></line><line x1="10" x2="10.01" y1="16" y2="16"></line></svg>
+        <h2 style="font-weight:600;font-size:13px">Queues</h2>
+      </div>
+      <div>
+        <sc-for list="{{ queues }}" as="q" hint-placeholder-count="7">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 16px;border-bottom:1px solid #edf0f4;font-size:12.5px">
+            <span style="font-family:'IBM Plex Mono',monospace">{{ q.name }}</span>
+            <span style="display:flex;align-items:center;gap:8px">
+              <span style="color:#58697d">{{ q.c }}</span>
+              <sc-if value="{{ q.worker }}" hint-placeholder-val="{{ true }}"><span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#e6f4ec;color:#146c3e">worker</span></sc-if>
+              <sc-if value="{{ q.idle }}" hint-placeholder-val="{{ false }}"><span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">idle</span></sc-if>
+            </span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+    <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+      <div style="padding:12px 16px;border-bottom:1px solid #edf0f4">
+        <div style="display:flex;align-items:center;gap:8px">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#58697d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path><path d="m3.3 7 8.7 5 8.7-5"></path><path d="M12 22V12"></path></svg>
+          <h2 style="font-weight:600;font-size:13px">Smoke test</h2>
+        </div>
+        <p style="margin-top:4px;font-size:12px;line-height:1.5;color:#58697d">Enqueues a job that writes a file through the storage adapter, reads the bytes back, and returns a signed URL.</p>
+      </div>
+      <div style="padding:14px 16px;display:grid;gap:12px">
+        <div><button type="button" onClick="{{ runSmoke }}" style="white-space:nowrap;display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:5px 12px;border-radius:6px;background:#005596;color:#ffffff;font-size:12.5px;font-weight:600" style-hover="background:#004477"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>Run smoke job</button></div>
+        <sc-if value="{{ smoke.has }}" hint-placeholder-val="{{ false }}">
+          <div style="display:grid;gap:10px">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+              <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:{{ smoke.bg }};color:{{ smoke.fg }}">{{ smoke.status }}</span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#58697d">{{ smoke.id }}</span>
+              <span style="font-size:12px;color:#58697d">attempt 1/3 · just now</span>
+            </div>
+            <div style="height:6px;border-radius:6px;background:#edf0f4;overflow:hidden"><div style="height:100%;border-radius:6px;background:#005596;width:{{ smoke.pct }}"></div></div>
+            <sc-if value="{{ smoke.done }}" hint-placeholder-val="{{ false }}">
+              <dl style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 12px;border:1px solid #edf0f4;border-radius:6px;background:#f8fafc;padding:10px 12px;font-family:'IBM Plex Mono',monospace;font-size:11px">
+                <sc-for list="{{ smoke.out }}" as="o" hint-placeholder-count="3"><div style="min-width:0"><dt style="color:#58697d">{{ o.a }}</dt><dd style="margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ o.b }}</dd></div></sc-for>
+              </dl>
+              <a href="#" style="font-family:'IBM Plex Mono',monospace;font-size:11px">/api/files/smoke/2026-12-04.txt?exp=…&amp;sig=…</a>
+            </sc-if>
+          </div>
+        </sc-if>
+      </div>
+    </section>
+    <section style="background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+      <div style="padding:12px 16px;border-bottom:1px solid #edf0f4">
+        <div style="display:flex;align-items:center;gap:8px">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#58697d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M7 3v18"></path><path d="M3 7.5h4"></path><path d="M3 12h18"></path><path d="M3 16.5h4"></path><path d="M17 3v18"></path><path d="M17 7.5h4"></path><path d="M17 16.5h4"></path></svg>
+          <h2 style="font-weight:600;font-size:13px">Render test</h2>
+        </div>
+        <p style="margin-top:4px;font-size:12px;line-height:1.5;color:#58697d">Renders the demo composition — 3 scenes, 11.5s — to a 1080×1920 MP4 in the worker, using the same component the preview uses.</p>
+      </div>
+      <div style="padding:14px 16px;display:grid;gap:12px">
+        <div><button type="button" onClick="{{ runRender }}" style="white-space:nowrap;display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:5px 12px;border-radius:6px;background:#005596;color:#ffffff;font-size:12.5px;font-weight:600" style-hover="background:#004477"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>Render MP4</button></div>
+        <sc-if value="{{ rjob.has }}" hint-placeholder-val="{{ false }}">
+          <div style="display:grid;gap:10px">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+              <span style="border-radius:4px;padding:1px 6px;white-space:nowrap;font-size:11.5px;font-weight:500;background:{{ rjob.bg }};color:{{ rjob.fg }}">{{ rjob.status }}</span>
+              <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#58697d">{{ rjob.id }}</span>
+              <span style="font-size:12px;color:#58697d">attempt 1/3 · just now</span>
+            </div>
+            <div style="height:6px;border-radius:6px;background:#edf0f4;overflow:hidden"><div style="height:100%;border-radius:6px;background:#005596;width:{{ rjob.pct }}"></div></div>
+            <sc-if value="{{ rjob.done }}" hint-placeholder-val="{{ false }}">
+              <dl style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 12px;border:1px solid #edf0f4;border-radius:6px;background:#f8fafc;padding:10px 12px;font-family:'IBM Plex Mono',monospace;font-size:11px">
+                <sc-for list="{{ rjob.out }}" as="o" hint-placeholder-count="3"><div style="min-width:0"><dt style="color:#58697d">{{ o.a }}</dt><dd style="margin:0">{{ o.b }}</dd></div></sc-for>
+              </dl>
+              <div style="width:160px;aspect-ratio:9 / 16;border-radius:6px;border:1px solid #e1e6ed;background:#0b0b0f;display:grid;place-items:center;color:rgba(255,255,255,.6)"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg></div>
+            </sc-if>
+          </div>
+        </sc-if>
+      </div>
+    </section>
+  </div>
+  <section style="margin-top:16px;background:#ffffff;border:1px solid #e1e6ed;border-radius:8px;overflow:hidden">
+    <div style="padding:12px 16px;border-bottom:1px solid #edf0f4"><h2 style="font-weight:600;font-size:13px">Not built yet</h2></div>
+    <div style="padding:12px 16px;display:flex;flex-wrap:wrap;gap:6px">
+      <sc-for list="{{ costSteps }}" as="c" hint-placeholder-count="5"><span style="border-radius:4px;padding:1px 7px;white-space:nowrap;font-size:11.5px;font-weight:500;background:#eef2f6;color:#58697d">{{ c }}</span></sc-for>
+    </div>
+  </section>
+</sc-if>
+
+     </div>
+    </main>
+  </div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;startScreen&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;login&quot;,&quot;projects&quot;,&quot;new&quot;,&quot;project&quot;,&quot;preview&quot;,&quot;settings&quot;,&quot;diagnostics&quot;],&quot;default&quot;:&quot;projects&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;realProviders&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;},&quot;emptyDashboard&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;}}">
+const WPS = 1.95;
+const FORMATS = {
+  '15s': { short: '15s', label: '15 seconds', sec: 15, w: [27, 32], sc: [3, 5], st: 'Hook → payoff', plat: 'tiktok', ar: '9:16' },
+  '30s': { short: '30s', label: '30 seconds', sec: 30, w: [54, 63], sc: [5, 8], st: 'Hook → 1–2 points → CTA', plat: 'tiktok', ar: '9:16' },
+  '60s': { short: '60s', label: '60 seconds', sec: 60, w: [108, 126], sc: [8, 14], st: 'Hook → 3 points → CTA', plat: 'tiktok', ar: '9:16' },
+  '3m': { short: '3m', label: '3 minutes', sec: 180, w: [323, 379], sc: [25, 40], st: 'Intro → 3–4 chapters → outro', plat: 'youtube', ar: '16:9' },
+  '5m': { short: '5m', label: '5 minutes', sec: 300, w: [538, 632], sc: [40, 60], st: 'Intro → 4–6 chapters → outro', plat: 'youtube', ar: '16:9' },
+};
+const PLAT = { tiktok: 'TikTok', reels: 'Reels', shorts: 'Shorts', youtube: 'YouTube', facebook: 'Facebook' };
+const GOALS = { educate: 'Educate', entertain: 'Entertain', promote: 'Promote' };
+const LANGS = { id: 'Bahasa Indonesia', en: 'English' };
+const STEPS = [
+  [1, 'idea', 'Topic + format'], [2, 'idea', 'Angle'], [3, 'idea', 'Hook'],
+  [4, 'content', 'A/V script'], [5, 'content', 'AI review'], [6, 'content', 'Packaging'],
+  [7, 'visuals', 'Style'], [8, 'visuals', 'Voice'], [9, 'visuals', 'Visuals'],
+  [10, 'finishing', 'Music, captions, SFX'], [11, 'finishing', 'Preview + export'],
+];
+const PHASES = [['idea', 'Idea'], ['content', 'Content'], ['visuals', 'Visualization'], ['finishing', 'Finishing']];
+const ANGLES = [
+  { id: 'a1', text: 'Kopi pagimu melawan jam biologis tubuh', why: 'Science-led; one mechanism and one fix fits 60 seconds.' },
+  { id: 'a2', text: 'Aturan 90 menit yang menghapus lemas jam dua siang', why: 'A concrete number in the promise, and an easy loop back to the hook.' },
+  { id: 'a3', text: 'Cangkir kedua itu gejala, bukan kebiasaan', why: 'Reframes a familiar habit; strong for comments.' },
+  { id: 'a4', text: 'Yang dilakukan barista sebelum kopi pertama mereka', why: 'Insider angle; needs a credible source to land.' },
+  { id: 'a5', text: 'Tiga pagi, satu perubahan: eksperimen kopi', why: 'Challenge format; best as a series opener.' },
+];
+const HOOKS = [
+  { id: 'h1', line: 'Berhenti. Jangan minum kopi itu dulu.', vis: 'A hand freezes mid-pour over a cup, steam rising.', on: 'TUNGGU 90 MENIT' },
+  { id: 'h2', line: 'Lemas jam dua siang? Salahkan kopi pagimu.', vis: 'Someone slumped at a desk, the wall clock reading 14:00.', on: 'BUKAN KURANG TIDUR' },
+  { id: 'h3', line: 'Ada satu jam yang salah untuk minum kopi.', vis: 'A clock face spinning to 06:30 beside a steaming mug.', on: '' },
+];
+const SCENES = [
+  { narr: 'Kamu bangun, langsung seduh kopi. Padahal tubuhmu belum butuh kafein sama sekali.', on: 'TUNGGU 90 MENIT', vis: 'Close-up: a hand pours coffee at dawn, kitchen still dark.' },
+  { narr: 'Banyak orang mengira rasa kantuk pagi itu tanda butuh kafein. Bukan.', on: '', vis: 'Person yawning by a window, soft blue morning light.' },
+  { narr: 'Setelah bangun, kortisol alami sedang di puncaknya. Itu yang membuatmu merasa terjaga.', on: 'KORTISOL = ALARM ALAMI', vis: 'Simple rising curve drawn over a sunrise.' },
+  { narr: 'Kafein di jam ini cuma menumpuk di atas energi yang sudah ada.', on: '', vis: 'Two glasses, one overflowing as more is poured in.' },
+  { narr: 'Hasilnya? Toleransi naik, dan kamu butuh cangkir kedua sebelum jam sepuluh.', on: 'CANGKIR KEDUA', vis: 'Second empty cup placed beside the first on a desk.' },
+  { narr: 'Tunggu sekitar sembilan puluh menit. Biarkan kortisol turun dengan sendirinya.', on: '90 MENIT', vis: 'A timer counting down on a phone next to an untouched mug.' },
+  { narr: 'Isi jeda itu dengan air putih, cahaya matahari, dan sedikit gerak.', on: 'AIR · CAHAYA · GERAK', vis: 'Glass of water on a sunny balcony, light stretching.' },
+  { narr: 'Saat kopi pertama akhirnya datang, efeknya terasa lebih bersih dan lebih lama.', on: '', vis: 'Slow-motion first sip, warm orange rim light.' },
+  { narr: 'Tidak ada lonjakan, tidak ada lemas mendadak di siang hari.', on: 'TANPA LEMAS JAM 2', vis: 'Office at 2 p.m., the same person focused and upright.' },
+  { narr: 'Coba tiga hari saja. Simpan video ini, lalu ceritakan hasilnya di komentar.', on: 'COBA 3 HARI', vis: 'Phone screen with a save icon, coffee in the background.' },
+];
+const REVIEW = {
+  overall: 7.8, cost: 0.18,
+  scores: [['Hook', 8], ['Pacing', 7], ['Clarity', 9], ['CTA', 6], ['Loopability', 7]],
+  sugg: [
+    { crit: 'cta', scene: 10, issue: 'The call to action asks for two things at once.', fix: 'Keep one ask — “Simpan video ini” — and move the comment request into the caption.' },
+    { crit: 'pacing', scene: 5, issue: 'Scene 5 lands the consequence before the fix is introduced.', fix: 'Swap scenes 5 and 6 so the tension holds for one more beat.' },
+    { crit: 'hook', scene: null, issue: 'The hook states a claim without a visual surprise.', fix: 'Open on the coffee being poured back into the pot.' },
+  ],
+};
+const PACK = {
+  titles: ['Kopi pertamamu terlalu cepat 90 menit', 'Kenapa kopi pagi bikin kamu cepat lelah', 'Tunda kopi 90 menit, rasakan bedanya'],
+  caption: 'Kopi pagi bukan musuh — waktunya yang salah. Coba tunda 90 menit selama 3 hari dan rasakan bedanya. Ceritakan hasilnya di komentar.',
+  tags: ['#kopi', '#kesehatan', '#tipspagi', '#produktif', '#fyp'],
+  thumb: 'Close-up of a full coffee cup with a large “90 MENIT” timer overlay; warm orange rim light on a near-black background.',
+};
+const PRESETS = [
+  { id: 'p1', name: 'Clean dark', desc: 'Near-black, high contrast, one warm accent. The default.', tone: 'calm, factual', mood: 'ambient', bg: '#0b0b0f', fg: '#f4f4f6', accent: '#ff5a1f', cap: 'karaoke' },
+  { id: 'p2', name: 'Warm editorial', desc: 'Off-white type on deep umber. Reads like a magazine, not an app.', tone: 'considered, narrative', mood: 'lo-fi', bg: '#14100c', fg: '#f7efe3', accent: '#e8a33d', cap: 'plain' },
+  { id: 'p3', name: 'Neon tech', desc: 'Cold blue-black with a cyan accent. Suits explainers and product.', tone: 'direct, technical', mood: 'synth', bg: '#05070d', fg: '#eaf6ff', accent: '#38e1ff', cap: 'karaoke' },
+];
+const VOICES = {
+  library: [
+    { id: 'v1', name: 'Rani', lang: 'id', facts: ['female', 'young', 'jakarta', 'narrative story'], desc: 'Warm, unhurried storyteller. Clear consonants, natural pauses.' },
+    { id: 'v2', name: 'Bayu', lang: 'id', facts: ['male', 'middle aged', 'standard', 'narration'], desc: 'Calm documentary narrator with a low, steady delivery.' },
+    { id: 'v3', name: 'Sekar', lang: 'id', facts: ['female', 'young', 'javanese', 'social media'], desc: 'Bright and quick, made for short-form explainers.' },
+    { id: 'v4', name: 'Dimas', lang: 'id', facts: ['male', 'young', 'standard', 'conversational'], desc: 'Casual, friendly explainer voice.' },
+  ],
+  account: [
+    { id: 'v9', name: 'Studio narrator (cloned)', lang: 'id', facts: ['male', 'middle aged'], desc: 'Instant voice clone saved to your account.' },
+  ],
+};
+const DEMO = [
+  { n: 'Kebanyakan orang minum kopi terlalu pagi.', on: 'TERLALU PAGI', d: 3.5 },
+  { n: 'Tunggu sembilan puluh menit setelah bangun.', on: '90 MENIT', d: 4.0 },
+  { n: 'Energimu akan bertahan lebih lama.', on: '', d: 4.0 },
+];
+const QUEUES = [['system', 2], ['llm', 4], ['voice', 2], ['image', 3], ['motion', 1], ['music', 1], ['render', 1]];
+const PROJECTS = [
+  { id: 'p1', topic: 'Kenapa kopi pertama sebaiknya ditunda 90 menit', notes: 'Sertakan mekanisme kortisol. Hindari klaim medis.', fmt: '60s', platform: 'tiktok', ar: '9:16', lang: 'id', updated: '2 hours ago', created: '3 days ago' },
+  { id: 'p2', topic: '5 kebiasaan keuangan yang diam-diam bikin boros', notes: '', fmt: '30s', platform: 'reels', ar: '9:16', lang: 'id', updated: 'yesterday', created: 'yesterday' },
+  { id: 'p3', topic: 'Sejarah singkat jalur rempah Nusantara', notes: '', fmt: '3m', platform: 'youtube', ar: '16:9', lang: 'id', updated: '3 days ago', created: '4 days ago' },
+];
+const wc = (t) => (t.trim() ? t.trim().split(/\s+/).length : 0);
+const est = (t) => Math.round((wc(t) / WPS) * 10) / 10;
+const pad = (n) => String(n).padStart(2, '0');
+const ON = { fg: '#005596', bg: '#e6eff7', bd: '#005596' };
+const OFF = { fg: '#3d4b5c', bg: '#ffffff', bd: '#ccd4df' };
+const TONE = {
+  muted: { fg: '#58697d', bg: '#eef2f6' }, primary: { fg: '#005596', bg: '#e6eff7' },
+  success: { fg: '#146c3e', bg: '#e6f4ec' }, warning: { fg: '#7c2d12', bg: '#fff7ed' }, danger: { fg: '#a12f3b', bg: '#fff0f1' },
+};
+const mkScenes = (voiced, imgs) => SCENES.map((s, i) => ({
+  id: 's' + i, narr: s.narr, saved: s.narr, on: s.on, vis: s.vis,
+  actual: i < voiced ? Math.round(est(s.narr) * 1.06 * 10) / 10 : null,
+  imgs: i < imgs ? 2 : 0, imgSel: 1, clip: false,
+}));
+const fullWs = () => ({ angles: ANGLES, angle: 'a2', hooks: HOOKS, hook: 'h1', scenes: mkScenes(7, 6), review: REVIEW, reviewStale: false, pack: PACK, packTitle: PACK.titles[0], caption: PACK.caption, preset: 'p1', voiceId: 'v1', voiceName: 'Rani', music: true, volume: 0.18, exported: false });
+const emptyWs = () => ({ angles: [], angle: null, hooks: [], hook: null, scenes: [], review: null, reviewStale: false, pack: null, packTitle: null, caption: '', preset: null, voiceId: null, voiceName: null, music: false, volume: 0.18, exported: false });
+
+class Component extends DCLogic {
+  timers = {};
+  state = {
+    screen: this.props.startScreen ?? 'projects',
+    projects: this.props.emptyDashboard ? [] : PROJECTS,
+    pid: 'p1',
+    ws: { p1: fullWs(), p2: emptyWs(), p3: emptyWs() },
+    step: null,
+    np: { topic: '', notes: '', goal: 'educate', fmt: '60s', platform: 'tiktok', ar: '9:16', lang: 'id' },
+    npErr: '',
+    voiceOpen: false, scope: 'library', vqDraft: '', vq: '', vpage: 0,
+    variants: 2,
+    pv: { wide: false, cap: 'karaoke', safe: false },
+    jobs: {}, saved: {},
+    real: { voice: this.props.realProviders ?? false, images: this.props.realProviders ?? false },
+    search: '', searchOpen: false, filter: '', pw: '', loginErr: '', lang: 'EN',
+  };
+
+  componentDidUpdate(prev) {
+    if (prev.startScreen !== this.props.startScreen && this.props.startScreen) this.setState({ screen: this.props.startScreen });
+    if (prev.realProviders !== this.props.realProviders) this.setState({ real: { voice: !!this.props.realProviders, images: !!this.props.realProviders } });
+    if (prev.emptyDashboard !== this.props.emptyDashboard) this.setState({ projects: this.props.emptyDashboard ? [] : PROJECTS });
+  }
+  componentWillUnmount() { Object.values(this.timers).forEach(clearInterval); }
+
+  run(key, done) {
+    clearInterval(this.timers[key]);
+    const id = 'job_' + Math.random().toString(36).slice(2, 10);
+    this.setState((s) => ({ jobs: { ...s.jobs, [key]: { progress: 4, status: 'active', id } } }));
+    this.timers[key] = setInterval(() => {
+      const j = this.state.jobs[key];
+      if (!j) return;
+      const p = Math.min(100, j.progress + 9 + Math.random() * 10);
+      if (p >= 100) {
+        clearInterval(this.timers[key]);
+        this.setState((s) => ({ jobs: { ...s.jobs, [key]: { ...j, progress: 100, status: 'completed' } } }));
+        if (done) done();
+      } else this.setState((s) => ({ jobs: { ...s.jobs, [key]: { ...j, progress: p } } }));
+    }, 170);
+  }
+  upd(patch) {
+    this.setState((s) => {
+      const cur = s.ws[s.pid];
+      const next = typeof patch === 'function' ? patch(cur) : patch;
+      return { ws: { ...s.ws, [s.pid]: { ...cur, ...next } } };
+    });
+  }
+  go(screen) { this.setState({ screen, searchOpen: false, search: '' }); }
+  openProject(pid) { this.setState({ pid, step: null, screen: 'project', voiceOpen: false }); }
+
+  progressOf(proj, w) {
+    const n = w.scenes.length;
+    const spec = FORMATS[proj.fmt];
+    const total = w.scenes.reduce((a, s) => a + est(s.narr), 0);
+    const onT = n > 0 && total >= spec.sec * 0.9 && total <= spec.sec * 1.1;
+    const voiced = w.scenes.filter((s) => s.actual).length;
+    const imgd = w.scenes.filter((s) => s.imgs > 0).length;
+    const st = {
+      1: ['done', ''], 2: [w.angle ? 'done' : 'todo', ''], 3: [w.hook ? 'done' : 'todo', ''],
+      4: [!n ? 'todo' : onT ? 'done' : 'partial', n ? total.toFixed(0) + 's' : ''],
+      5: [!w.review ? 'todo' : w.reviewStale ? 'stale' : 'done', w.review ? w.review.overall.toFixed(1) : ''],
+      6: [w.pack && w.packTitle ? 'done' : 'todo', ''], 7: [w.preset ? 'done' : 'todo', ''],
+      8: [!voiced ? 'todo' : voiced < n ? 'partial' : 'done', voiced && voiced < n ? voiced + '/' + n : ''],
+      9: [!imgd ? 'todo' : imgd < n ? 'partial' : 'done', imgd && imgd < n ? imgd + '/' + n : ''],
+      10: [w.music ? 'done' : 'todo', ''], 11: [w.exported ? 'done' : 'todo', ''],
+    };
+    let completed = 0, next = 0;
+    for (let i = 1; i <= 11; i++) { if (st[i][0] === 'done') completed++; else if (!next) next = i; }
+    return { st, completed, next: next || 11, total, onT, voiced, imgd, n, spec };
+  }
+
+  bar(key, label, task, opts = {}) {
+    const j = this.state.jobs[key];
+    const running = j && j.status === 'active';
+    const disabled = !!opts.disabled || running;
+    return {
+      label, running: !!running, idle: !running,
+      pct: (j ? j.progress : 0).toFixed(0) + '%', show: !!running,
+      btn: running ? 'Generating…' : j || opts.has ? 'Regenerate' : 'Generate',
+      onRun: () => !disabled && this.run(key, task), disabled, op: disabled && !running ? 0.6 : 1,
+    };
+  }
+
+  renderVals() {
+    const s = this.state;
+    const scr = { projects: s.screen === 'projects', newp: s.screen === 'new', project: s.screen === 'project', preview: s.screen === 'preview', settings: s.screen === 'settings', diag: s.screen === 'diagnostics' };
+    const navSt = (on) => (on ? { fg: '#005596', bg: '#e6eff7', fw: 600 } : { fg: '#3d4b5c', bg: 'transparent', fw: 500 });
+    const proj = s.projects.find((p) => p.id === s.pid) || PROJECTS[0];
+    const w = s.ws[s.pid] || emptyWs();
+    const pr = this.progressOf(proj, w);
+    const spec = pr.spec;
+    const mode = spec.sec >= 180 ? 'guided' : 'quick';
+    const k = (t) => s.pid + ':' + t;
+    const chips = (map, cur, set) => Object.keys(map).map((key) => ({ label: map[key], onClick: () => set(key), ...(cur === key ? ON : OFF) }));
+    const setNp = (patch) => this.setState((st) => ({ np: { ...st.np, ...patch }, npErr: '' }));
+
+    const pages = [['Projects', 'projects'], ['New project', 'new'], ['Preview', 'preview'], ['Settings', 'settings'], ['Diagnostics', 'diagnostics']];
+    const searchResults = pages.filter(([l]) => l.toLowerCase().includes(s.search.trim().toLowerCase())).map(([label, sc]) => ({ label, onClick: () => this.go(sc) }));
+    const crumbMap = { projects: 'Projects', new: 'New project', project: proj.topic, preview: 'Preview', settings: 'Settings', diagnostics: 'Diagnostics' };
+
+    // dashboard
+    const q = s.filter.trim().toLowerCase();
+    const projectRows = s.projects.filter((p) => !q || (p.topic + ' ' + PLAT[p.platform] + ' ' + p.fmt).toLowerCase().includes(q)).map((p) => {
+      const pp = this.progressOf(p, s.ws[p.id] || emptyWs());
+      const m = FORMATS[p.fmt].sec >= 180 ? 'guided' : 'quick';
+      const t = m === 'quick' ? TONE.primary : TONE.muted;
+      return { topic: p.topic, fmt: FORMATS[p.fmt].short, label: FORMATS[p.fmt].label, plat: PLAT[p.platform], ar: p.ar, mode: m, modeFg: t.fg, modeBg: t.bg, step: pp.next, done: pp.completed, pct: (pp.completed / 11 * 100).toFixed(0) + '%', updated: p.updated, onClick: () => this.openProject(p.id) };
+    });
+
+    // new project
+    const nspec = FORMATS[s.np.fmt];
+    const fmtCards = Object.keys(FORMATS).map((key) => {
+      const f = FORMATS[key]; const on = s.np.fmt === key;
+      return { label: f.label, words: f.w[0] + '–' + f.w[1] + ' words', bd: on ? '#005596' : '#e1e6ed', bg: on ? '#e6eff7' : '#ffffff', fg: on ? '#005596' : '#0f1b2a', onClick: () => setNp({ fmt: key, platform: f.plat, ar: f.ar }) };
+    });
+    const nmode = nspec.sec >= 180 ? 'guided' : 'quick';
+    const adj = nspec.sec < 60 ? nspec.sec + '-second' : nspec.sec / 60 + '-minute';
+
+    // stepper
+    const activeStep = s.step ?? pr.next;
+    const phases = PHASES.map(([pid, label]) => ({
+      label,
+      steps: STEPS.filter((x) => x[1] === pid).map(([num, , title]) => {
+        const [state, detail] = pr.st[num];
+        const active = num === activeStep;
+        const isNext = num === pr.next && state !== 'done';
+        let c = { bg: '#ffffff', bd: '#ccd4df', fg: '#58697d' };
+        if (state === 'done') c = { bg: '#e6f4ec', bd: '#bfdfcd', fg: '#146c3e' };
+        else if (state === 'partial' || state === 'stale') c = { bg: '#fff7ed', bd: '#fcd9a8', fg: '#7c2d12' };
+        else if (isNext) c = { bg: '#e6eff7', bd: '#005596', fg: '#005596' };
+        return {
+          num, title, isDone: state === 'done', isStale: state === 'stale', isNum: state !== 'done' && state !== 'stale',
+          cBg: c.bg, cBd: c.bd, cFg: c.fg, ring: active ? '0 0 0 2px #00559633' : 'none',
+          rowBg: active ? '#e6eff7' : 'transparent', titleFg: active ? '#005596' : state === 'done' ? '#0f1b2a' : '#3d4b5c', titleFw: active ? 600 : 500,
+          detail: detail || (isNext ? 'next' : ''), detailFg: state === 'partial' || state === 'stale' ? '#7c2d12' : isNext && !detail ? '#005596' : '#58697d',
+          onClick: () => this.setState({ step: num }),
+        };
+      }),
+    }));
+    const cur = { num: pad(activeStep), title: STEPS[activeStep - 1][2] };
+    const sx = {}; for (let i = 1; i <= 11; i++) sx['s' + i] = activeStep === i;
+
+    // step data
+    const angleSel = w.angles.find((a) => a.id === w.angle);
+    const hookSel = w.hooks.find((h) => h.id === w.hook);
+    const selCard = (on) => (on ? { bd: '#005596', bg: '#e6eff7', dotBg: '#005596', dotBd: '#005596' } : { bd: '#e1e6ed', bg: '#ffffff', dotBg: '#ffffff', dotBd: '#ccd4df' });
+    const angleCards = w.angles.map((a) => ({ text: a.text, why: a.why, isSel: a.id === w.angle, ...selCard(a.id === w.angle), onClick: () => this.upd({ angle: a.id }) }));
+    const hookCards = w.hooks.map((h) => ({ line: '“' + h.line + '”', vis: h.vis, on: h.on, hasOn: !!h.on, isSel: h.id === w.hook, ...selCard(h.id === w.hook), onClick: () => this.upd({ hook: h.id }) }));
+
+    const band = { min: spec.sec * 0.9, max: spec.sec * 1.1 };
+    const scaleMax = spec.sec * 1.3;
+    const pos = (v) => Math.min(100, Math.max(0, (v / scaleMax) * 100));
+    const words = w.scenes.reduce((a, x) => a + wc(x.narr), 0);
+    const delta = pr.total - spec.sec;
+    const gauge = {
+      total: pr.total.toFixed(1) + 's', target: spec.sec + 's', color: pr.onT ? '#146c3e' : '#b45309',
+      bandL: pos(band.min) + '%', bandW: pos(band.max) - pos(band.min) + '%', markL: pos(pr.total) + '%',
+      status: pr.onT ? 'Within tolerance' : delta > 0 ? delta.toFixed(1) + 's over target' : Math.abs(delta).toFixed(1) + 's under target',
+      meta: w.scenes.length + ' scenes · ' + words + ' words · band ' + band.min.toFixed(0) + '–' + band.max.toFixed(0) + 's',
+    };
+    const sceneEds = w.scenes.map((x, i) => ({
+      num: pad(i + 1), est: est(x.narr).toFixed(1) + 's', stale: x.narr !== x.saved && false, narr: x.narr, words: wc(x.narr) + ' words', on: x.on, hasOn: !!x.on, vis: x.vis,
+      dirty: x.narr !== x.saved,
+      onChange: (e) => { const v = e.target.value; this.upd((c) => ({ scenes: c.scenes.map((y) => (y.id === x.id ? { ...y, narr: v } : y)) })); },
+      onSave: () => this.upd((c) => ({ scenes: c.scenes.map((y) => (y.id === x.id ? { ...y, saved: y.narr } : y)), reviewStale: c.review ? true : false })),
+    }));
+
+    const rv = w.review;
+    const crit = rv ? rv.scores.map(([label, v]) => ({ label, v, pct: v * 10 + '%' })) : [];
+    const sugg = rv ? rv.sugg.map((g) => ({ ...g, hasScene: g.scene !== null, sceneLabel: 'scene ' + g.scene })) : [];
+
+    const titleOpts = w.pack ? w.pack.titles.map((t) => ({ t, onClick: () => this.upd({ packTitle: t }), ...(w.packTitle === t ? { bd: '#005596', bg: '#e6eff7', fg: '#0f1b2a' } : { bd: '#e1e6ed', bg: '#ffffff', fg: '#3d4b5c' }) })) : [];
+
+    const presetCards = PRESETS.map((p) => ({ ...p, active: w.preset === p.id, ...selCard(w.preset === p.id), onClick: () => this.upd({ preset: p.id }) }));
+    const preset = PRESETS.find((p) => p.id === w.preset) || PRESETS[0];
+
+    // voice
+    const vlist = (VOICES[s.scope] || []).filter((v) => !s.vq || (v.name + ' ' + v.facts.join(' ') + ' ' + v.desc).toLowerCase().includes(s.vq.toLowerCase()));
+    const voiceRows = vlist.map((v) => ({ ...v, chosen: v.id === w.voiceId, notChosen: v.id !== w.voiceId, bd: v.id === w.voiceId ? '#005596' : '#e1e6ed', bg: v.id === w.voiceId ? '#f3f8fc' : '#ffffff', onChoose: () => this.upd({ voiceId: v.id, voiceName: v.name }) }));
+    const scopeChips = [['library', 'Indonesian library'], ['account', 'My voices']].map(([key, label]) => ({ label, onClick: () => this.setState({ scope: key, vpage: 0 }), ...(s.scope === key ? ON : OFF) }));
+    const beeps = !s.real.voice;
+    const totalActual = w.scenes.reduce((a, x) => a + (x.actual || 0), 0);
+    const voicedScenes = w.scenes.filter((x) => x.actual);
+    const measuredWps = !beeps && voicedScenes.length ? voicedScenes.reduce((a, x) => a + wc(x.narr), 0) / voicedScenes.reduce((a, x) => a + x.actual, 0) : null;
+    const gap = measuredWps ? (measuredWps - WPS) / WPS : 0;
+    const voiceList = w.scenes.map((x, i) => {
+      const drift = x.actual ? x.actual - est(x.narr) : 0;
+      const b = !x.actual ? { label: 'not voiced', ...TONE.muted } : beeps ? { label: 'placeholder beeps', ...TONE.warning } : { label: 'real ' + x.actual.toFixed(1) + 's', ...(Math.abs(drift) > 1.5 ? TONE.warning : TONE.success) };
+      return { num: pad(i + 1), est: 'est ' + est(x.narr).toFixed(1) + 's', bLabel: b.label, bFg: b.fg, bBg: b.bg, narr: x.narr, hasAudio: !!x.actual };
+    });
+
+    // visuals
+    const n = w.scenes.length;
+    const variantChips = [1, 2, 3].map((c) => ({ label: c + '×', onClick: () => this.setState({ variants: c }), ...(s.variants === c ? ON : OFF) }));
+    const visJob = s.jobs[k('visuals')];
+    const motJob = s.jobs[k('motion')];
+    const visRunning = (visJob && visJob.status === 'active') || (motJob && motJob.status === 'active');
+    const visPct = ((visJob && visJob.status === 'active' ? visJob.progress : motJob ? motJob.progress : 0)).toFixed(0) + '%';
+    const clips = w.scenes.filter((x) => x.clip).length;
+    const visScenes = w.scenes.map((x, i) => ({
+      num: pad(i + 1), desc: x.vis || x.narr, hasMotion: x.clip, noCands: x.imgs === 0, hasCands: x.imgs > 0,
+      cands: Array.from({ length: x.imgs }, (_, j) => ({
+        v: 'v' + (j + 1), isSel: x.imgSel === j + 1, bd: x.imgSel === j + 1 ? '#005596' : '#e1e6ed', bw: x.imgSel === j + 1 ? '2px' : '1px',
+        bg: 'repeating-linear-gradient(135deg,' + preset.bg + ' 0 7px,' + (j % 2 ? '#1d2230' : '#22201c') + ' 7px 14px)',
+        onClick: () => this.upd((c) => ({ scenes: c.scenes.map((y) => (y.id === x.id ? { ...y, imgSel: j + 1 } : y)) })),
+      })),
+    }));
+    const picEstimate = (0.025 * 2.07 * 2 * Math.max(n, 1)).toFixed(2);
+
+    // render
+    const renderJob = s.jobs[k('render')];
+    const renderRunning = renderJob && renderJob.status === 'active';
+    const propsLen = w.scenes.reduce((a, x) => a + (x.actual || est(x.narr)), 0);
+    const voicedTone = voicedScenes.length === n && n > 0 ? TONE.success : TONE.warning;
+
+    // generic bars
+    const bars = {
+      2: this.bar(k('angles'), 'Angles are text-only and free. Pick the promise the video makes.', () => this.upd({ angles: ANGLES }), { has: w.angles.length > 0 }),
+      3: this.bar(k('hooks'), 'A hook is spoken in under three seconds and sets the first shot.', () => this.upd({ hooks: HOOKS }), { has: w.hooks.length > 0 }),
+      4: this.bar(k('script'), spec.sc[0] + '–' + spec.sc[1] + ' scenes, ' + spec.w[0] + '–' + spec.w[1] + ' words.', () => this.upd({ scenes: mkScenes(0, 0), reviewStale: !!w.review }), { has: n > 0 }),
+      5: this.bar(k('review'), 'Checks the script before any media is generated, so bad pacing costs nothing.', () => this.upd({ review: REVIEW, reviewStale: false }), { disabled: n === 0, has: !!rv }),
+      6: this.bar(k('packaging'), 'Publishing metadata: titles, thumbnail direction, caption and hashtags.', () => this.upd({ pack: PACK, packTitle: PACK.titles[0], caption: PACK.caption }), { disabled: n === 0, has: !!w.pack }),
+      8: this.bar(k('voice'), 'One narration track per scene. The real audio length replaces the estimate.', () => this.upd((c) => ({ scenes: c.scenes.map((y) => ({ ...y, actual: Math.round(est(y.narr) * 1.06 * 10) / 10 })) })), { disabled: n === 0, has: voicedScenes.length > 0 }),
+      10: this.bar(k('music'), 'A music bed under the whole timeline. The composition ducks it under narration.', () => this.upd({ music: true }), { has: w.music }),
+    };
+    const gbar = bars[activeStep] || bars[2];
+    const hasBar = !!bars[activeStep] && !(activeStep === 3 && !angleSel) && !(activeStep === 4 && !hookSel);
+
+    // preview page
+    const pvChips = (opts, cur, key) => opts.map((o) => ({ label: o[0], onClick: () => this.setState((st) => ({ pv: { ...st.pv, [key]: o[1] } })), ...(cur === o[1] ? ON : OFF) }));
+    const demoTotal = DEMO.reduce((a, x) => a + x.d, 0);
+
+    // jobs for diagnostics
+    const jobView = (key, out) => {
+      const j = s.jobs[key];
+      if (!j) return { has: false };
+      const t = j.status === 'completed' ? TONE.success : TONE.primary;
+      return { has: true, status: j.status, fg: t.fg, bg: t.bg, id: j.id, pct: (j.status === 'completed' ? 100 : j.progress).toFixed(0) + '%', done: j.status === 'completed', out, running: j.status === 'active' };
+    };
+    const saveBtn = (key) => () => this.setState((st) => ({ saved: { ...st.saved, [key]: true } }));
+
+    return {
+      isLogin: s.screen === 'login', isApp: s.screen !== 'login', scr, year: new Date().getFullYear(),
+      nav: { projects: navSt(scr.projects || scr.newp || scr.project), preview: navSt(scr.preview), settings: navSt(scr.settings), diag: navSt(scr.diag) },
+      crumb: crumbMap[s.screen] || '',
+      goProjects: () => this.go('projects'), goNew: () => this.go('new'), goPreview: () => this.go('preview'), goSettings: () => this.go('settings'), goDiag: () => this.go('diagnostics'),
+      signOut: () => this.setState({ screen: 'login', pw: '', loginErr: '' }),
+      lang: s.lang, onLang: (e) => this.setState({ lang: e.target.value }),
+      search: s.search, onSearch: (e) => this.setState({ search: e.target.value, searchOpen: true }),
+      onSearchFocus: () => this.setState({ searchOpen: true }), onSearchBlur: () => setTimeout(() => this.setState({ searchOpen: false }), 120),
+      onSearchSubmit: (e) => { e.preventDefault(); if (searchResults[0]) searchResults[0].onClick(); },
+      searchOpen: s.searchOpen, searchResults, noResults: searchResults.length === 0,
+      pw: s.pw, onPw: (e) => this.setState({ pw: e.target.value, loginErr: '' }), loginErr: s.loginErr, hasLoginErr: !!s.loginErr,
+      loginDisabled: !s.pw, loginOp: s.pw ? 1 : 0.6,
+      onLogin: (e) => { e.preventDefault(); if (s.pw === 'wrong') this.setState({ loginErr: 'Wrong password.' }); else this.setState({ screen: 'projects', pw: '' }); },
+
+      hasProjects: s.projects.length > 0, noProjects: s.projects.length === 0, projCount: s.projects.length, projectRows,
+      noFilterMatch: s.projects.length > 0 && projectRows.length === 0, filter: s.filter, onFilter: (e) => this.setState({ filter: e.target.value }),
+
+      np: s.np, onTopic: (e) => setNp({ topic: e.target.value }), onNotes: (e) => setNp({ notes: e.target.value }),
+      goalChips: chips(GOALS, s.np.goal, (v) => setNp({ goal: v })), platChips: chips(PLAT, s.np.platform, (v) => setNp({ platform: v })),
+      arChips: chips({ '9:16': '9:16', '16:9': '16:9', '1:1': '1:1' }, s.np.ar, (v) => setNp({ ar: v })), langChips: chips(LANGS, s.np.lang, (v) => setNp({ lang: v })),
+      fmtCards, fmtNote: nspec.st + ' · ' + nspec.sc[0] + '–' + nspec.sc[1] + ' scenes · ' + nmode + ' mode',
+      sum: { dur: nspec.label, scenes: nspec.sc[0] + '–' + nspec.sc[1], ar: s.np.ar, mode: nmode, adj },
+      npErr: s.npErr, hasNpErr: !!s.npErr, createDisabled: !s.np.topic.trim(), createOp: s.np.topic.trim() ? 1 : 0.6,
+      onCreate: (e) => {
+        e.preventDefault();
+        if (!s.np.topic.trim()) return this.setState({ npErr: 'A topic is required.' });
+        const id = 'n' + Date.now();
+        const p = { id, topic: s.np.topic.trim(), notes: s.np.notes, fmt: s.np.fmt, platform: s.np.platform, ar: s.np.ar, lang: s.np.lang, updated: 'just now', created: 'just now' };
+        this.setState((st) => ({ projects: [p, ...st.projects], ws: { ...st.ws, [id]: emptyWs() }, pid: id, step: null, screen: 'project', np: { ...st.np, topic: '', notes: '' } }));
+      },
+
+      P: { topic: proj.topic, meta: spec.label + ' · ' + PLAT[proj.platform] + ' · ' + proj.ar + ' · ' + mode + ' mode' },
+      stepBadge: 'Step ' + activeStep + ' of 11 · ' + pr.completed + ' done',
+      stepper: { doneText: pr.completed + ' of 11 done', nextText: pr.completed >= 11 ? 'all finished' : 'next: ' + STEPS[pr.next - 1][2], pct: (pr.completed / 11 * 100).toFixed(1) + '%' },
+      phases, cur, ...sx,
+      prev: () => this.setState({ step: Math.max(1, activeStep - 1) }), next: () => this.setState({ step: Math.min(11, activeStep + 1) }),
+      prevOp: activeStep <= 1 ? 0.5 : 1, nextOp: activeStep >= 11 ? 0.5 : 1, prevDisabled: activeStep <= 1, nextDisabled: activeStep >= 11,
+      gbar, hasBar,
+
+      ov: [
+        ['Topic', proj.topic], ...(proj.notes ? [['Notes', proj.notes]] : []), ['Duration', spec.label + ' · ' + spec.sec + 's'],
+        ['Narration target', spec.w[0] + '–' + spec.w[1] + ' words'], ['Scenes', spec.sc[0] + '–' + spec.sc[1]], ['Structure', spec.st],
+        ['Language', LANGS[proj.lang]], ['Created', proj.created],
+      ].map(([l, v]) => ({ l, v })),
+      stats: [['Angles', w.angles.length], ['Hooks', w.hooks.length], ['Scenes', n], ['Script', pr.total.toFixed(1) + 's'], ['Review', rv ? rv.overall.toFixed(1) : '—'], ['Packaging', w.pack ? 'done' : '—']].map(([l, v]) => ({ l, v })),
+
+      angleCards, hasAngles: w.angles.length > 0, noAngles: w.angles.length === 0, anglesCount: w.angles.length + ' options',
+      hasAngle: !!angleSel, noAngle: !angleSel, angleText: angleSel ? angleSel.text : '',
+      hookCards, hasHooks: w.hooks.length > 0, noHooks: w.hooks.length === 0, hooksCount: w.hooks.length + ' options',
+      hasHook: !!hookSel, noHook: !hookSel,
+      hasScenes: n > 0, noScenes: n === 0, gauge, sceneEds,
+      hasReview: !!rv, noReview: !rv, reviewStale: !!w.reviewStale, overall: rv ? rv.overall.toFixed(1) : '', crit, sugg, hasSugg: sugg.length > 0, suggCount: String(sugg.length), cost: rv ? '$' + rv.cost.toFixed(2) : '',
+      hasPack: !!w.pack, noPack: !w.pack, titleOpts, caption: w.caption, onCaption: (e) => this.upd({ caption: e.target.value }), tags: w.pack ? w.pack.tags : [], thumb: w.pack ? w.pack.thumb : '',
+      presetCards,
+
+      narratorSet: !!w.voiceId, noNarrator: !w.voiceId, narratorName: w.voiceName || '',
+      voiceOpen: s.voiceOpen || !w.voiceId, voiceBtn: s.voiceOpen || !w.voiceId ? 'Hide voices' : 'Choose voice',
+      toggleVoices: () => this.setState({ voiceOpen: !(s.voiceOpen || !w.voiceId) }), clearVoice: () => this.upd({ voiceId: null, voiceName: null }),
+      scopeChips, vqDraft: s.vqDraft, onVq: (e) => this.setState({ vqDraft: e.target.value }), onVqSubmit: (e) => { e.preventDefault(); this.setState({ vq: s.vqDraft, vpage: 0 }); },
+      voiceRows, noVoices: voiceRows.length === 0, vqLabel: s.vq ? ' for “' + s.vq + '”' : '',
+      showVoiceNotice: beeps, perVideo: '$' + (0.9 * 0.2 * 0.5).toFixed(2), onRealVoice: () => this.setState((st) => ({ real: { ...st.real, voice: true } })),
+      hasAudio: totalActual > 0, audioLabel: beeps ? 'Placeholder audio length' : 'Real audio length', totalActual: totalActual.toFixed(1) + 's',
+      beepNote: beeps && voicedScenes.length > 0, measured: !!measuredWps, measuredWps: measuredWps ? measuredWps.toFixed(2) + ' words/s' : '',
+      speedNote: 'Scripts are planned at ' + WPS + ' words/s (' + (gap >= 0 ? '+' : '') + (gap * 100).toFixed(0) + '%). Based on ' + voicedScenes.length + ' voiced scene' + (voicedScenes.length === 1 ? '' : 's') + '.',
+      speedFg: Math.abs(gap) > 0.1 ? '#7c2d12' : '#58697d',
+      voiceList,
+
+      showPicNotice: !s.real.images, picEstimate: '$' + picEstimate, sceneCount: n, onRealPics: () => this.setState((st) => ({ real: { ...st.real, images: true } })),
+      visHave: w.scenes.filter((x) => x.imgs > 0).length + '/' + n + ' scenes have a visual', variantChips,
+      onGenVis: () => !visRunning && n > 0 && this.run(k('visuals'), () => this.upd((c) => ({ scenes: c.scenes.map((y) => ({ ...y, imgs: this.state.variants, imgSel: 1 })) }))),
+      onMotion: () => !visRunning && this.run(k('motion'), () => this.upd((c) => ({ scenes: c.scenes.map((y) => ({ ...y, clip: y.imgs > 0 })) }))),
+      visRunning: !!visRunning, visIdle: !visRunning, visPct, visBtn: visJob && visJob.status === 'active' ? 'Generating…' : 'Generate', motionLabel: clips > 0 ? clips + ' clips' : 'Motion', visScenes,
+
+      hasMusic: w.music, noMusic: !w.music, volPct: (w.volume * 100).toFixed(0) + '%', volVal: Math.round(w.volume * 100), onVol: (e) => this.upd({ volume: Number(e.target.value) / 100 }),
+      presetCaption: w.preset ? 'set by preset (' + preset.cap + ')' : 'default',
+
+      voicedLabel: voicedScenes.length + '/' + n + ' voiced', voicedFg: voicedTone.fg, voicedBg: voicedTone.bg,
+      propsLabel: n ? n + ' scenes · ' + propsLen.toFixed(1) + 's' : 'no props', hasProps: n > 0,
+      onRender: () => !renderRunning && n > 0 && this.run(k('render'), () => this.upd({ exported: true })),
+      renderRunning: !!renderRunning, renderIdle: !renderRunning, renderPct: (renderJob ? renderJob.progress : 0).toFixed(0) + '%', renderBtn: renderRunning ? 'Rendering…' : 'Render MP4', renderOp: n ? 1 : 0.6,
+      exported: w.exported, exportLen: propsLen.toFixed(1) + 's', exportMb: (propsLen * 0.21).toFixed(1) + ' MB',
+      pl: { bg: preset.bg, fg: preset.fg, accent: preset.accent, ratio: proj.ar === '16:9' ? '16 / 9' : proj.ar === '1:1' ? '1 / 1' : '9 / 16', maxW: proj.ar === '9:16' ? '300px' : '100%', line: w.scenes[0] ? w.scenes[0].narr : 'Kebanyakan orang minum kopi terlalu pagi.', on: w.scenes[0] ? w.scenes[0].on : '' },
+
+      pvAspect: pvChips([['9:16', false], ['16:9', true]], s.pv.wide, 'wide'), pvCap: pvChips([['karaoke', 'karaoke'], ['plain', 'plain'], ['none', 'none']], s.pv.cap, 'cap'), pvSafe: pvChips([['off', false], ['on', true]], s.pv.safe, 'safe'),
+      pvRatio: s.pv.wide ? '16 / 9' : '9 / 16', pvMaxW: s.pv.wide ? '100%' : '340px', pvSafeOn: s.pv.safe, pvKaraoke: s.pv.cap === 'karaoke', pvPlain: s.pv.cap === 'plain',
+      pvFrame: s.pv.wide ? '1920×1080' : '1080×1920', pvTotal: demoTotal.toFixed(1) + 's',
+      demo: DEMO.map((x, i) => ({ num: pad(i + 1), n: x.n, on: x.on, hasOn: !!x.on, d: x.d.toFixed(1) + 's' })),
+
+      llmSaved: !!s.saved.llm, voiceSaved: !!s.saved.voice, picSaved: !!s.saved.pics, budgetSaved: !!s.saved.budget,
+      saveLlm: saveBtn('llm'), saveVoice: saveBtn('voice'), savePics: saveBtn('pics'), saveBudget: saveBtn('budget'),
+      voiceReal: s.real.voice, voiceMock: !s.real.voice, picsReal: s.real.images, picsMock: !s.real.images,
+      voiceProv: s.real.voice ? 'elevenlabs' : 'mock', picProv: s.real.images ? 'fal' : 'mock',
+      onVoiceProv: (e) => this.setState((st) => ({ real: { ...st.real, voice: e.target.value === 'elevenlabs' } })),
+      onPicProv: (e) => this.setState((st) => ({ real: { ...st.real, images: e.target.value === 'fal' } })),
+
+      queues: QUEUES.map(([name, c]) => ({ name, c: '×' + c, worker: name !== 'music', idle: name === 'music' })),
+      smoke: jobView('diag:smoke', [['key', 'smoke/2026-12-04.txt'], ['bytes', '1.2 KB'], ['roundTrip', 'ok']].map(([a, b]) => ({ a, b }))),
+      rjob: jobView('diag:render', [['durationInSeconds', demoTotal.toFixed(1)], ['bytes', '2.4 MB'], ['frames', String(demoTotal * 30)]].map(([a, b]) => ({ a, b }))),
+      runSmoke: () => this.run('diag:smoke'), runRender: () => this.run('diag:render'),
+      costSteps: STEPS.slice(6).map(([num, , t]) => num + '. ' + t),
+    };
+  }
+}
+</script>
+</body>
+</html>
