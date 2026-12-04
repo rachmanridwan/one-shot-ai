@@ -1,3 +1,19 @@
+import {
+  budgetSettingsSchema,
+  computeProjectProgress,
+  estSecondsForNarration,
+  imageSettingsSchema,
+  llmSettingsSchema,
+  scriptLengthWithinSlack,
+  voiceSettingsSchema,
+} from "@cg/shared";
+import { eq } from "drizzle-orm";
+import { mergeSettings, readSetting, voiceUsdPerCharacter, writeSetting } from "../config";
+import { db } from "../db/client";
+import { settings as settingsTable } from "../db/schema";
+import { isChatModel } from "../providers/openai";
+import { toVoiceModelOption, toVoiceOption } from "../providers/elevenlabs";
+import { FalImageProvider } from "../providers/fal";
 import { versionsToPrune } from "../data/assets";
 import { seedFor } from "../providers/fal";
 import { extensionForMime, contentTypeFor } from "../storage/types";
@@ -100,6 +116,183 @@ check(
   "candidates within one job differ",
   seedFor({ ...base, variant: 0, seedSalt: "job-1" }) !== seedFor({ ...base, variant: 1, seedSalt: "job-1" }),
 );
+
+// --- Script length is measured, not trusted ------------------------------
+
+check("timing comes from the real word count", estSecondsForNarration("satu dua tiga empat lima enam") === 3.1, String(estSecondsForNarration("satu dua tiga empat lima enam")));
+check("empty narration is 0 seconds", estSecondsForNarration("   ") === 0);
+check("a 15s script of 42 words is rejected (budget 27-32)", !scriptLengthWithinSlack(42, "15s"));
+check("a 15s script of 34 words is accepted (within 10% slack)", scriptLengthWithinSlack(34, "15s"));
+check("a 15s script of 20 words is rejected", !scriptLengthWithinSlack(20, "15s"));
+check("a 60s script of 118 words is accepted", scriptLengthWithinSlack(118, "60s"));
+
+// --- Project progress (the stepper) -----------------------------------------
+
+type P = Parameters<typeof computeProjectProgress>[0];
+const NOW = "2026-12-03T10:00:00.000Z";
+const BEFORE = "2026-12-03T09:00:00.000Z";
+const AFTER = "2026-12-03T11:00:00.000Z";
+const scene = (n: number, extra: Record<string, unknown> = {}) => ({ id: `s${n}`, actualSeconds: null, staleFlags: [], updatedAt: BEFORE, ...extra });
+const fresh = (): P =>
+  ({
+    project: { presetId: null, staleFlags: [] },
+    angles: [],
+    hooks: [],
+    scenes: [],
+    review: null,
+    packaging: null,
+    assets: [],
+    lastRenderAt: null,
+  }) as unknown as P;
+const state = (p: ReturnType<typeof computeProjectProgress>, step: number) => p.steps.find((s) => s.step === step)?.state;
+
+const p0 = computeProjectProgress(fresh());
+check("a new project: topic and default style are done, Angle is next", p0.completed === 2 && p0.next === 2 && state(p0, 1) === "done" && state(p0, 7) === "done" && state(p0, 2) === "todo");
+
+const p1 = computeProjectProgress({ ...fresh(), angles: [{ isSelected: false }, { isSelected: false }] } as unknown as P);
+check("angles shown but none chosen: partly done, still next", state(p1, 2) === "partial" && p1.next === 2 && p1.steps[1]?.detail === "choose one");
+
+const text: P = {
+  ...fresh(),
+  angles: [{ isSelected: true }],
+  hooks: [{ isSelected: true }],
+  scenes: [scene(1), scene(2), scene(3)],
+  review: { overall: 6.4 },
+  packaging: { titleOptions: [] },
+} as unknown as P;
+const p2 = computeProjectProgress(text);
+check("steps 1-7 done after the text steps (style is the default); next is Voice", p2.completed === 7 && p2.next === 8 && state(p2, 4) === "done" && p2.steps[4]?.detail === "6.4/10");
+check("an unchanged style says 'default'", p2.steps[6]?.state === "done" && p2.steps[6]?.detail === "default");
+const p2b = computeProjectProgress({ ...text, project: { presetId: "22222222-2222-4222-8222-222222222222", staleFlags: [] } } as unknown as P);
+check("a style you picked shows its name", p2b.steps[6]?.state === "done" && p2b.steps[6]?.detail === "Warm editorial");
+
+const p3 = computeProjectProgress({ ...text, project: { presetId: null, staleFlags: ["review"] } } as unknown as P);
+check("a changed script makes the review 'redo' and it becomes next", state(p3, 5) === "stale" && p3.next === 5 && p3.steps[4]?.detail === "redo");
+
+const voiced = (count: number): P =>
+  ({ ...text, scenes: [1, 2, 3, 4].map((n) => scene(n, n <= count ? { actualSeconds: 4.2 } : {})) }) as unknown as P;
+const p4 = computeProjectProgress(voiced(2));
+check("2 of 4 scenes voiced: partly done with a count", state(p4, 8) === "partial" && p4.steps[7]?.detail === "2/4");
+check("all scenes voiced: done", state(computeProjectProgress(voiced(4)), 8) === "done");
+check("no scenes voiced: not started", state(computeProjectProgress(voiced(0)), 8) === "todo");
+
+const img = (sceneId: string, selected = true) => ({ kind: "image", isSelected: selected, sceneId, createdAt: BEFORE });
+const p5 = computeProjectProgress({ ...voiced(4), assets: [img("s1"), img("s2"), img("s3", false)] } as unknown as P);
+check("only chosen pictures count toward Visuals", state(p5, 9) === "partial" && p5.steps[8]?.detail === "2/4");
+
+const voiceAsset = (sceneId: string, provider: string) => ({ kind: "voice", isSelected: true, sceneId, provider, createdAt: BEFORE });
+const beeps = computeProjectProgress({ ...voiced(4), assets: [1, 2, 3, 4].map((n) => voiceAsset(`s${n}`, "mock")) } as unknown as P);
+check("voice made only by the placeholder is not 'done': it says placeholder", state(beeps, 8) === "partial" && beeps.steps[7]?.detail === "placeholder");
+const mixed = computeProjectProgress({ ...voiced(4), assets: [voiceAsset("s1", "elevenlabs"), voiceAsset("s2", "elevenlabs"), voiceAsset("s3", "mock"), voiceAsset("s4", "mock")] } as unknown as P);
+check("2 of 4 scenes with a real voice counts as 2/4", state(mixed, 8) === "partial" && mixed.steps[7]?.detail === "2/4");
+const realVoice = computeProjectProgress({ ...voiced(4), assets: [1, 2, 3, 4].map((n) => voiceAsset(`s${n}`, "elevenlabs")) } as unknown as P);
+check("every scene with a real voice is done", state(realVoice, 8) === "done");
+const art = (sceneId: string, provider: string) => ({ kind: "image", isSelected: true, sceneId, provider, createdAt: BEFORE });
+const flat = computeProjectProgress({ ...voiced(4), assets: [1, 2, 3, 4].map((n) => art(`s${n}`, "mock")) } as unknown as P);
+check("placeholder pictures are not 'done'", state(flat, 9) === "partial" && flat.steps[8]?.detail === "placeholder");
+const realArt = computeProjectProgress({ ...voiced(4), assets: [1, 2, 3, 4].map((n) => art(`s${n}`, "fal")) } as unknown as P);
+check("real pictures on every scene are done", state(realArt, 9) === "done");
+
+const all: P = {
+  ...voiced(4),
+  project: { presetId: "preset", staleFlags: [] },
+  assets: [img("s1"), img("s2"), img("s3"), img("s4"), { kind: "music", isSelected: true, sceneId: null, createdAt: BEFORE }],
+  lastRenderAt: NOW,
+} as unknown as P;
+const p6 = computeProjectProgress(all);
+check("everything finished and exported: 11 of 11", p6.completed === 11 && p6.next === 11);
+const p7 = computeProjectProgress({ ...all, assets: [...all.assets, { kind: "voice", isSelected: true, sceneId: "s1", createdAt: AFTER }] } as unknown as P);
+check("media changed after the export: Export is out of date", state(p7, 11) === "stale" && p7.next === 11 && p7.completed === 10);
+
+// --- Settings layer ------------------------------------------------------
+
+const llmDefaults = {
+  provider: "mock" as const,
+  model: "env-model",
+  inputUsdPer1M: 0.1,
+  outputUsdPer1M: 0.5,
+  maxOutputTokens: 4000,
+  reasoningEffort: "none" as const,
+  temperature: null,
+};
+const none = mergeSettings(llmSettingsSchema, llmDefaults, null);
+check("nothing saved: .env values are used", none.saved === false && none.settings.model === "env-model");
+const partial = mergeSettings(llmSettingsSchema, llmDefaults, { model: "saved-model", temperature: 0.7 });
+check(
+  "a saved field overrides .env, the rest still comes from .env",
+  partial.saved && partial.settings.model === "saved-model" && partial.settings.temperature === 0.7 && partial.settings.inputUsdPer1M === 0.1,
+);
+check(
+  "a saved blob that fails validation is ignored whole",
+  !mergeSettings(llmSettingsSchema, llmDefaults, { model: "x", inputUsdPer1M: -5 }).saved,
+);
+check("an empty saved object counts as nothing saved", !mergeSettings(llmSettingsSchema, llmDefaults, {}).saved);
+check(
+  "a saved provider choice overrides .env (switching on the Settings page works)",
+  mergeSettings(llmSettingsSchema, llmDefaults, { provider: "openai" }).settings.provider === "openai" &&
+    mergeSettings(llmSettingsSchema, llmDefaults, null).settings.provider === "mock",
+);
+const voiceDefaults = { provider: "mock" as const, modelId: "m", usdPer1kCredits: 0.2, creditFactor: 1 };
+check(
+  "the voice provider can be switched to ElevenLabs from the app",
+  mergeSettings(voiceSettingsSchema, voiceDefaults, { provider: "elevenlabs" }).settings.provider === "elevenlabs",
+);
+check("an unknown voice provider is rejected", !voiceSettingsSchema.safeParse({ ...voiceDefaults, provider: "robot" }).success);
+check("saved temperature null means 'do not send it'", mergeSettings(llmSettingsSchema, { ...llmDefaults, temperature: 0.7 }, { temperature: null }).settings.temperature === null);
+check(
+  "voice cost per character = price per 1k credits x credit factor / 1000",
+  Math.abs(voiceUsdPerCharacter({ ...voiceDefaults, creditFactor: 0.5 }) - 0.0001) < 1e-12,
+);
+check("voice settings reject a negative price", !voiceSettingsSchema.safeParse({ modelId: "m", usdPer1kCredits: -1, creditFactor: 1 }).success);
+
+// real round trip through the database, on a throwaway key
+const testKey = `selftest-${Date.now()}`;
+await writeSetting(testKey, { model: "round-trip" });
+check("a saved setting reads back", (await readSetting(testKey) as { model?: string } | null)?.model === "round-trip");
+await writeSetting(testKey, { model: "second" });
+check("saving again overwrites instead of duplicating", (await readSetting(testKey) as { model?: string } | null)?.model === "second");
+await db.delete(settingsTable).where(eq(settingsTable.key, testKey));
+check("an unknown setting reads as nothing", (await readSetting(testKey)) === null);
+
+// --- Pictures and budget settings ----------------------------------------
+
+const imageDefaults = {
+  provider: "mock" as const,
+  tier: "draft" as const,
+  draftModel: "fal-ai/flux/schnell",
+  finalModel: "fal-ai/flux/dev",
+  draftUsdPerMegapixel: 0.005,
+  finalUsdPerMegapixel: 0.025,
+};
+check(
+  "the picture provider can be switched to fal from the app",
+  mergeSettings(imageSettingsSchema, imageDefaults, { provider: "fal" }).settings.provider === "fal",
+);
+check("an unknown picture provider is rejected", !imageSettingsSchema.safeParse({ ...imageDefaults, provider: "robot" }).success);
+check("a negative picture price is rejected", !imageSettingsSchema.safeParse({ ...imageDefaults, draftUsdPerMegapixel: -1 }).success);
+const fal = new FalImageProvider();
+const portrait = { prompt: "p", ratio: "9:16" as const, index: 1, variant: 0 };
+const draftCost = fal.estimateUsd({ ...portrait, config: imageDefaults });
+const finalCost = fal.estimateUsd({ ...portrait, config: { ...imageDefaults, tier: "final" } });
+check("a 1080x1920 draft picture is priced by its 2.07 megapixels", Math.abs(draftCost - 0.005 * 2.0736) < 1e-6, String(draftCost));
+check("the final tier uses the final price", Math.abs(finalCost - 0.025 * 2.0736) < 1e-6 && finalCost > draftCost * 4);
+check("a saved price changes the estimate (not .env)", fal.estimateUsd({ ...portrait, config: { ...imageDefaults, draftUsdPerMegapixel: 0.01 } }) > draftCost);
+check("budget must be a non-negative dollar amount", budgetSettingsSchema.safeParse({ perVideoUsd: 0.5 }).success && !budgetSettingsSchema.safeParse({ perVideoUsd: -1 }).success);
+
+// --- Model and voice lists --------------------------------------------------
+
+check("chat models are kept", ["gpt-4.1", "gpt-5.4-mini", "gpt-6-luna", "o3"].every(isChatModel));
+check("audio, image, embedding and search models are dropped", !["gpt-4o-audio-preview", "gpt-image-1", "text-embedding-3-small", "gpt-4o-search-preview", "whisper-1", "tts-1", "gpt-live-1"].some(isChatModel));
+
+const account = toVoiceOption({ voice_id: "v1", name: "Roger", labels: { gender: "male", accent: "american", language: "en" }, preview_url: "https://x/y.mp3" }, "account");
+check("account voice facts are read from labels", account?.gender === "male" && account.language === "en" && account.source === "account" && account.previewUrl === "https://x/y.mp3");
+const library = toVoiceOption({ voice_id: "v2", name: "Citra", gender: "female", accent: "standard", language: "id", use_case: "narrative_story", description: " Gentle ", preview_url: null }, "library");
+check("library voice facts are read from the top level", library?.gender === "female" && library.language === "id" && library.useCase === "narrative_story" && library.description === "Gentle" && library.previewUrl === null);
+check("a voice with no id is dropped, not fatal", toVoiceOption({ name: "No id" }, "library") === null);
+const flash = toVoiceModelOption({ model_id: "eleven_flash_v2_5", name: "Flash", can_do_text_to_speech: true, token_cost_factor: 1, model_rates: { character_cost_multiplier: 0.5 }, languages: [{ language_id: "en", name: "English" }, { language_id: "id", name: "Indonesian" }] });
+check("a model that speaks Indonesian is flagged", flash?.supportsIndonesian === true && flash.creditFactor === 0.5 && flash.languageCount === 2);
+check("a model that cannot do text to speech is dropped", toVoiceModelOption({ model_id: "sts", can_do_text_to_speech: false }) === null);
+check("a model without Indonesian is flagged as such", toVoiceModelOption({ model_id: "old", can_do_text_to_speech: true, languages: [{ language_id: "en", name: "English" }] })?.supportsIndonesian === false);
 
 console.log(failures === 0 ? "media: all checks passed" : `media: ${failures} failed`);
 process.exit(failures === 0 ? 0 : 1);

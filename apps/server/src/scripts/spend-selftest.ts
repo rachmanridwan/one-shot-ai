@@ -1,5 +1,6 @@
 import type { Usage } from "@cg/shared";
 import { sql } from "drizzle-orm";
+import { getBudgetSettings, readSetting, writeSetting } from "../config";
 import { db } from "../db/client";
 import { env } from "../env";
 import {
@@ -93,7 +94,7 @@ async function call(
 }
 
 async function main(): Promise<void> {
-  const budget = env.VIDEO_BUDGET_USD;
+  const budget = (await getBudgetSettings()).settings.perVideoUsd;
   console.log(`budget under test: $${budget}`);
 
   const projectId = await makeProject(`spend selftest ${new Date().toISOString()}`);
@@ -320,6 +321,30 @@ async function main(): Promise<void> {
       );
     } finally {
       await dropProject(onceProjectId);
+    }
+
+    // 10. A per-video budget saved in the app is what the guard enforces.
+    const budgetProjectId = await makeProject(`spend selftest budget ${new Date().toISOString()}`);
+    const previousBudget = await readSetting("budget");
+    try {
+      await writeSetting("budget", { perVideoUsd: 0.05 });
+      const tooBig = await call(budgetProjectId, 0.1, "over-saved-budget");
+      check(
+        "a call over the saved budget is refused",
+        !tooBig.ok && tooBig.error instanceof BudgetExceededError && !tooBig.ran,
+      );
+      const small = await call(budgetProjectId, 0.04, "inside-saved-budget");
+      check("a call inside the saved budget runs", small.ok);
+      await writeSetting("budget", { perVideoUsd: 5 });
+      const afterRaise = await call(budgetProjectId, 0.1, "after-raising-budget");
+      check("raising the budget in the app lets the next call through", afterRaise.ok);
+    } finally {
+      if (previousBudget === null) {
+        await db.execute(sql`delete from settings where key = 'budget'`);
+      } else {
+        await writeSetting("budget", previousBudget);
+      }
+      await dropProject(budgetProjectId);
     }
 
     // 9. Cancelling really sticks: it cannot be overwritten or restarted.
