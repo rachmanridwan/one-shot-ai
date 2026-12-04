@@ -5,6 +5,7 @@ import {
   angles,
   assets,
   hooks,
+  jobs,
   packaging,
   projects,
   reviews,
@@ -55,6 +56,15 @@ export async function loadWorkspace(projectId: string): Promise<Workspace | null
       db.select().from(assets).where(eq(assets.projectId, projectId)).orderBy(desc(assets.version)),
     ]);
 
+  // When the video was last exported, so the stepper can tell "exported" from
+  // "exported, then changed". Renders are jobs, not assets.
+  const [lastRender] = await db
+    .select({ finishedAt: jobs.finishedAt })
+    .from(jobs)
+    .where(and(eq(jobs.projectId, projectId), eq(jobs.type, "render"), eq(jobs.status, "completed")))
+    .orderBy(desc(jobs.finishedAt))
+    .limit(1);
+
   const reviewRow = reviewRows[0];
   const packagingRow = packagingRows[0];
 
@@ -69,6 +79,7 @@ export async function loadWorkspace(projectId: string): Promise<Workspace | null
       assetRows.map(async (row) => toWireAsset(row, await storage.url(row.storageKey))),
     ),
     musicVolume: projectRow.musicVolume,
+    lastRenderAt: lastRender?.finishedAt ? lastRender.finishedAt.toISOString() : null,
   };
 }
 

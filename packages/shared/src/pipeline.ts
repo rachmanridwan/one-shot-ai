@@ -114,6 +114,8 @@ export const workspaceSchema = z.object({
   assets: z.array(assetSchema).default([]),
   /** Music bed mix level (0–1). */
   musicVolume: z.number().min(0).max(1).default(0.12),
+  /** When the last render finished, or null if the video was never exported. */
+  lastRenderAt: z.string().nullable().default(null),
 });
 export type Workspace = z.infer<typeof workspaceSchema>;
 

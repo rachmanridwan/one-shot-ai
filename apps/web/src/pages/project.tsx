@@ -1,4 +1,11 @@
-import { FORMAT_SPECS, platformLabel, type Workspace } from "@cg/shared";
+import {
+  FORMAT_SPECS,
+  computeProjectProgress,
+  platformLabel,
+  type ProjectProgress,
+  type StepState,
+  type Workspace,
+} from "@cg/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Lock } from "lucide-react";
@@ -20,7 +27,7 @@ import {
 } from "@/components/media-panels";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/feedback";
+import { Badge, Progress } from "@/components/ui/feedback";
 import { api } from "@/lib/api";
 import { PHASES, STEPS, TOTAL_STEPS, stepsForPhase } from "@/lib/steps";
 import { cn, relativeTime } from "@/lib/utils";
@@ -54,7 +61,11 @@ export function ProjectPage({ projectId }: { projectId: string }) {
   }
 
   const spec = FORMAT_SPECS[data.project.durationFormat];
-  const activeStep = manualStep ?? Math.min(data.project.currentStep, IMPLEMENTED_THROUGH);
+  // Progress is read from what exists (chosen angle, script, voiced scenes, exported
+  // video), not from a stored counter. Until the user clicks a step, open on the
+  // first one that is not finished.
+  const progress = computeProjectProgress(data);
+  const activeStep = manualStep ?? Math.min(progress.next, IMPLEMENTED_THROUGH);
 
   return (
     <>
@@ -64,7 +75,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
         actions={
           <>
             <Badge tone="muted" className="h-9 px-3">
-              Step {activeStep} of {TOTAL_STEPS}
+              Step {activeStep} of {TOTAL_STEPS} · {progress.completed} done
             </Badge>
             <Button asChild variant="ghost" size="sm">
               <Link to="/">
@@ -78,7 +89,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
 
       <div className="grid gap-5 lg:grid-cols-[248px_minmax(0,1fr)]">
         <Stepper
-          project={data.project}
+          progress={progress}
           activeStep={activeStep}
           onSelect={setManualStep}
         />
@@ -122,19 +133,41 @@ export function ProjectPage({ projectId }: { projectId: string }) {
   );
 }
 
+/** How each state looks in the stepper's small circle. */
+const CIRCLE: Record<StepState, string> = {
+  done: "border-success/50 bg-success/15 text-success",
+  partial: "border-amber-400/60 bg-amber-400/15 text-amber-300",
+  stale: "border-amber-400/60 bg-amber-400/15 text-amber-300",
+  todo: "border-border text-muted-foreground/60",
+};
+
 function Stepper({
-  project,
+  progress,
   activeStep,
   onSelect,
 }: {
-  project: Workspace["project"];
+  progress: ProjectProgress;
   activeStep: number;
   onSelect: (step: number) => void;
 }) {
+  const byStep = new Map(progress.steps.map((entry) => [entry.step, entry]));
+
   return (
     <aside className="lg:sticky lg:top-8 lg:self-start">
       <Card>
         <CardContent className="space-y-4 pt-4">
+          <div>
+            <div className="mb-1.5 flex items-baseline justify-between text-[11px]">
+              <span className="font-medium text-foreground">
+                {progress.completed} of {TOTAL_STEPS} done
+              </span>
+              <span className="text-muted-foreground">
+                {progress.completed >= TOTAL_STEPS ? "all finished" : `next: ${STEPS[progress.next - 1]?.title}`}
+              </span>
+            </div>
+            <Progress value={(progress.completed / TOTAL_STEPS) * 100} />
+          </div>
+
           {(Object.keys(PHASES) as (keyof typeof PHASES)[]).map((phase) => (
             <div key={phase}>
               <div
@@ -147,14 +180,17 @@ function Stepper({
               </div>
               <div className="space-y-0.5">
                 {stepsForPhase(phase).map((step) => {
-                  const done = step.step < project.currentStep;
+                  const entry = byStep.get(step.step);
+                  const state: StepState = entry?.state ?? "todo";
                   const active = step.step === activeStep;
+                  const isNext = step.step === progress.next && state !== "done";
                   const locked = step.step > IMPLEMENTED_THROUGH;
                   return (
                     <button
                       key={step.step}
                       type="button"
                       disabled={locked}
+                      aria-current={active ? "step" : undefined}
                       onClick={() => onSelect(step.step)}
                       className={cn(
                         "flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-xs transition-colors",
@@ -167,21 +203,44 @@ function Stepper({
                       <span
                         className={cn(
                           "grid size-4 shrink-0 place-items-center rounded-full border text-[9px] font-semibold",
-                          done && "border-success/40 bg-success/15 text-success",
-                          active && !done && "border-primary/50 bg-primary/15 text-primary",
-                          !done && !active && "border-border text-muted-foreground/60",
+                          CIRCLE[state],
+                          // The step to do next gets the accent ring, unless it is already partly done.
+                          isNext && state === "todo" && "border-primary/60 bg-primary/15 text-primary",
+                          active && "ring-2 ring-foreground/25",
                         )}
                       >
-                        {done ? <Check className="size-2.5" strokeWidth={3} /> : step.step}
+                        {state === "done" ? (
+                          <Check className="size-2.5" strokeWidth={3} />
+                        ) : state === "stale" ? (
+                          "!"
+                        ) : (
+                          step.step
+                        )}
                       </span>
                       <span
                         className={cn(
                           "min-w-0 flex-1 truncate",
-                          active ? "text-foreground" : "text-muted-foreground",
+                          active || state === "done"
+                            ? "text-foreground"
+                            : "text-muted-foreground",
                         )}
                       >
                         {step.title}
                       </span>
+                      {entry?.detail ? (
+                        <span
+                          className={cn(
+                            "shrink-0 text-[10px]",
+                            state === "partial" || state === "stale"
+                              ? "text-amber-300"
+                              : "text-muted-foreground",
+                          )}
+                        >
+                          {entry.detail}
+                        </span>
+                      ) : isNext ? (
+                        <span className="shrink-0 text-[10px] font-medium text-primary">next</span>
+                      ) : null}
                       {locked ? <Lock className="size-2.5 shrink-0" /> : null}
                     </button>
                   );
@@ -190,10 +249,23 @@ function Stepper({
             </div>
           ))}
 
-          <p className="border-t border-border pt-3 text-[10px] leading-relaxed text-muted-foreground">
-            Steps 7–10 generate media and cost money. Nothing is rendered until you
-            press export in step 11.
-          </p>
+          <div className="space-y-1 border-t border-border pt-3 text-[10px] leading-relaxed text-muted-foreground">
+            <div className="flex flex-wrap gap-x-3 gap-y-1">
+              <span className="flex items-center gap-1">
+                <span className="size-2 rounded-full bg-success/60" /> done
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="size-2 rounded-full bg-amber-400/70" /> partly done / redo
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="size-2 rounded-full border border-primary/70" /> next
+              </span>
+            </div>
+            <p>
+              Steps 7–10 generate media and cost money. Nothing is rendered until you
+              press export in step 11.
+            </p>
+          </div>
         </CardContent>
       </Card>
     </aside>
