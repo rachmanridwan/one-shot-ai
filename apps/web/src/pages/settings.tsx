@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CostAccuracyCard } from "@/components/cost-accuracy";
 import { Badge } from "@/components/ui/feedback";
 import { Input, Label } from "@/components/ui/field";
 import { api } from "@/lib/api";
@@ -38,6 +39,7 @@ export function SettingsPage() {
       <VoiceCard />
       <PicturesCard />
       <BudgetCard />
+      <CostAccuracyCard />
     </div>
   );
 }

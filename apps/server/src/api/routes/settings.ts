@@ -1,5 +1,6 @@
 import {
   budgetSettingsSchema,
+  type CostAccuracyResponse,
   imageSettingsSchema,
   llmSettingsSchema,
   voiceSettingsSchema,
@@ -8,7 +9,9 @@ import {
   type LlmSettingsResponse,
   type VoiceSettingsResponse,
 } from "@cg/shared";
+import { sql } from "drizzle-orm";
 import { Hono } from "hono";
+import { db } from "../../db/client";
 import {
   getBudgetSettings,
   getImageSettings,
@@ -162,4 +165,46 @@ settingsRoutes.put("/budget", async (c) => {
   }
   await saveBudgetSettings(parsed.data);
   return c.json({ ok: true });
+});
+
+// --- Cost accuracy --------------------------------------------------------
+
+/**
+ * Estimated vs recorded cost, per provider and model, over everything ever paid.
+ *
+ * "Recorded" is units x the price entered in Settings, so this shows how well the
+ * guard's estimate predicts the recorded cost. It cannot show whether the prices
+ * themselves are right; that needs the vendor's own usage page.
+ */
+settingsRoutes.get("/cost-accuracy", async (c) => {
+  const result = await db.execute<{
+    capability: string;
+    provider: string;
+    model: string;
+    calls: number;
+    estimated_usd: number;
+    recorded_usd: number;
+  }>(sql`
+    select capability,
+           provider,
+           split_part(model, ':', 1) as model,
+           count(*)::int as calls,
+           coalesce(sum(estimated_usd), 0)::double precision as estimated_usd,
+           coalesce(sum(actual_usd), 0)::double precision as recorded_usd
+    from paid_requests
+    where provider is not null and status in ('succeeded', 'failed')
+    group by capability, provider, split_part(model, ':', 1)
+    order by capability, provider, model
+  `);
+  const body: CostAccuracyResponse = {
+    rows: result.rows.map((row) => ({
+      capability: row.capability,
+      provider: row.provider,
+      model: row.model,
+      calls: Number(row.calls),
+      estimatedUsd: Number(row.estimated_usd),
+      recordedUsd: Number(row.recorded_usd),
+    })),
+  };
+  return c.json(body);
 });
