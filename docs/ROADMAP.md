@@ -54,8 +54,8 @@ is an estimate.
 | 1 | Cost estimator accuracy | 0 | 1–2 | **done 2026-12-04** (1.1 and 1.4 move to 4b) |
 | M1 | Accounts: login per person, invites, per-user scoping, on the owner's keys | none | 2–3 | **done 2026-12-08** |
 | M2 | Usage management step A (this is Phase 1b): per-job cap, per-video confirmation, monthly limits, Spend page | M1 | 1.5–2 | **done 2026-12-08** ($20 per user and $20 install) |
-| M3 | Leftovers: drop current_step, stale Diagnostics list, mobile nav | none | 0.3 | approved |
-| M4 | Style choices as data (this is Phase 2) | M1 | 2–3 | approved |
+| M3 | Leftovers: drop current_step, stale Diagnostics list, mobile nav | none | 0.3 | **done 2026-12-08** |
+| M4 | Style choices as data (this is Phase 2) | M1 | 2–3 | **done 2026-12-08** (44 starter choices; the Emoji caption style was left out) |
 | M5 | User workflows (this is Phase 3) | M4 | 1–2 | approved |
 | M6 | Usage management step B | M2 | 1 | approved |
 | M7 | Spike (this is Phase 4a): PS2 look, one Indonesian dialogue line, GPT Image 2 vs FLUX, one Seedance clip (~$1.50) | M2 | 0.5 | approved; **stops for the owner's verdict** |
@@ -192,18 +192,19 @@ Today one hardcoded preset (`packages/shared/src/presets.ts`) fuses colours, pic
 style, caption style, tone and music mood. The tools we studied keep these as separate
 menus that the user mixes, and so will we.
 
-- [ ] **2.1 Schema.** A `style_options` table: `kind` (`content_type`, `visual_style`,
+- [x] **2.1 Schema.** A `style_options` table: `kind` (`content_type`, `visual_style`,
       `tone`, `caption_style`, `music_mood`), `name`, `description`, `payload` (the prompt
       sentence or theme JSON for that kind), `isSeed`, `archivedAt`. Projects store the
       chosen id per kind, all nullable. Existing `presets`/`presetId` are migrated.
-- [ ] **2.2 Seed once.** The starter set (section 4) is written on first run only.
+- [x] **2.2 Seed once.** The starter set (section 4) is written on first run only.
       `STYLE_PRESETS` and the overwrite-on-start seeding are removed.
-- [ ] **2.3 Settings → Styles page.** A list per kind; add, edit, duplicate, delete.
-- [ ] **2.4 New-project screen.** Optional pickers next to duration and format, with
+- [x] **2.3 Styles page** (`/styles`, in the Studio nav). A list per kind; add, edit, duplicate, delete.
+- [x] **2.4 New-project screen.** Optional pickers next to duration and format, with
       "default" meaning the current behaviour.
-- [ ] **2.5 Wiring.** `prompts.ts` reads the chosen content type, tone and visual style.
+- [x] **2.5 Wiring.** `prompts.ts` reads the chosen content type, tone and visual style.
       The renderer reads the caption style. New caption renderers: bold keyword, pop,
-      minimal, emoji, off (karaoke and plain exist).
+      minimal, off (karaoke and plain exist). Emoji is left out because it needs per-word
+      emoji data the pipeline does not produce.
 
 **Decided in discussion: one screen for every content type.** There is no separate screen
 per type, because that would mean hardcoding each type. A content type is a *record* that a
@@ -299,6 +300,13 @@ because some image models refuse them. Users can add those themselves.
 
 The three current presets (Clean dark, Warm editorial, Neon tech) are migrated into
 these rows, so existing projects keep their look.
+
+**Built (M4).** The old `presets` table and `projects.preset_id` are kept only so the
+carry-over could run once; drop them in a later migration. One look changed slightly:
+Neon tech captions were 0.05 of the frame height and are now 0.048, the shared default.
+The step 7 panel edits all five choices of a project. A content type with `skipHook`
+marks step 3 as skipped. Choices made by the owner are shared with everyone; a
+member's are private to them.
 
 ## 5. Open questions and risks
 
