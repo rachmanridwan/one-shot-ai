@@ -90,10 +90,13 @@ export function NewProjectPage() {
   const [language, setLanguage] = useState<Language>("id");
   const [choices, setChoices] = useState<StyleChoices>(NO_STYLE_CHOICES);
   const [workflowId, setWorkflowId] = useState<string | null>(null);
+  const [dialogue, setDialogue] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const styles = useQuery(stylesQuery);
   const workflows = useQuery(workflowsQuery);
+  // A workflow that makes generated clips changes what is asked: the exact words, no duration.
+  const isClips = (workflows.data?.workflows ?? []).find((workflow) => workflow.id === workflowId)?.pipeline === "clips";
   const spec = FORMAT_SPECS[durationFormat];
 
   function chooseFormat(next: DurationFormat) {
@@ -114,8 +117,9 @@ export function NewProjectPage() {
         aspectRatio,
         language,
         mode: defaultModeFor(durationFormat),
-        ...choices,
+        ...(isClips ? {} : choices),
         workflowId,
+        ...(isClips ? { dialogue: dialogue.trim() } : {}),
       }),
     onSuccess: async (result) => {
       await queryClient.invalidateQueries({ queryKey: ["projects"] });
@@ -153,6 +157,10 @@ export function NewProjectPage() {
           setError(null);
           if (topic.trim().length === 0) {
             setError("A topic is required.");
+            return;
+          }
+          if (isClips && dialogue.trim().length === 0) {
+            setError("Write the words that will be spoken.");
             return;
           }
           create.mutate();
@@ -202,48 +210,50 @@ export function NewProjectPage() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Duration</CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-3">
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(110px,1fr))]">
-                {DURATION_FORMATS.map((value) => {
-                  const item = FORMAT_SPECS[value];
-                  const active = durationFormat === value;
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() => chooseFormat(value)}
-                      className={cn(
-                        "rounded-md border px-3 py-2.5 text-left transition-colors",
-                        active
-                          ? "border-primary bg-primary-soft"
-                          : "border-input bg-card hover:bg-muted",
-                      )}
-                    >
-                      <div
+          {!isClips ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Duration</CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-3">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(110px,1fr))]">
+                  {DURATION_FORMATS.map((value) => {
+                    const item = FORMAT_SPECS[value];
+                    const active = durationFormat === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => chooseFormat(value)}
                         className={cn(
-                          "text-sm font-semibold",
-                          active ? "text-primary" : "text-secondary-foreground",
+                          "rounded-md border px-3 py-2.5 text-left transition-colors",
+                          active
+                            ? "border-primary bg-primary-soft"
+                            : "border-input bg-card hover:bg-muted",
                         )}
                       >
-                        {item.label}
-                      </div>
-                      <div className="mt-0.5 text-[11px] text-muted-foreground">
-                        {item.narrationWords[0]}–{item.narrationWords[1]} words
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {spec.structure} · {spec.scenes[0]}–{spec.scenes[1]} scenes ·{" "}
-                {defaultModeFor(durationFormat)} mode
-              </p>
-            </CardContent>
-          </Card>
+                        <div
+                          className={cn(
+                            "text-sm font-semibold",
+                            active ? "text-primary" : "text-secondary-foreground",
+                          )}
+                        >
+                          {item.label}
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-muted-foreground">
+                          {item.narrationWords[0]}–{item.narrationWords[1]} words
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {spec.structure} · {spec.scenes[0]}–{spec.scenes[1]} scenes ·{" "}
+                  {defaultModeFor(durationFormat)} mode
+                </p>
+              </CardContent>
+            </Card>
+          ) : null}
 
           <Card>
             <CardHeader>
@@ -328,22 +338,45 @@ export function NewProjectPage() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Style</CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-3">
-              <p className="text-xs text-muted-foreground">
-                All optional. Leave a choice on Default for the plain behaviour, and change any of them later.
-              </p>
-              <StyleChoicesForm
-                value={choices}
-                onChange={setChoices}
-                options={styles.data?.options ?? []}
-                disabled={styles.isPending}
-              />
-            </CardContent>
-          </Card>
+          {isClips ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>The words</CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-2">
+                <Label htmlFor="dialogue">Exactly what is spoken</Label>
+                <Textarea
+                  id="dialogue"
+                  value={dialogue}
+                  onChange={(event) => setDialogue(event.target.value)}
+                  className="min-h-28"
+                  placeholder="The words, in the order they are said. The plan splits them across clips but never changes them."
+                />
+                <p className="text-[11px] leading-normal text-muted-foreground">
+                  A voice speaks about 2.5 to 3 words a second, and a clip is 4 to 15 seconds, so 25 words fill about 10 seconds.
+                </p>
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {!isClips ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Style</CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-3">
+                <p className="text-xs text-muted-foreground">
+                  All optional. Leave a choice on Default for the plain behaviour, and change any of them later.
+                </p>
+                <StyleChoicesForm
+                  value={choices}
+                  onChange={setChoices}
+                  options={styles.data?.options ?? []}
+                  disabled={styles.isPending}
+                />
+              </CardContent>
+            </Card>
+          ) : null}
         </div>
 
         <div className="lg:sticky lg:top-0 lg:self-start">
@@ -355,55 +388,103 @@ export function NewProjectPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3.5">
-              <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5">
-                <div>
-                  <dt className="eyebrow">Duration</dt>
-                  <dd className="mt-0.5 font-medium">{spec.label}</dd>
-                </div>
-                <div>
-                  <dt className="eyebrow">Scenes</dt>
-                  <dd className="mt-0.5 font-medium">
-                    {spec.scenes[0]}–{spec.scenes[1]}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="eyebrow">Aspect</dt>
-                  <dd className="mt-0.5 font-medium">{aspectRatio}</dd>
-                </div>
-                <div>
-                  <dt className="eyebrow">Mode</dt>
-                  <dd className="mt-0.5 font-medium capitalize">{defaultModeFor(durationFormat)}</dd>
-                </div>
-              </dl>
+              {isClips ? (
+                <>
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+                  <div>
+                    <dt className="eyebrow">Clip length</dt>
+                    <dd className="mt-0.5 font-medium">4–15 s</dd>
+                  </div>
+                  <div>
+                    <dt className="eyebrow">Aspect</dt>
+                    <dd className="mt-0.5 font-medium">{aspectRatio}</dd>
+                  </div>
+                </dl>
 
-              <Separator />
+                <Separator />
 
-              <div className="eyebrow">Up next</div>
-              <ol className="grid gap-2 text-xs text-secondary-foreground">
-                <li className="flex gap-2.5">
-                  <span className="font-mono font-medium text-primary">2</span>
-                  Five angles sized for a {formatAdjective(durationFormat)} video
-                </li>
-                <li className="flex gap-2.5">
-                  <span className="font-mono font-medium text-primary">3</span>
-                  Three to five hooks, each with a visual idea
-                </li>
-                <li className="flex gap-2.5">
-                  <span className="font-mono font-medium text-primary">4</span>
-                  Full script as {spec.scenes[0]}–{spec.scenes[1]} scenes
-                </li>
-                <li className="flex gap-2.5">
-                  <span className="font-mono font-medium text-primary">5</span>
-                  AI review before any media is generated
-                </li>
-              </ol>
+                <div className="eyebrow">Up next</div>
+                <ol className="grid gap-2 text-xs text-secondary-foreground">
+                  <li className="flex gap-2.5">
+                    <span className="font-mono font-medium text-primary">2</span>
+                    Your words split into clips, with a video prompt for each
+                  </li>
+                  <li className="flex gap-2.5">
+                    <span className="font-mono font-medium text-primary">3</span>
+                    Reference pictures of the character and anything else that must stay the same
+                  </li>
+                  <li className="flex gap-2.5">
+                    <span className="font-mono font-medium text-primary">4</span>
+                    A voice line for each clip, as a voice reference
+                  </li>
+                  <li className="flex gap-2.5">
+                    <span className="font-mono font-medium text-primary">5</span>
+                    The clips, one at a time, each priced before you press the button
+                  </li>
+                </ol>
 
-              <Separator />
+                <Separator />
 
-              <p className="rounded-md border border-border/60 bg-muted px-3 py-2.5 text-xs leading-normal text-secondary-foreground">
-                Steps 1–6 are text only and effectively free. Voice, images and
-                rendering start at step 7, after you approve the review.
-              </p>
+                <p className="rounded-md border border-border/60 bg-muted px-3 py-2.5 text-xs leading-normal text-secondary-foreground">
+                  Planning the clips is text only and costs a fraction of a cent. Reference pictures, voice lines and clips
+                  cost money, and a clip is the expensive part.
+                </p>
+
+                </>
+              ) : (
+                <>
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+                  <div>
+                    <dt className="eyebrow">Duration</dt>
+                    <dd className="mt-0.5 font-medium">{spec.label}</dd>
+                  </div>
+                  <div>
+                    <dt className="eyebrow">Scenes</dt>
+                    <dd className="mt-0.5 font-medium">
+                      {spec.scenes[0]}–{spec.scenes[1]}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="eyebrow">Aspect</dt>
+                    <dd className="mt-0.5 font-medium">{aspectRatio}</dd>
+                  </div>
+                  <div>
+                    <dt className="eyebrow">Mode</dt>
+                    <dd className="mt-0.5 font-medium capitalize">{defaultModeFor(durationFormat)}</dd>
+                  </div>
+                </dl>
+
+                <Separator />
+
+                <div className="eyebrow">Up next</div>
+                <ol className="grid gap-2 text-xs text-secondary-foreground">
+                  <li className="flex gap-2.5">
+                    <span className="font-mono font-medium text-primary">2</span>
+                    Five angles sized for a {formatAdjective(durationFormat)} video
+                  </li>
+                  <li className="flex gap-2.5">
+                    <span className="font-mono font-medium text-primary">3</span>
+                    Three to five hooks, each with a visual idea
+                  </li>
+                  <li className="flex gap-2.5">
+                    <span className="font-mono font-medium text-primary">4</span>
+                    Full script as {spec.scenes[0]}–{spec.scenes[1]} scenes
+                  </li>
+                  <li className="flex gap-2.5">
+                    <span className="font-mono font-medium text-primary">5</span>
+                    AI review before any media is generated
+                  </li>
+                </ol>
+
+                <Separator />
+
+                <p className="rounded-md border border-border/60 bg-muted px-3 py-2.5 text-xs leading-normal text-secondary-foreground">
+                  Steps 1–6 are text only and effectively free. Voice, images and
+                  rendering start at step 7, after you approve the review.
+                </p>
+
+                </>
+              )}
 
               {error ? (
                 <p className="rounded-lg border border-destructive/20 bg-destructive/8 px-3 py-2.5 text-xs text-destructive">

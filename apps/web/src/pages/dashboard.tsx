@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/feedback";
 import { projectsQuery } from "@/lib/query";
-import { STEPS } from "@/lib/steps";
+import { stepsFor } from "@/lib/steps";
 import { relativeTime } from "@/lib/utils";
 
 export function DashboardPage() {
@@ -109,14 +109,14 @@ export function DashboardPage() {
                     {project.topic}
                   </strong>
                   <span className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <Badge>{spec.label}</Badge>
+                    <Badge>{project.pipeline === "clips" ? "clips" : spec.label}</Badge>
                     <Badge>{platformLabel(project.platform)}</Badge>
                     <Badge>{project.aspectRatio}</Badge>
                     <Badge tone={project.mode === "quick" ? "primary" : "default"} className="capitalize">
                       {project.mode}
                     </Badge>
                     <span className="whitespace-nowrap text-[11px] text-muted-foreground">
-                      {finished ? "finished" : `next: ${STEPS[nextStep - 1]?.title ?? "—"}`} · updated{" "}
+                      {finished ? "finished" : `next: ${stepsFor(project.pipeline)[nextStep - 1]?.title ?? "—"}`} · updated{" "}
                       {relativeTime(project.updatedAt)}
                     </span>
                   </span>

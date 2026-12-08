@@ -1,9 +1,11 @@
 import {
   REASONING_EFFORTS,
   budgetSettingsSchema,
+  clipSettingsSchema,
   imageSettingsSchema,
   llmSettingsSchema,
   voiceSettingsSchema,
+  type ClipProviderName,
   type ImageProviderName,
   type ImageTier,
   type LlmProviderName,
@@ -50,6 +52,7 @@ export function SettingsPage() {
         <LlmCard />
         <VoiceCard />
         <PicturesCard />
+        <ClipsCard />
         <BudgetCard />
       </fieldset>
       {isOwner ? <CostAccuracyCard /> : null}
@@ -706,6 +709,176 @@ function PicturesCard() {
               <p className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
                 There is no <code>FAL_KEY</code> in .env, so picture generation will fail. Add the
                 key and restart the app.
+              </p>
+            ) : null}
+
+            <SaveRow
+              pending={save.isPending}
+              saved={justSaved}
+              error={formError ?? (save.error ? (save.error as Error).message : null)}
+              onSave={() => save.mutate()}
+              disabled={Boolean(formError)}
+            />
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// --- Generated clips ----------------------------------------------------------
+
+function ClipsCard() {
+  const queryClient = useQueryClient();
+  const current = useQuery({ queryKey: ["settings", "clips"], queryFn: () => api.clipSettings() });
+  const [form, setForm] = useState<{
+    provider: ClipProviderName;
+    endpoint: string;
+    resolution: "480p" | "720p";
+    price: string;
+    maxSeconds: string;
+    referenceModel: string;
+    referenceQuality: "low" | "medium" | "high";
+    referencePrice: string;
+  } | null>(null);
+  const [justSaved, setJustSaved] = useState(false);
+
+  useEffect(() => {
+    const data = current.data;
+    if (!data || form) return;
+    const s = data.settings;
+    setForm({
+      provider: s.provider,
+      endpoint: s.endpoint,
+      resolution: s.resolution,
+      price: String(s.usdPer1kTokens),
+      maxSeconds: String(s.maxClipSeconds),
+      referenceModel: s.referenceModel,
+      referenceQuality: s.referenceQuality,
+      referencePrice: String(s.referenceUsdPerImage),
+    });
+  }, [current.data, form]);
+
+  const parsed = form
+    ? clipSettingsSchema.safeParse({
+        provider: form.provider,
+        endpoint: form.endpoint,
+        resolution: form.resolution,
+        usdPer1kTokens: Number(form.price),
+        maxClipSeconds: Number(form.maxSeconds),
+        referenceModel: form.referenceModel,
+        referenceQuality: form.referenceQuality,
+        referenceUsdPerImage: Number(form.referencePrice),
+      })
+    : null;
+  const formError = parsed && !parsed.success ? (parsed.error.issues[0]?.message ?? "Check the values") : null;
+
+  const save = useMutation({
+    mutationFn: () => {
+      if (!parsed?.success) throw new Error(formError ?? "Check the values");
+      return api.saveClipSettings(parsed.data);
+    },
+    onSuccess: async () => {
+      setJustSaved(true);
+      await queryClient.invalidateQueries({ queryKey: ["settings", "clips"] });
+      await queryClient.invalidateQueries({ queryKey: ["quote"] });
+    },
+  });
+
+  const data = current.data;
+  const set = (patch: Partial<NonNullable<typeof form>>) => {
+    setJustSaved(false);
+    setForm((previous) => (previous ? { ...previous, ...patch } : previous));
+  };
+  // A clip is width x height x frames / 1024 tokens; 480p in 9:16 came back 496x864.
+  const perSecond = form
+    ? ((form.resolution === "480p" ? 496 * 864 : 1280 * 720) * 24 * Number(form.price)) / 1024 / 1000
+    : null;
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle>Generated clips</CardTitle>
+          {data ? (
+            <div className="flex flex-wrap gap-1.5">
+              <Badge tone={data.settings.provider === "fal" ? "success" : "warning"}>
+                {data.settings.provider === "fal" ? "real clips (fal)" : "placeholder clips"}
+              </Badge>
+              <KeyBadge set={data.keySet} name="FAL_KEY" />
+              <Badge tone="muted">{data.saved ? "saved here" : "from .env"}</Badge>
+            </div>
+          ) : null}
+        </div>
+        <CardDescription>
+          Talking clips for a clips workflow, made from reference pictures and a voice line. Billed per clip by its length;
+          reference pictures are billed per picture.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {current.isLoading || !form ? (
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : (
+          <>
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field label="Who makes the clips" help="Placeholder clips are a tiny free test video. fal makes real clips and charges per clip.">
+                <select
+                  value={form.provider}
+                  onChange={(event) => set({ provider: event.target.value as ClipProviderName })}
+                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+                >
+                  <option value="mock">Placeholder clips: free, not real video</option>
+                  <option value="fal">fal: real clips, charged per clip</option>
+                </select>
+              </Field>
+              <Field label="Resolution" help="480p is the draft quality that was tested. 720p costs more than twice as much.">
+                <select
+                  value={form.resolution}
+                  onChange={(event) => set({ resolution: event.target.value as "480p" | "720p" })}
+                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+                >
+                  <option value="480p">480p: draft</option>
+                  <option value="720p">720p</option>
+                </select>
+              </Field>
+              <Field label="Clip model (fal endpoint)" help="Takes reference pictures, a voice line and a prompt.">
+                <Input value={form.endpoint} onChange={(event) => set({ endpoint: event.target.value })} spellCheck={false} />
+              </Field>
+              <Field label="Price (USD per 1,000 tokens)" help="From fal's pricing page. Checked against fal's dashboard: it billed a 5 second 480p clip $0.567146.">
+                <Input type="number" min={0} step="0.0001" value={form.price} onChange={(event) => set({ price: event.target.value })} />
+              </Field>
+              <Field label="Longest clip (seconds)" help="The model allows 4 to 15.">
+                <Input type="number" min={4} max={15} step="1" value={form.maxSeconds} onChange={(event) => set({ maxSeconds: event.target.value })} />
+              </Field>
+              <Field label="Reference picture model" help="Makes the reference pictures.">
+                <Input value={form.referenceModel} onChange={(event) => set({ referenceModel: event.target.value })} spellCheck={false} />
+              </Field>
+              <Field label="Reference picture quality" help="Medium looked right in testing and costs a quarter of High.">
+                <select
+                  value={form.referenceQuality}
+                  onChange={(event) => set({ referenceQuality: event.target.value as "low" | "medium" | "high" })}
+                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25"
+                >
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                </select>
+              </Field>
+              <Field label="Reference picture price (USD each)" help="From fal's price table for the model and quality.">
+                <Input type="number" min={0} step="0.001" value={form.referencePrice} onChange={(event) => set({ referencePrice: event.target.value })} />
+              </Field>
+            </div>
+
+            {perSecond !== null && Number.isFinite(perSecond) ? (
+              <p className="text-xs text-muted-foreground">
+                That is about <strong className="text-foreground">${perSecond.toFixed(3)}</strong> per second of clip, or about{" "}
+                <strong className="text-foreground">${(perSecond * 10).toFixed(2)}</strong> for a 10 second clip.
+              </p>
+            ) : null}
+
+            {form.provider === "fal" && data && !data.keySet ? (
+              <p className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+                There is no <code>FAL_KEY</code> in .env, so clip generation will fail. Add the key and restart the app.
               </p>
             ) : null}
 

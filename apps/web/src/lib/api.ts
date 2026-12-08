@@ -8,6 +8,9 @@ import type {
   CreateProjectInput,
   CreateStyleInput,
   CreateWorkflowInput,
+  ClipSettings,
+  ClipSettingsResponse,
+  ReferenceRole,
   ProjectCostHistory,
   ImageSettings,
   ImageSettingsResponse,
@@ -65,6 +68,9 @@ export type QuoteAction =
   | "visuals"
   | "music"
   | "motion"
+  | "clips"
+  | "reference"
+  | "clip_plan"
   | "angles"
   | "hooks"
   | "script"
@@ -89,7 +95,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     credentials: "same-origin",
     ...init,
     headers: {
-      ...(init?.body ? { "content-type": "application/json" } : {}),
+      ...(init?.body && !(init.body instanceof FormData) ? { "content-type": "application/json" } : {}),
       ...init?.headers,
     },
   });
@@ -173,7 +179,7 @@ export const api = {
 
   /** Enqueues a step generation and returns the job to stream. */
   generate: (id: string, task: LlmTask, confirm?: ConfirmOptions) =>
-    request<{ job: Job }>(`/api/projects/${id}/${task}/generate${confirmQuery(confirm)}`, {
+    request<{ job: Job }>(`/api/projects/${id}/${task === "clip_plan" ? "clip-plan" : task}/generate${confirmQuery(confirm)}`, {
       method: "POST",
       body: JSON.stringify({}),
     }),
@@ -295,6 +301,30 @@ export const api = {
       body: JSON.stringify({ volume }),
     }),
 
+  // --- Generated clips ------------------------------------------------------
+
+  generateClips: (id: string, input: { sceneIds?: string[] }, confirm?: ConfirmOptions) =>
+    request<{ job: Job }>(`/api/projects/${id}/clips/generate${confirmQuery(confirm)}`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  generateReference: (id: string, input: { role: ReferenceRole; prompt: string }, confirm?: ConfirmOptions) =>
+    request<{ job: Job }>(`/api/projects/${id}/references/generate${confirmQuery(confirm)}`, {
+      method: "POST",
+      body: JSON.stringify({ reference: input }),
+    }),
+  uploadReference: (id: string, file: File, role: ReferenceRole) => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("role", role);
+    return request<Workspace>(`/api/projects/${id}/references/upload`, { method: "POST", body: form });
+  },
+  deleteReference: (id: string, assetId: string) =>
+    request<Workspace>(`/api/projects/${id}/references/${assetId}`, { method: "DELETE" }),
+  clipSettings: () => request<ClipSettingsResponse>("/api/settings/clips"),
+  saveClipSettings: (settings: ClipSettings) =>
+    request<{ ok: boolean }>("/api/settings/clips", { method: "PUT", body: JSON.stringify(settings) }),
+
   videoProps: (id: string) =>
     request<{ videoProps: VideoProps }>(`/api/projects/${id}/video-props`),
 
@@ -343,9 +373,9 @@ export const api = {
   costEstimate: (projectId: string) =>
     request<CostEstimate>(`/api/projects/${projectId}/cost-estimate`),
   /** What one click would cost, for the price on a button. */
-  quote: (projectId: string, action: QuoteAction, variants?: number) =>
+  quote: (projectId: string, action: QuoteAction, variants?: number, sceneId?: string) =>
     request<{ quoteUsd: number; monthRemainingUsd: number }>(
-      `/api/projects/${projectId}/quote?action=${action}${variants ? `&variants=${variants}` : ""}`,
+      `/api/projects/${projectId}/quote?action=${action}${variants ? `&variants=${variants}` : ""}${sceneId ? `&sceneId=${sceneId}` : ""}`,
     ),
   spend: () => request<SpendResponse>("/api/spend"),
   /** What a video has actually cost so far, one line per job. */

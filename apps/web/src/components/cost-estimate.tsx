@@ -22,6 +22,7 @@ export function CostEstimateBlock({ projectId }: { projectId: string }) {
     ["voice still to buy", data.voiceUsd],
     ["pictures still to buy", data.imagesUsd],
     ["music", data.musicUsd],
+    ["clips still to make", data.clipsUsd],
   ];
 
   return (

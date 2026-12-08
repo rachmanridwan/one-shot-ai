@@ -59,7 +59,7 @@ is an estimate.
 | M5 | User workflows (this is Phase 3) | M4 | 1–2 | **done 2026-12-08** (clips workflows can be stored but not yet attached) |
 | M6 | Usage management step B | M2 | 1 | **done 2026-12-08** (the parts that can be built without reading vendor invoices; see 1b.6) |
 | M7 | Spike (this is Phase 4a): PS2 look, one Indonesian dialogue line, GPT Image 2 vs FLUX, one Seedance clip (~$1.50) | M2 | 0.5 | **run 2026-12-08, $0.80 spent; waiting for the owner's verdict** |
-| M8 | Generated-clips pipeline (this is Phase 4b) | M5, M7 | 3–5 | only after the owner says go |
+| M8 | Generated-clips pipeline (this is Phase 4b) | M5, M7 | 3–5 | **built 2026-12-08, tested on mock providers; no real clip made through the app yet** |
 
 Execution order is M0 to M7, then a stop. M0 records the decisions. The old phase names
 (1b, 2, 3, 4a, 4b) are kept in the headings below for their detailed tasks.
@@ -343,25 +343,47 @@ whether the voice matches the ElevenLabs line.
 
 ## Phase 4b: Generated-clips pipeline
 
-- [ ] **4b.1 Project steps for `clips`:** idea and exact dialogue → reference pictures
-      (generate or upload, each with a stated role) → voice lines (ElevenLabs) → clip
-      plan (AI writing, following the workflow) → clips (cheap draft, then final) →
-      stitch and export.
-- [ ] **4b.2 fal video provider:** Seedance endpoints chosen in Settings, queue and poll
-      like `fal.ts`, `BilledFailureError` after billing, per-second price by tier and
-      resolution, optional last-frame output for chaining clips.
-- [ ] **4b.3 fal picture models:** `fal.ts` gets a per-model-family request and price
-      (FLUX today; GPT Image 2 and its `/edit` with reference images).
-- [ ] **4b.4 Renderer:** play the clip's own audio when it carries dialogue, skip the
-      narration track for those scenes, and apply the chosen caption style (or none).
-- [ ] **4b.5 Manual mode:** each clip prompt has a copy button, so the user can run it in
-      Seedance outside the app at no cost to the app.
-- [ ] **4b.6 Handoff update:** the old decisions "motion = Ken Burns only, fal video
-      ≈$0.07/s audio off" and "do not rewrite the composition for motion clips" are
-      superseded by this phase.
+- [x] **4b.1 Project steps for `clips`.** Steps are now data per pipeline
+      (`packages/shared/src/steps.ts`): Topic + dialogue, Clip plan, References, Voice line,
+      Clips, Music (optional), Preview + export. The project page, stepper and progress rules
+      read the project's own list, so it is the same screen as a narrated project. A clips
+      project is made by choosing a clips workflow on the new-project form, which then asks
+      for the exact words instead of a duration. The clip plan is a new writing task
+      (`clip_plan`) that splits the words and writes a prompt per clip; the server refuses a
+      plan that changes a single word.
+- [x] **4b.2 Clip provider.** `providers/fal-video.ts` (Seedance through fal's queue,
+      `providers/fal-queue.ts`, `BilledFailureError` once fal has the request), priced by the
+      verified token formula, with a free mock that returns a tiny placeholder clip. Settings
+      has a Generated clips card. **Not built:** a separate final tier (the non-fast price is
+      not published), and the last-frame option for chaining clips.
+- [x] **4b.3 Reference pictures.** A new asset kind (project level, each with a role):
+      generated with GPT Image 2 or uploaded (PNG, JPEG, WebP, up to 8 MB). **Deviation from the
+      plan:** the picture models were not added to `fal.ts`; reference generation lives with the
+      clip provider instead, so the narrated picture path was not touched. `/edit` was not used.
+- [x] **4b.4 Renderer.** A clip with its own speech plays unmuted, the voice line is not added
+      as narration, the scene lasts as long as its clip, and captions are off unless the
+      workflow fixes a style (the voice line's word timings do not match what Seedance says).
+- [x] **4b.5 Manual mode.** Every clip has a Copy prompt button that copies the full prompt
+      (reference legend, prompt, exact words).
+- [x] **4b.6 Handoff update.** The old motion decisions in `docs/NEXT-SESSION-HANDOFF.md`
+      are marked superseded.
+
+**Built into the clips steps from the spike:** the voice line is sized to its clip (about 3
+words per second in Indonesian, 2.5 in English, clip = voice + about a second), each clip shows
+whether its line fits (a line filling 75% to 97% of the clip is good), and "Set the clip to N s"
+fixes it in one click. The voice changer from the spike is not part of the pipeline, because
+the owner chose Seedance's own audio.
+
+**Tested** with `pnpm clips:selftest` (42 checks: sizing, dialogue kept, legend, price formula,
+plan, references, clips, props, quote, estimate, progress) and a browser pass of a whole clips
+project on a scratch database with every provider on mock, ending in a rendered 1080x1920 MP4
+that carries the clip's audio. Found and fixed on the way: references were numbered in a
+different order on screen than in the prompt, and the project page showed stale data after a
+job finished while another step was open.
 
 **Done when:** a user-uploaded clip workflow produces a stitched MP4 with dialogue, and
-its recorded cost matches the estimate shown before generation.
+its recorded cost matches the estimate shown before generation. The first half is shown on
+mock providers; the second needs one real clip made through the app, which has not been done.
 
 ---
 

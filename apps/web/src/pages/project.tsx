@@ -32,11 +32,9 @@ import { Badge, Progress } from "@/components/ui/feedback";
 import { api, ApiError } from "@/lib/api";
 import { workflowsQuery } from "@/lib/query";
 import { fieldClass } from "@/components/ui/field";
-import { PHASES, STEPS, TOTAL_STEPS, stepsForPhase } from "@/lib/steps";
+import { PHASES, stepsFor, stepsForPhase, type StepDefinition } from "@/lib/steps";
+import { ClipPlanPanel, ClipsPanel, ReferencesPanel, VoiceLineNote } from "@/components/clips-panels";
 import { cn, formatUsd, relativeTime } from "@/lib/utils";
-
-/** The furthest step the app can actually run today. */
-const IMPLEMENTED_THROUGH = 11;
 
 export function ProjectPage({ projectId }: { projectId: string }) {
   const { data, isPending } = useQuery({
@@ -44,7 +42,14 @@ export function ProjectPage({ projectId }: { projectId: string }) {
     queryFn: () => api.workspace(projectId),
   });
 
+  const queryClient = useQueryClient();
   const [manualStep, setManualStep] = useState<number | null>(null);
+  // Changing step refreshes the project, so a job that finished while another step was open
+  // (its panel was gone, so nothing refreshed the data) shows its result at once.
+  const goTo = (step: number) => {
+    setManualStep(step);
+    void queryClient.invalidateQueries({ queryKey: ["workspace", projectId] });
+  };
 
   if (isPending) {
     return <div className="h-64 animate-pulse rounded-lg border border-border bg-card" />;
@@ -68,7 +73,10 @@ export function ProjectPage({ projectId }: { projectId: string }) {
   // video), not from a stored counter. Until the user clicks a step, open on the
   // first one that is not finished.
   const progress = computeProjectProgress(data);
-  const activeStep = manualStep ?? Math.min(progress.next, IMPLEMENTED_THROUGH);
+  const steps = stepsFor(data.project.pipeline);
+  const total = steps.length;
+  const activeStep = manualStep ?? Math.min(progress.next, total);
+  const activeDefinition = steps[activeStep - 1];
 
   return (
     <>
@@ -78,7 +86,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
         actions={
           <>
             <Badge tone="primary" className="h-7 px-2.5">
-              Step {activeStep} of {TOTAL_STEPS} · {progress.completed} done
+              Step {activeStep} of {total} · {progress.completed} done
             </Badge>
             <Button asChild variant="outline" size="sm">
               <Link to="/">
@@ -92,9 +100,10 @@ export function ProjectPage({ projectId }: { projectId: string }) {
 
       <div className="grid items-start gap-4 lg:grid-cols-[248px_minmax(0,1fr)]">
         <Stepper
+          steps={steps}
           progress={progress}
           activeStep={activeStep}
-          onSelect={setManualStep}
+          onSelect={goTo}
         />
 
         <div className="min-w-0">
@@ -103,28 +112,26 @@ export function ProjectPage({ projectId }: { projectId: string }) {
               {String(activeStep).padStart(2, "0")}
             </span>
             <h2 className="text-base font-semibold tracking-[-0.01em]">
-              {STEPS[activeStep - 1]?.title}
+              {activeDefinition?.title}
             </h2>
           </div>
 
-          <StepBody step={activeStep} projectId={projectId} workspace={data} />
+          <StepBody stepId={activeDefinition?.id ?? "topic"} projectId={projectId} workspace={data} />
 
           <div className="mt-4 flex items-center justify-between">
             <Button
               variant="outline"
               size="sm"
               disabled={activeStep <= 1}
-              onClick={() => setManualStep(Math.max(1, activeStep - 1))}
+              onClick={() => goTo(Math.max(1, activeStep - 1))}
             >
               <ChevronLeft />
               Previous
             </Button>
             <Button
               size="sm"
-              disabled={activeStep >= IMPLEMENTED_THROUGH}
-              onClick={() =>
-                setManualStep(Math.min(IMPLEMENTED_THROUGH, activeStep + 1))
-              }
+              disabled={activeStep >= total}
+              onClick={() => goTo(Math.min(total, activeStep + 1))}
             >
               Next step
               <ChevronRight />
@@ -145,10 +152,12 @@ const CIRCLE: Record<StepState, string> = {
 };
 
 function Stepper({
+  steps,
   progress,
   activeStep,
   onSelect,
 }: {
+  steps: StepDefinition[];
   progress: ProjectProgress;
   activeStep: number;
   onSelect: (step: number) => void;
@@ -161,15 +170,15 @@ function Stepper({
         <div className="border-b border-border/60 px-3.5 py-3">
           <div className="mb-[7px] flex items-baseline justify-between text-[11.5px]">
             <strong className="whitespace-nowrap font-semibold">
-              {progress.completed} of {TOTAL_STEPS} done
+              {progress.completed} of {steps.length} done
             </strong>
             <span className="ml-2 truncate text-muted-foreground">
-              {progress.completed >= TOTAL_STEPS
+              {progress.completed >= steps.length
                 ? "all finished"
-                : `next: ${STEPS[progress.next - 1]?.title}`}
+                : `next: ${steps[progress.next - 1]?.title}`}
             </span>
           </div>
-          <Progress value={(progress.completed / TOTAL_STEPS) * 100} />
+          <Progress value={(progress.completed / steps.length) * 100} />
         </div>
 
         <div className="px-2 pb-2.5 pt-1.5">
@@ -178,12 +187,12 @@ function Stepper({
               <div className={cn("eyebrow mx-2 mb-1 mt-2.5", PHASES[phase].color)}>
                 {PHASES[phase].label}
               </div>
-              {stepsForPhase(phase).map((step) => {
+              {stepsForPhase(steps, phase).map((step) => {
                 const entry = byStep.get(step.step);
                 const state: StepState = entry?.state ?? "todo";
                 const active = step.step === activeStep;
                 const isNext = step.step === progress.next && state !== "done";
-                const locked = step.step > IMPLEMENTED_THROUGH;
+                const locked = false;
                 return (
                   <button
                     key={step.step}
@@ -257,8 +266,8 @@ function Stepper({
             </span>
           </div>
           <p>
-            Steps 7–10 generate media and cost money. Nothing is rendered until you press
-            export in step 11.
+            Steps that make pictures, voice or clips cost money, and each shows its price first.
+            Nothing is rendered until you press export.
           </p>
         </div>
       </Card>
@@ -267,37 +276,50 @@ function Stepper({
 }
 
 function StepBody({
-  step,
+  stepId,
   projectId,
   workspace,
 }: {
-  step: number;
+  stepId: string;
   projectId: string;
   workspace: Workspace;
 }) {
-  switch (step) {
-    case 1:
+  switch (stepId) {
+    case "topic":
       return <OverviewPanel workspace={workspace} />;
-    case 2:
+    case "angle":
       return <AnglesPanel projectId={projectId} workspace={workspace} />;
-    case 3:
+    case "hook":
       return <HooksPanel projectId={projectId} workspace={workspace} />;
-    case 4:
+    case "script":
       return <ScriptPanel projectId={projectId} workspace={workspace} />;
-    case 5:
+    case "review":
       return <ReviewPanel projectId={projectId} workspace={workspace} />;
-    case 6:
+    case "packaging":
       return <PackagingPanel projectId={projectId} workspace={workspace} />;
-    case 7:
+    case "style":
       return <StylePanel projectId={projectId} workspace={workspace} />;
-    case 8:
-      return <VoicePanel projectId={projectId} workspace={workspace} />;
-    case 9:
+    case "voice":
+      return workspace.project.pipeline === "clips" ? (
+        <>
+          <VoiceLineNote />
+          <VoicePanel projectId={projectId} workspace={workspace} />
+        </>
+      ) : (
+        <VoicePanel projectId={projectId} workspace={workspace} />
+      );
+    case "visuals":
       return <VisualsPanel projectId={projectId} workspace={workspace} />;
-    case 10:
+    case "music":
       return <MusicPanel projectId={projectId} workspace={workspace} />;
-    case 11:
+    case "export":
       return <RenderPanel projectId={projectId} workspace={workspace} />;
+    case "clipplan":
+      return <ClipPlanPanel projectId={projectId} workspace={workspace} />;
+    case "references":
+      return <ReferencesPanel projectId={projectId} workspace={workspace} />;
+    case "clips":
+      return <ClipsPanel projectId={projectId} workspace={workspace} />;
     default:
       return (
         <Card>
@@ -323,12 +345,19 @@ function OverviewPanel({ workspace }: { workspace: Workspace }) {
         <CardContent className="px-4 py-1.5">
           <Row label="Topic" value={project.topic} />
           {project.notes ? <Row label="Notes" value={project.notes} /> : null}
-          <Row label="Duration" value={`${spec.label} · ${spec.seconds}s`} />
-          <Row
-            label="Narration target"
-            value={`${spec.narrationWords[0]}–${spec.narrationWords[1]} words`}
-          />
-          <Row label="Scenes" value={`${spec.scenes[0]}–${spec.scenes[1]}`} />
+          {project.pipeline === "clips" ? (
+            <Row label="Dialogue" value={project.dialogue || "Not written yet"} />
+          ) : (
+            <>
+              <Row label="Duration" value={`${spec.label} · ${spec.seconds}s`} />
+              <Row
+                label="Narration target"
+                value={`${spec.narrationWords[0]}–${spec.narrationWords[1]} words`}
+              />
+              <Row label="Scenes" value={`${spec.scenes[0]}–${spec.scenes[1]}`} />
+            </>
+          )}
+          {project.pipeline === "clips" ? null : (
           <Row
             label="Structure"
             value={
@@ -337,6 +366,7 @@ function OverviewPanel({ workspace }: { workspace: Workspace }) {
                 : spec.structure
             }
           />
+          )}
           <Row label="Workflow" value={workspace.workflow?.name ?? "None"} />
           <Row
             label="Language"

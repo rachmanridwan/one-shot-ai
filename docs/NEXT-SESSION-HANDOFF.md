@@ -144,7 +144,7 @@ them speculatively.
 | Voiceover | **ElevenLabs**, start on **Flash/Turbo** tier | Listen to Indonesian output *before* paying for Multilingual. Verify the live per-1k-char price — the number in `.env.example` may be a promo rate. |
 | Voiceover fallback | **Azure TTS `id-ID`** | Only if ElevenLabs Indonesian doesn't clearly win a blind listen. Azure has word-boundary events and a free tier. |
 | Visuals | **FLUX on fal** — `schnell` for 2–3 candidates/scene, `dev` for the pick | Already implemented. |
-| Motion clips | **MVP = Ken Burns only.** Motion later, **hook scene first**, via **fal video models** (≈$0.07/s, audio off) | **Higgsfield is NOT a core provider.** It overlaps with fal and needs a public URL. Keep `higgsfield.ts` as an experimental path behind `VIDEO_MOTION`, unadvertised. |
+| Motion clips | **Superseded (2026-12-08):** generated talking clips now exist as the `clips` pipeline (Seedance via fal, about $0.11/s at 480p). The narrated pipeline still uses Ken Burns, and animating stills stays an experimental path. | **Higgsfield is NOT a core provider.** It overlaps with fal and needs a public URL. Keep `higgsfield.ts` as an experimental path behind `VIDEO_MOTION`, unadvertised. |
 | Music | Lyria *or* Stable Audio — undecided | Hear a sample from each, then pick. Not wired yet. |
 | Render | Local Remotion | 13 min/video today. |
 
@@ -243,7 +243,7 @@ else matters this session.
   "PT Jexa Progresi Teknologi" footer from the redesign are intended and stay.
 - Do not add Redis, a queue UI, or a provider abstraction layer beyond the existing
   one-function-per-capability adapters. (Multi-user accounts are now approved, see §3.)
-- Do not rewrite the Remotion composition to support motion clips this session.
+- (Superseded 2026-12-08.) The composition now plays a clip with its own audio (`clipHasAudio`); see ROADMAP Phase 4b.
 - Do not spend money on visuals before the script is approved — the quality gate
   in front of paid generation is the product's whole economic argument.
 
