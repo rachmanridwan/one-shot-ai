@@ -22,6 +22,7 @@ import type {
   ProjectResponse,
   Scene,
   Session,
+  SpendResponse,
   UpdatePackagingInput,
   UpdateProjectInput,
   UpdateSceneInput,
@@ -36,6 +37,27 @@ import type {
 } from "@cg/shared";
 
 /** Thin typed client. Every response is asserted against the shared contract. */
+
+/** Answers to the "this will cost" question, sent back with the repeated request. */
+export interface ConfirmOptions {
+  confirm?: boolean;
+  /** Also stop asking for this video. */
+  dontAskAgain?: boolean;
+}
+
+const confirmQuery = (confirm?: ConfirmOptions) =>
+  confirm?.confirm ? `?confirm=1${confirm.dontAskAgain ? "&dontAskAgain=1" : ""}` : "";
+
+export type QuoteAction =
+  | "voice"
+  | "visuals"
+  | "music"
+  | "motion"
+  | "angles"
+  | "hooks"
+  | "script"
+  | "review"
+  | "packaging";
 
 export class ApiError extends Error {
   constructor(
@@ -138,8 +160,8 @@ export const api = {
   workspace: (id: string) => request<Workspace>(`/api/projects/${id}/workspace`),
 
   /** Enqueues a step generation and returns the job to stream. */
-  generate: (id: string, task: LlmTask) =>
-    request<{ job: Job }>(`/api/projects/${id}/${task}/generate`, {
+  generate: (id: string, task: LlmTask, confirm?: ConfirmOptions) =>
+    request<{ job: Job }>(`/api/projects/${id}/${task}/generate${confirmQuery(confirm)}`, {
       method: "POST",
       body: JSON.stringify({}),
     }),
@@ -170,27 +192,35 @@ export const api = {
 
   // --- Media (steps 7–11) -------------------------------------------------
 
-  generateVoice: (id: string, body: { sceneIds?: string[] } = {}) =>
-    request<{ job: Job }>(`/api/projects/${id}/voice/generate`, {
+  generateVoice: (id: string, body: { sceneIds?: string[] } = {}, confirm?: ConfirmOptions) =>
+    request<{ job: Job }>(`/api/projects/${id}/voice/generate${confirmQuery(confirm)}`, {
       method: "POST",
       body: JSON.stringify(body),
     }),
 
-  generateVisuals: (id: string, body: { sceneIds?: string[]; variants?: number } = {}) =>
-    request<{ job: Job }>(`/api/projects/${id}/visuals/generate`, {
+  generateVisuals: (
+    id: string,
+    body: { sceneIds?: string[]; variants?: number } = {},
+    confirm?: ConfirmOptions,
+  ) =>
+    request<{ job: Job }>(`/api/projects/${id}/visuals/generate${confirmQuery(confirm)}`, {
       method: "POST",
       body: JSON.stringify(body),
     }),
 
   /** Optional: animates each scene's chosen still. Requires VIDEO_MOTION=higgsfield. */
-  generateMotion: (id: string, body: { sceneIds?: string[]; seconds?: number } = {}) =>
-    request<{ job: Job }>(`/api/projects/${id}/motion/generate`, {
+  generateMotion: (
+    id: string,
+    body: { sceneIds?: string[]; seconds?: number } = {},
+    confirm?: ConfirmOptions,
+  ) =>
+    request<{ job: Job }>(`/api/projects/${id}/motion/generate${confirmQuery(confirm)}`, {
       method: "POST",
       body: JSON.stringify(body),
     }),
 
-  generateMusic: (id: string, body: { mood?: string } = {}) =>
-    request<{ job: Job }>(`/api/projects/${id}/music/generate`, {
+  generateMusic: (id: string, body: { mood?: string } = {}, confirm?: ConfirmOptions) =>
+    request<{ job: Job }>(`/api/projects/${id}/music/generate${confirmQuery(confirm)}`, {
       method: "POST",
       body: JSON.stringify(body),
     }),
@@ -260,6 +290,12 @@ export const api = {
 
   costEstimate: (projectId: string) =>
     request<CostEstimate>(`/api/projects/${projectId}/cost-estimate`),
+  /** What one click would cost, for the price on a button. */
+  quote: (projectId: string, action: QuoteAction, variants?: number) =>
+    request<{ quoteUsd: number; monthRemainingUsd: number }>(
+      `/api/projects/${projectId}/quote?action=${action}${variants ? `&variants=${variants}` : ""}`,
+    ),
+  spend: () => request<SpendResponse>("/api/spend"),
   costAccuracy: () => request<CostAccuracyResponse>("/api/settings/cost-accuracy"),
 
   budgetSettings: () => request<BudgetSettingsResponse>("/api/settings/budget"),

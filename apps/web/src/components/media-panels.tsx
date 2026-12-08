@@ -19,13 +19,14 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useJobRunner } from "@/components/use-job";
+import { useQuote } from "@/components/use-quote";
 import { EmptyHint, GenerateBar } from "@/components/step-panels";
 import { VoicePicker } from "@/components/voice-picker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge, Progress, Separator } from "@/components/ui/feedback";
 import { api } from "@/lib/api";
-import { cn } from "@/lib/utils";
+import { cn, formatUsd } from "@/lib/utils";
 
 /** Panels for steps 7–11: style, voice, visuals, music, export. */
 
@@ -189,6 +190,7 @@ export function VoicePanel({
   workspace: Workspace;
 }) {
   const runner = useJobRunner(projectId);
+  const price = useQuote(projectId, "voice");
   const byScene = scenesWith(workspace, "voice");
   const totalActual = workspace.scenes.reduce(
     (sum, scene) => sum + (scene.actualSeconds ?? 0),
@@ -221,7 +223,8 @@ export function VoicePanel({
         running={runner.running}
         job={runner.job}
         error={runner.error}
-        onRun={() => void runner.run(() => api.generateVoice(projectId))}
+        onRun={() => void runner.run((confirm) => api.generateVoice(projectId, {}, confirm))}
+        priceUsd={price}
         disabled={workspace.scenes.length === 0}
       />
 
@@ -430,6 +433,8 @@ export function VisualsPanel({
   const byScene = scenesWith(workspace, "image");
   const clipsByScene = scenesWith(workspace, "video");
   const [variants, setVariants] = useState(2);
+  const visualsPrice = useQuote(projectId, "visuals", variants);
+  const motionPrice = useQuote(projectId, "motion");
   const selectedCount = workspace.assets.filter(
     (asset) => asset.kind === "image" && asset.isSelected,
   ).length;
@@ -469,23 +474,29 @@ export function VisualsPanel({
                 size="sm"
                 disabled={runner.running || workspace.scenes.length === 0}
                 onClick={() =>
-                  void runner.run(() =>
-                    api.generateVisuals(projectId, { variants }),
+                  void runner.run((confirm) =>
+                    api.generateVisuals(projectId, { variants }, confirm),
                   )
                 }
               >
                 {runner.running ? <Loader2 className="animate-spin" /> : <RefreshCw />}
                 {runner.running ? "Generating…" : "Generate"}
+                {!runner.running && visualsPrice !== undefined && visualsPrice > 0 ? (
+                  <span className="font-mono text-[11px] opacity-80">· {formatUsd(visualsPrice)}</span>
+                ) : null}
               </Button>
               <Button
                 size="sm"
                 variant="outline"
                 disabled={runner.running || selectedCount === 0}
                 title="Animate each scene's chosen still into a short clip (requires VIDEO_MOTION=higgsfield)"
-                onClick={() => void runner.run(() => api.generateMotion(projectId, {}))}
+                onClick={() => void runner.run((confirm) => api.generateMotion(projectId, {}, confirm))}
               >
                 <Film />
                 {clipCount > 0 ? `${clipCount} clips` : "Motion"}
+                {motionPrice !== undefined && motionPrice > 0 ? (
+                  <span className="font-mono text-[11px] opacity-80">· {formatUsd(motionPrice)}</span>
+                ) : null}
               </Button>
             </div>
           </div>
@@ -579,6 +590,7 @@ export function MusicPanel({
   workspace: Workspace;
 }) {
   const runner = useJobRunner(projectId);
+  const price = useQuote(projectId, "music");
   const queryClient = useQueryClient();
   const music = workspace.assets.filter((asset) => asset.kind === "music");
   const selected = music.find((asset) => asset.isSelected) ?? music[0];
@@ -599,7 +611,8 @@ export function MusicPanel({
         running={runner.running}
         job={runner.job}
         error={runner.error}
-        onRun={() => void runner.run(() => api.generateMusic(projectId))}
+        onRun={() => void runner.run((confirm) => api.generateMusic(projectId, {}, confirm))}
+        priceUsd={price}
       />
 
       {!selected ? (

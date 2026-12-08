@@ -17,6 +17,7 @@ import { NewProjectPage } from "@/pages/new-project";
 import { PreviewPage } from "@/pages/preview";
 import { ProjectPage } from "@/pages/project";
 import { SettingsPage } from "@/pages/settings";
+import { SpendPage } from "@/pages/spend";
 import { UsersPage } from "@/pages/users";
 
 export interface RouterContext {
@@ -117,6 +118,12 @@ const settingsRoute = createRoute({
   component: SettingsPage,
 });
 
+const spendRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/spend",
+  component: SpendPage,
+});
+
 const usersRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/users",
@@ -146,6 +153,7 @@ const routeTree = rootRoute.addChildren([
     diagnosticsRoute,
     previewRoute,
     settingsRoute,
+    spendRoute,
     usersRoute,
   ]),
 ]);

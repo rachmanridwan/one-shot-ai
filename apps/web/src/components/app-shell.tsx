@@ -10,15 +10,24 @@ import {
   Search,
   Settings,
   Users,
+  Wallet,
 } from "lucide-react";
 import type * as React from "react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { SpendConfirmProvider } from "@/components/spend-confirm";
 import { sessionQuery } from "@/lib/query";
 import { cn } from "@/lib/utils";
 
-type PagePath = "/" | "/projects/new" | "/preview" | "/settings" | "/diagnostics" | "/users";
+type PagePath =
+  | "/"
+  | "/projects/new"
+  | "/preview"
+  | "/settings"
+  | "/diagnostics"
+  | "/users"
+  | "/spend";
 
 const NAV_GROUPS: ReadonlyArray<{
   label: string;
@@ -35,6 +44,7 @@ const NAV_GROUPS: ReadonlyArray<{
     items: [
       { to: "/", label: "Projects", icon: FolderKanban },
       { to: "/preview", label: "Preview", icon: Clapperboard },
+      { to: "/spend", label: "Spend", icon: Wallet },
     ],
   },
   {
@@ -52,6 +62,7 @@ const SEARCH_PAGES: ReadonlyArray<{ to: PagePath; label: string; ownerOnly?: boo
   { to: "/", label: "Projects" },
   { to: "/projects/new", label: "New project" },
   { to: "/preview", label: "Preview" },
+  { to: "/spend", label: "Spend" },
   { to: "/settings", label: "Settings" },
   { to: "/users", label: "Users", ownerOnly: true },
   { to: "/diagnostics", label: "Diagnostics", ownerOnly: true },
@@ -64,6 +75,7 @@ function crumbFor(pathname: string): string {
   if (pathname.startsWith("/settings")) return "Settings";
   if (pathname.startsWith("/diagnostics")) return "Diagnostics";
   if (pathname.startsWith("/users")) return "Users";
+  if (pathname.startsWith("/spend")) return "Spend";
   return "Projects";
 }
 
@@ -95,6 +107,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   });
 
   return (
+    <SpendConfirmProvider>
     <div className="grid h-dvh grid-cols-1 md:grid-cols-[232px_minmax(0,1fr)]">
       <aside className="hidden min-h-0 flex-col border-r border-border bg-sidebar md:flex">
         <div className="flex min-h-12 items-center gap-2.5 border-b border-border px-4">
@@ -171,6 +184,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
     </div>
+    </SpendConfirmProvider>
   );
 }
 

@@ -23,10 +23,11 @@ import { useJobRunner } from "@/components/use-job";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CostEstimateBlock } from "@/components/cost-estimate";
+import { useQuote } from "@/components/use-quote";
 import { Badge, Progress, Separator } from "@/components/ui/feedback";
 import { Textarea } from "@/components/ui/field";
 import { api } from "@/lib/api";
-import { cn } from "@/lib/utils";
+import { cn, formatUsd } from "@/lib/utils";
 
 /**
  * Step 2–6 panels.
@@ -37,9 +38,11 @@ import { cn } from "@/lib/utils";
  */
 function useGeneration(projectId: string, task: LlmTask) {
   const runner = useJobRunner(projectId);
+  const price = useQuote(projectId, task);
 
   return {
-    start: () => runner.run(() => api.generate(projectId, task)),
+    start: () => runner.run((confirm) => api.generate(projectId, task, confirm)),
+    price,
     busy: runner.busy,
     job: runner.job,
     running: runner.running,
@@ -54,6 +57,7 @@ export function GenerateBar({
   onRun,
   disabled,
   error,
+  priceUsd,
 }: {
   label: string;
   running: boolean;
@@ -62,6 +66,8 @@ export function GenerateBar({
   disabled?: boolean;
   /** Set when the request to start the job was rejected. */
   error?: string | null;
+  /** What this click costs, shown on the button. Left out while loading. */
+  priceUsd?: number;
 }) {
   const failed = job?.status === "failed";
   return (
@@ -75,6 +81,9 @@ export function GenerateBar({
           <Button size="sm" onClick={onRun} disabled={running || disabled}>
             {running ? <Loader2 className="animate-spin" /> : job ? <RefreshCw /> : <Wand2 />}
             {running ? "Generating…" : job ? "Regenerate" : "Generate"}
+            {!running && priceUsd !== undefined && priceUsd > 0 ? (
+              <span className="font-mono text-[11px] opacity-80">· {formatUsd(priceUsd)}</span>
+            ) : null}
           </Button>
         </div>
         {running || failed ? (
@@ -151,6 +160,7 @@ export function AnglesPanel({
         job={generation.job}
         error={generation.error}
         onRun={() => void generation.start()}
+        priceUsd={generation.price}
       />
 
       {workspace.angles.length === 0 ? (
@@ -251,6 +261,7 @@ export function HooksPanel({
         job={generation.job}
         error={generation.error}
         onRun={() => void generation.start()}
+        priceUsd={generation.price}
       />
 
       {workspace.hooks.length === 0 ? (
@@ -333,6 +344,7 @@ export function ScriptPanel({
         job={generation.job}
         error={generation.error}
         onRun={() => void generation.start()}
+        priceUsd={generation.price}
       />
 
       {workspace.scenes.length > 0 ? (
@@ -519,6 +531,7 @@ export function ReviewPanel({
         job={generation.job}
         error={generation.error}
         onRun={() => void generation.start()}
+        priceUsd={generation.price}
         disabled={workspace.scenes.length === 0}
       />
 
@@ -632,6 +645,7 @@ export function PackagingPanel({
         job={generation.job}
         error={generation.error}
         onRun={() => void generation.start()}
+        priceUsd={generation.price}
         disabled={workspace.scenes.length === 0}
       />
 
