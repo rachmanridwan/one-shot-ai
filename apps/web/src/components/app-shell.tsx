@@ -13,6 +13,7 @@ import {
   Settings,
   Users,
   Wallet,
+  Workflow,
 } from "lucide-react";
 import type * as React from "react";
 import { useEffect, useRef, useState } from "react";
@@ -30,7 +31,8 @@ type PagePath =
   | "/diagnostics"
   | "/users"
   | "/spend"
-  | "/styles";
+  | "/styles"
+  | "/workflows";
 
 const NAV_GROUPS: ReadonlyArray<{
   label: string;
@@ -48,6 +50,7 @@ const NAV_GROUPS: ReadonlyArray<{
       { to: "/", label: "Projects", icon: FolderKanban },
       { to: "/preview", label: "Preview", icon: Clapperboard },
       { to: "/styles", label: "Styles", icon: Palette },
+      { to: "/workflows", label: "Workflows", icon: Workflow },
       { to: "/spend", label: "Spend", icon: Wallet },
     ],
   },
@@ -67,6 +70,7 @@ const SEARCH_PAGES: ReadonlyArray<{ to: PagePath; label: string; ownerOnly?: boo
   { to: "/projects/new", label: "New project" },
   { to: "/preview", label: "Preview" },
   { to: "/styles", label: "Styles" },
+  { to: "/workflows", label: "Workflows" },
   { to: "/spend", label: "Spend" },
   { to: "/settings", label: "Settings" },
   { to: "/users", label: "Users", ownerOnly: true },
@@ -82,6 +86,7 @@ function crumbFor(pathname: string): string {
   if (pathname.startsWith("/users")) return "Users";
   if (pathname.startsWith("/spend")) return "Spend";
   if (pathname.startsWith("/styles")) return "Styles";
+  if (pathname.startsWith("/workflows")) return "Workflows";
   return "Projects";
 }
 

@@ -39,6 +39,8 @@ export function toWireProject(row: ProjectRow): Project {
     captionStyleId: row.captionStyleId,
     musicMoodId: row.musicMoodId,
     contentInputs: row.contentInputs ?? {},
+    workflowId: row.workflowId ?? null,
+    pipeline: row.pipeline ?? "narrated",
     voiceId: row.voiceId,
     voiceName: row.voiceName,
     status: row.status,

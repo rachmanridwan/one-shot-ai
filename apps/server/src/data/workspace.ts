@@ -23,6 +23,7 @@ import {
 } from "../api/mappers";
 import type { PipelineContext } from "../providers/types";
 import { resolveProjectStyles } from "./styles";
+import { loadProjectWorkflow } from "./workflows";
 import { storage } from "../storage";
 
 /** Data access shared by the HTTP routes and the job handlers. */
@@ -102,7 +103,13 @@ export async function loadWorkspace(projectId: string): Promise<Workspace | null
     musicVolume: projectRow.musicVolume,
     lastRenderAt: lastRender?.finishedAt ? lastRender.finishedAt.toISOString() : null,
     styles: await resolveProjectStyles(projectRow),
+    workflow: await workflowSummary(projectRow.workflowId),
   };
+}
+
+async function workflowSummary(workflowId: string | null) {
+  const workflow = await loadProjectWorkflow(workflowId);
+  return workflow ? { id: workflow.id, name: workflow.name, pipeline: workflow.pipeline } : null;
 }
 
 /** The project plus whatever earlier steps the task depends on. */
@@ -138,6 +145,7 @@ export async function loadPipelineContext(
   return {
     project: toWireProject(projectRow),
     styles: await resolveProjectStyles(projectRow),
+    workflow: await loadProjectWorkflow(projectRow.workflowId),
     angle: angleRow ? toWireAngle(angleRow) : null,
     hook: hookRow ? toWireHook(hookRow) : null,
     scenes: sceneRows.map(toWireScene),

@@ -19,6 +19,7 @@ import { ProjectPage } from "@/pages/project";
 import { SettingsPage } from "@/pages/settings";
 import { SpendPage } from "@/pages/spend";
 import { StylesPage } from "@/pages/styles";
+import { WorkflowsPage } from "@/pages/workflows";
 import { UsersPage } from "@/pages/users";
 
 export interface RouterContext {
@@ -131,6 +132,12 @@ const stylesRoute = createRoute({
   component: StylesPage,
 });
 
+const workflowsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/workflows",
+  component: WorkflowsPage,
+});
+
 const usersRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/users",
@@ -162,6 +169,7 @@ const routeTree = rootRoute.addChildren([
     settingsRoute,
     spendRoute,
     stylesRoute,
+    workflowsRoute,
     usersRoute,
   ]),
 ]);

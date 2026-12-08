@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { WORKFLOW_PIPELINES } from "./workflows";
 import {
   ASPECT_RATIOS,
   ASSET_KINDS,
@@ -51,6 +52,9 @@ export const projectSchema = z.object({
   musicMoodId: z.string().nullable().default(null),
   /** Values for the content type's extra details, keyed by each detail's key. */
   contentInputs: z.record(z.string(), z.string()).default({}),
+  /** The uploaded method this project follows, and the kind of video it makes. */
+  workflowId: z.string().nullable().default(null),
+  pipeline: z.enum(WORKFLOW_PIPELINES).default("narrated"),
   /** Narrator chosen for this project; null = the default voice. */
   voiceId: z.string().nullable().default(null),
   voiceName: z.string().nullable().default(null),
@@ -77,6 +81,7 @@ export const createProjectSchema = projectSchema
     captionStyleId: true,
     musicMoodId: true,
     contentInputs: true,
+    workflowId: true,
   })
   .partial({
     notes: true,
@@ -91,6 +96,7 @@ export const createProjectSchema = projectSchema
     captionStyleId: true,
     musicMoodId: true,
     contentInputs: true,
+    workflowId: true,
   });
 export type CreateProjectInput = z.infer<typeof createProjectSchema>;
 
@@ -106,6 +112,9 @@ export const updateProjectSchema = projectSchema
     captionStyleId: true,
     musicMoodId: true,
     contentInputs: true,
+    // The workflow goes through PATCH /projects/:id/workflow, which checks it.
+    workflowId: true,
+    pipeline: true,
   })
   .partial();
 export type UpdateProjectInput = z.infer<typeof updateProjectSchema>;

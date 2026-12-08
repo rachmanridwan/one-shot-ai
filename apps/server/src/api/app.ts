@@ -16,6 +16,7 @@ import { projectRoutes } from "./routes/projects";
 import { settingsRoutes } from "./routes/settings";
 import { spendRoutes } from "./routes/spend";
 import { styleRoutes } from "./routes/styles";
+import { workflowRoutes } from "./routes/workflows";
 import { systemRoutes } from "./routes/system";
 import { userRoutes } from "./routes/users";
 
@@ -52,6 +53,7 @@ export function createApp() {
   secured.route("/settings", settingsRoutes);
   secured.route("/spend", spendRoutes);
   secured.route("/styles", styleRoutes);
+  secured.route("/workflows", workflowRoutes);
   secured.use("/system/*", requireOwner);
   secured.route("/system", systemRoutes);
   secured.use("/users", requireOwner);

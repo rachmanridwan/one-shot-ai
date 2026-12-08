@@ -1,5 +1,7 @@
 import {
+  AVAILABLE_PIPELINES,
   CAPTION_STYLES,
+  MAX_WORKFLOW_CHARS,
   NO_STYLES,
   STYLE_KINDS,
   STYLE_PAYLOAD_SCHEMAS,
@@ -11,6 +13,10 @@ import {
   describeBeats,
   matchBeat,
   normaliseContentInputs,
+  createWorkflowInputSchema,
+  parseWorkflowDocument,
+  workflowPreamble,
+  workflowStats,
   estSecondsForNarration,
   imageSettingsSchema,
   llmSettingsSchema,
@@ -22,6 +28,8 @@ import { eq } from "drizzle-orm";
 import { mergeSettings, readSetting, voiceUsdPerCharacter, writeSetting } from "../config";
 import { db } from "../db/client";
 import { settings as settingsTable } from "../db/schema";
+import { buildCall } from "../prompts";
+import type { PipelineContext } from "../providers/types";
 import { isChatModel } from "../providers/openai";
 import { toVoiceModelOption, toVoiceOption } from "../providers/elevenlabs";
 import { FalImageProvider } from "../providers/fal";
@@ -259,6 +267,42 @@ check("two beats cannot share a name", !STYLE_PAYLOAD_SCHEMAS.content_type.safeP
 check("two extra details cannot share a key", !STYLE_PAYLOAD_SCHEMAS.content_type.safeParse({ beats: [{ name: "A", share: 100 }], inputs: [{ key: "x", label: "X" }, { key: "x", label: "Y" }] }).success);
 check("a visual style needs real hex colours", !STYLE_PAYLOAD_SCHEMAS.visual_style.safeParse({ imageStyle: "x", theme: { background: "black", foreground: "#ffffff", accent: "#ff0000" } }).success);
 check("a caption style must be one the renderer knows", !STYLE_PAYLOAD_SCHEMAS.caption_style.safeParse({ style: "sparkle" }).success);
+
+// --- Workflows ---------------------------------------------------------------
+
+const withFront = parseWorkflowDocument("---\nname: My method\ndescription: \"Short and tidy\"\n---\n\nStep one.\nStep two.\n", "ignored.md");
+check("front matter gives the name and description and is removed from the text", withFront.name === "My method" && withFront.description === "Short and tidy" && withFront.instructions === "Step one.\nStep two.");
+const plainHeader = parseWorkflowDocument("name: Plain header\ndescription: Two lines\n\nBody text here.");
+check("leading name and description lines work without dashes", plainHeader.name === "Plain header" && plainHeader.description === "Two lines" && plainHeader.instructions === "Body text here.");
+const noHeader = parseWorkflowDocument("Always start with the ending.\nname: this is just a sentence later", "My-Great_method.txt");
+check("text with no header is left whole and takes its name from the file", noHeader.instructions.startsWith("Always start with") && noHeader.instructions.includes("name: this is just") && noHeader.name === "My Great method");
+check("no header and no file name is called Untitled workflow", parseWorkflowDocument("Just text").name === "Untitled workflow");
+check("a byte order mark and Windows line endings are handled", parseWorkflowDocument("﻿name: Win\r\n\r\nA\r\nB").instructions === "A\nB");
+check("an unclosed front matter fence is not treated as a header", parseWorkflowDocument("---\nname: Oops\nstill going").instructions.startsWith("---"));
+check("size is counted in characters and about a quarter as many tokens", workflowStats("x".repeat(401)).chars === 401 && workflowStats("x".repeat(401)).approxTokens === 101);
+check("an empty method is refused", !createWorkflowInputSchema.safeParse({ name: "A", instructions: "   " }).success);
+check("a method over the size cap is refused", !createWorkflowInputSchema.safeParse({ name: "A", instructions: "x".repeat(MAX_WORKFLOW_CHARS + 1) }).success);
+check("a workflow defaults to the narrated pipeline with nothing locked", (() => { const w = createWorkflowInputSchema.parse({ name: "A", instructions: "B" }); return w.pipeline === "narrated" && w.locks.captionStyle === null && !w.inputs.dialogue; })());
+check("only the narrated pipeline can run for now", AVAILABLE_PIPELINES.join() === "narrated");
+
+const fakeContext = (workflow: PipelineContext["workflow"]) => ({
+  project: { topic: "Tea", notes: "", durationFormat: "60s", platform: "tiktok", aspectRatio: "9:16", goal: "educate", language: "en", contentInputs: {} },
+  styles: NO_STYLES,
+  workflow,
+  angle: null,
+  hook: null,
+  scenes: [],
+}) as unknown as PipelineContext;
+const wf = { id: "w1", name: "Test method", instructions: "Open on the ending. Never use the word amazing." };
+const plain = buildCall("angles", fakeContext(null));
+const guided = buildCall("angles", fakeContext(wf));
+check("without a workflow the writer is told nothing extra", !plain.system.includes("<workflow>"));
+check("with a workflow its text is in the writer instructions", guided.system.includes("Open on the ending. Never use the word amazing.") && guided.system.includes('"Test method"'));
+check("the workflow comes first and the output rules stay last", guided.system.startsWith("The person who asked") && guided.system.endsWith(plain.system));
+check("every writing task gets the workflow", (["angles", "hooks", "script", "review", "packaging"] as const).every((task) => buildCall(task, fakeContext(wf)).system.includes("<workflow>")));
+check("the user message and schema are unchanged by a workflow", guided.prompt === plain.prompt && JSON.stringify(guided.jsonSchema) === JSON.stringify(plain.jsonSchema));
+check("a longer method makes the call longer, so the price estimate rises", guided.system.length > plain.system.length + wf.instructions.length);
+check("the preamble names the workflow and wraps the text", workflowPreamble(wf).includes("<workflow>\n" + wf.instructions + "\n</workflow>"));
 
 // --- Settings layer ------------------------------------------------------
 

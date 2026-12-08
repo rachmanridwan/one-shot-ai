@@ -2,6 +2,7 @@ import {
   computeProjectProgress,
   createProjectSchema,
   projectStylesInputSchema,
+  projectWorkflowInputSchema,
   updateProjectSchema,
   type Project,
   type ProjectListItem,
@@ -15,6 +16,7 @@ import { quoteJob } from "../../data/quote";
 import { monthStatus } from "../../data/spendLimits";
 import { NO_CHOICES, planProjectChoices } from "../../data/styles";
 import { getProjectRow, loadWorkspace } from "../../data/workspace";
+import { planProjectWorkflow } from "../../data/workflows";
 import { db } from "../../db/client";
 import { projects } from "../../db/schema";
 import { toWireProject } from "../mappers";
@@ -80,6 +82,9 @@ projectRoutes.post("/", async (c) => {
   );
   if (!plan.ok) return c.json({ error: "invalid", message: plan.message }, 400);
 
+  const workflow = await planProjectWorkflow(currentUser(c), input.workflowId);
+  if (!workflow.ok) return c.json({ error: "invalid", message: workflow.message }, 400);
+
   const [row] = await db
     .insert(projects)
     .values({
@@ -94,6 +99,8 @@ projectRoutes.post("/", async (c) => {
       mode: input.mode ?? defaultModeFor(input.durationFormat),
       ...plan.choices,
       contentInputs: plan.contentInputs,
+      workflowId: workflow.workflowId,
+      pipeline: workflow.pipeline,
       status: "draft",
     })
     .returning();
@@ -122,6 +129,28 @@ projectRoutes.patch("/:id/styles", async (c) => {
   await db
     .update(projects)
     .set({ ...plan.choices, contentInputs: plan.contentInputs, updatedAt: new Date() })
+    .where(eq(projects.id, id));
+  return c.json(await loadWorkspace(id));
+});
+
+/**
+ * Changes the written method a project follows (or clears it). It only affects text
+ * written from now on. Returns the whole workspace.
+ */
+projectRoutes.patch("/:id/workflow", async (c) => {
+  const parsed = projectWorkflowInputSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: "invalid body", detail: parsed.error.issues }, 400);
+
+  const id = c.req.param("id");
+  const project = await getProjectRow(id);
+  if (!project) return c.json({ error: "not found" }, 404);
+
+  const choice = await planProjectWorkflow(currentUser(c), parsed.data.workflowId);
+  if (!choice.ok) return c.json({ error: "invalid", message: choice.message }, 400);
+
+  await db
+    .update(projects)
+    .set({ workflowId: choice.workflowId, pipeline: choice.pipeline, updatedAt: new Date() })
     .where(eq(projects.id, id));
   return c.json(await loadWorkspace(id));
 });

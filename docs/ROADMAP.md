@@ -56,7 +56,7 @@ is an estimate.
 | M2 | Usage management step A (this is Phase 1b): per-job cap, per-video confirmation, monthly limits, Spend page | M1 | 1.5–2 | **done 2026-12-08** ($20 per user and $20 install) |
 | M3 | Leftovers: drop current_step, stale Diagnostics list, mobile nav | none | 0.3 | **done 2026-12-08** |
 | M4 | Style choices as data (this is Phase 2) | M1 | 2–3 | **done 2026-12-08** (44 starter choices; the Emoji caption style was left out) |
-| M5 | User workflows (this is Phase 3) | M4 | 1–2 | approved |
+| M5 | User workflows (this is Phase 3) | M4 | 1–2 | **done 2026-12-08** (clips workflows can be stored but not yet attached) |
 | M6 | Usage management step B | M2 | 1 | approved |
 | M7 | Spike (this is Phase 4a): PS2 look, one Indonesian dialogue line, GPT Image 2 vs FLUX, one Seedance clip (~$1.50) | M2 | 0.5 | approved; **stops for the owner's verdict** |
 | M8 | Generated-clips pipeline (this is Phase 4b) | M5, M7 | 3–5 | only after the owner says go |
@@ -232,18 +232,26 @@ changes the output, and deleting a seed style does not bring it back on restart.
 
 ## Phase 3: User workflows
 
-- [ ] **3.1 Schema.** A `workflows` table: `name`, `description`, `instructions`,
+- [x] **3.1 Schema.** A `workflows` table: `name`, `description`, `instructions`,
       `pipeline` (`narrated` | `clips`), `inputs` (which of dialogue, character image,
       product image, voice sample to ask for), `locks` (for example captions off,
       max clip seconds, resolution), timestamps. Size cap with a warning when long.
-- [ ] **3.2 Settings → Workflows page.** Paste text or upload `.md`/`.txt`. A leading
+- [x] **3.2 Workflows page** (`/workflows`, in the Studio nav). Paste text or upload `.md`/`.txt`. A leading
       `name:`/`description:` header fills those fields. Shows the token length and what
       it adds to each writing call's cost.
-- [ ] **3.3 Project picks a workflow** (optional). The project then asks only for the
-      inputs the workflow declared.
-- [ ] **3.4 Writing steps use it.** The workflow text becomes the system instructions;
+- [x] **3.3 Project picks a workflow** (optional), on the new-project form and from the
+      project overview. The inputs a workflow declares are stored but not asked for yet:
+      that comes with the clips pipeline (4b), because the narrated pipeline has no use
+      for a character picture or a voice sample.
+- [x] **3.4 Writing steps use it.** The workflow text becomes the system instructions;
       the code appends only the output contract (JSON schema). Output is validated as
       today.
+
+**Built (M5).** The text goes ahead of every writing task's own instructions, and the
+task's output rules stay last, so replies are still checked. Because the price estimate
+and the job quote both count the instruction length, a long method is priced in. A
+clips workflow can be saved now, but a project cannot follow it until 4b. The workflow
+text is never sent to the browser as part of a project, only on the Workflows page.
 
 **Done when:** the user uploads a workflow through the UI and a narrated project follows
 it. Clip workflows (like the PS ones) run end to end after Phase 4b.

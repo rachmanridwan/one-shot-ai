@@ -1,4 +1,5 @@
 import {
+  AVAILABLE_PIPELINES,
   FORMAT_SPECS,
   computeProjectProgress,
   platformLabel,
@@ -6,7 +7,7 @@ import {
   type StepState,
   type Workspace,
 } from "@cg/shared";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Lock } from "lucide-react";
 import { useState } from "react";
@@ -28,7 +29,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge, Progress } from "@/components/ui/feedback";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
+import { workflowsQuery } from "@/lib/query";
+import { fieldClass } from "@/components/ui/field";
 import { PHASES, STEPS, TOTAL_STEPS, stepsForPhase } from "@/lib/steps";
 import { cn, relativeTime } from "@/lib/utils";
 
@@ -326,7 +329,15 @@ function OverviewPanel({ workspace }: { workspace: Workspace }) {
             value={`${spec.narrationWords[0]}–${spec.narrationWords[1]} words`}
           />
           <Row label="Scenes" value={`${spec.scenes[0]}–${spec.scenes[1]}`} />
-          <Row label="Structure" value={spec.structure} />
+          <Row
+            label="Structure"
+            value={
+              workspace.styles.contentType
+                ? `${workspace.styles.contentType.name}: ${workspace.styles.contentType.payload.beats.map((beat) => beat.name).join(" → ")}`
+                : spec.structure
+            }
+          />
+          <Row label="Workflow" value={workspace.workflow?.name ?? "None"} />
           <Row
             label="Language"
             value={project.language === "id" ? "Bahasa Indonesia" : "English"}
@@ -334,6 +345,8 @@ function OverviewPanel({ workspace }: { workspace: Workspace }) {
           <Row label="Created" value={relativeTime(project.createdAt)} />
         </CardContent>
       </Card>
+
+      <WorkflowCard workspace={workspace} />
 
       <Card>
         <CardHeader>
@@ -349,6 +362,53 @@ function OverviewPanel({ workspace }: { workspace: Workspace }) {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+/** Which uploaded method this project follows. Changing it affects text written from now on. */
+function WorkflowCard({ workspace }: { workspace: Workspace }) {
+  const queryClient = useQueryClient();
+  const projectId = workspace.project.id;
+  const workflows = useQuery(workflowsQuery);
+  const [error, setError] = useState<string | null>(null);
+  const choose = useMutation({
+    mutationFn: (workflowId: string | null) => api.setProjectWorkflow(projectId, workflowId),
+    onMutate: () => setError(null),
+    onSuccess: (next) => queryClient.setQueryData(["workspace", projectId], next),
+    onError: (cause) => setError(cause instanceof ApiError ? cause.message : "Could not change the workflow."),
+  });
+  const list = workflows.data?.workflows ?? [];
+  const current = workspace.workflow;
+  const known = current ? list.some((workflow) => workflow.id === current.id) : true;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Workflow</CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-2">
+        <select
+          aria-label="Workflow"
+          value={current?.id ?? ""}
+          disabled={choose.isPending || workflows.isPending}
+          onChange={(event) => choose.mutate(event.target.value || null)}
+          className={cn(fieldClass, "h-8")}
+        >
+          <option value="">None</option>
+          {!known && current ? <option value={current.id}>{current.name} (archived)</option> : null}
+          {list.map((workflow) => (
+            <option key={workflow.id} value={workflow.id} disabled={!AVAILABLE_PIPELINES.includes(workflow.pipeline)}>
+              {workflow.name}
+              {AVAILABLE_PIPELINES.includes(workflow.pipeline) ? "" : " (generated clips: not available yet)"}
+            </option>
+          ))}
+        </select>
+        <p className="text-[11px] leading-normal text-muted-foreground">
+          Its instructions are added to every writing step. Changing it only affects text you write from now on.
+        </p>
+        {error ? <p className="text-[11px] text-destructive">{error}</p> : null}
+      </CardContent>
+    </Card>
   );
 }
 

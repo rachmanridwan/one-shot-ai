@@ -23,6 +23,8 @@ export interface PipelineContext {
   project: Project;
   /** The project's style choices, resolved. An unset choice is null (the plain default). */
   styles: ProjectStyles;
+  /** The written method the project follows, if any. Its text goes ahead of the task's own instructions. */
+  workflow?: { id: string; name: string; instructions: string } | null;
   /** Present from step 3 onward. */
   angle?: Angle | null;
   /** Present from step 4 onward. */

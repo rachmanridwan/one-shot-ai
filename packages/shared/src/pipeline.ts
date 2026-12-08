@@ -10,6 +10,7 @@ import {
   sceneSchema,
 } from "./entities";
 import { projectStylesSchema, NO_STYLES } from "./styles";
+import { WORKFLOW_PIPELINES } from "./workflows";
 
 /**
  * The text pipeline (steps 2–6).
@@ -114,6 +115,8 @@ export const workspaceSchema = z.object({
   lastRenderAt: z.string().nullable().default(null),
   /** The project's style choices, resolved to their contents. */
   styles: projectStylesSchema.default(NO_STYLES),
+  /** The workflow the project follows, if any (its text stays on the server). */
+  workflow: z.object({ id: z.string(), name: z.string(), pipeline: z.enum(WORKFLOW_PIPELINES) }).nullable().default(null),
 });
 export type Workspace = z.infer<typeof workspaceSchema>;
 

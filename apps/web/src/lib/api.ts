@@ -7,6 +7,7 @@ import type {
   CreateInviteResponse,
   CreateProjectInput,
   CreateStyleInput,
+  CreateWorkflowInput,
   ImageSettings,
   ImageSettingsResponse,
   InviteInfo,
@@ -32,6 +33,10 @@ import type {
   UpdateProjectInput,
   UpdateSceneInput,
   UpdateStyleInput,
+  UpdateWorkflowInput,
+  ListWorkflowsResponse,
+  ParsedWorkflow,
+  Workflow,
   UpdateUserInput,
   UserRole,
   VideoProps,
@@ -261,6 +266,27 @@ export const api = {
   duplicateStyle: (id: string) =>
     request<{ option: StyleOption }>(`/api/styles/${id}/duplicate`, { method: "POST" }),
   archiveStyle: (id: string) => request<{ ok: boolean }>(`/api/styles/${id}`, { method: "DELETE" }),
+
+  // --- Workflows (written methods people upload) ---------------------------
+
+  workflows: () => request<ListWorkflowsResponse>("/api/workflows"),
+  parseWorkflow: (text: string, filename?: string) =>
+    request<ParsedWorkflow>("/api/workflows/parse", {
+      method: "POST",
+      body: JSON.stringify({ text, filename }),
+    }),
+  createWorkflow: (input: CreateWorkflowInput) =>
+    request<{ workflow: Workflow }>("/api/workflows", { method: "POST", body: JSON.stringify(input) }),
+  updateWorkflow: (id: string, patch: UpdateWorkflowInput) =>
+    request<{ workflow: Workflow }>(`/api/workflows/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  duplicateWorkflow: (id: string) =>
+    request<{ workflow: Workflow }>(`/api/workflows/${id}/duplicate`, { method: "POST" }),
+  archiveWorkflow: (id: string) => request<{ ok: boolean }>(`/api/workflows/${id}`, { method: "DELETE" }),
+  setProjectWorkflow: (projectId: string, workflowId: string | null) =>
+    request<Workspace>(`/api/projects/${projectId}/workflow`, {
+      method: "PATCH",
+      body: JSON.stringify({ workflowId }),
+    }),
 
   setMusicVolume: (projectId: string, volume: number) =>
     request<Workspace>(`/api/projects/${projectId}/music`, {

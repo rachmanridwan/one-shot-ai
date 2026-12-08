@@ -9,6 +9,7 @@ import {
   packagingDraftSchema,
   reviewDraftSchema,
   scriptDraftSchema,
+  workflowPreamble,
   type LlmTask,
 } from "@cg/shared";
 import { z } from "zod";
@@ -171,6 +172,12 @@ Produce:
 - hashtags: 4–8, lowercase, no spaces.`;
       break;
   }
+
+  // A workflow the person uploaded goes first. The task's own system text, which ends with
+  // the output rules, stays last so the reply is still the JSON the app checks.
+  if (context.workflow) system = `${workflowPreamble(context.workflow)}
+
+${system}`;
 
   return {
     task,

@@ -1,5 +1,6 @@
 import {
   ASPECT_RATIOS,
+  AVAILABLE_PIPELINES,
   DEFAULT_FORMAT,
   DURATION_FORMATS,
   FORMAT_SPECS,
@@ -22,10 +23,10 @@ import { PageHeader } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/feedback";
-import { Label, Textarea } from "@/components/ui/field";
+import { Label, Textarea, fieldClass } from "@/components/ui/field";
 import { NO_STYLE_CHOICES, StyleChoicesForm, type StyleChoices } from "@/components/style-choices";
 import { api, ApiError } from "@/lib/api";
-import { stylesQuery } from "@/lib/query";
+import { stylesQuery, workflowsQuery } from "@/lib/query";
 import { cn } from "@/lib/utils";
 
 function Chip({
@@ -88,9 +89,11 @@ export function NewProjectPage() {
   );
   const [language, setLanguage] = useState<Language>("id");
   const [choices, setChoices] = useState<StyleChoices>(NO_STYLE_CHOICES);
+  const [workflowId, setWorkflowId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const styles = useQuery(stylesQuery);
+  const workflows = useQuery(workflowsQuery);
   const spec = FORMAT_SPECS[durationFormat];
 
   function chooseFormat(next: DurationFormat) {
@@ -112,6 +115,7 @@ export function NewProjectPage() {
         language,
         mode: defaultModeFor(durationFormat),
         ...choices,
+        workflowId,
       }),
     onSuccess: async (result) => {
       await queryClient.invalidateQueries({ queryKey: ["projects"] });
@@ -290,6 +294,37 @@ export function NewProjectPage() {
                   </div>
                 </div>
               </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Workflow</CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-2">
+              <Label htmlFor="workflow">Method to follow (optional)</Label>
+              <select
+                id="workflow"
+                value={workflowId ?? ""}
+                disabled={workflows.isPending}
+                onChange={(event) => setWorkflowId(event.target.value || null)}
+                className={cn(fieldClass, "h-8")}
+              >
+                <option value="">None</option>
+                {(workflows.data?.workflows ?? []).map((workflow) => {
+                  const runnable = AVAILABLE_PIPELINES.includes(workflow.pipeline);
+                  return (
+                    <option key={workflow.id} value={workflow.id} disabled={!runnable}>
+                      {workflow.name}
+                      {runnable ? "" : " (generated clips: not available yet)"}
+                    </option>
+                  );
+                })}
+              </select>
+              <p className="text-[11px] leading-normal text-muted-foreground">
+                {(workflows.data?.workflows ?? []).find((workflow) => workflow.id === workflowId)?.description ||
+                  "A workflow is a written method you uploaded. Its instructions are added to every writing step. Add one on the Workflows page."}
+              </p>
             </CardContent>
           </Card>
 

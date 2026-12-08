@@ -30,6 +30,13 @@ export const stylesQuery = {
   staleTime: 10_000,
 };
 
+/** Every workflow this person can use (their own and the shared ones). */
+export const workflowsQuery = {
+  queryKey: ["workflows"] as const,
+  queryFn: () => api.workflows(),
+  staleTime: 10_000,
+};
+
 export const projectsQuery = {
   queryKey: ["projects"] as const,
   queryFn: () => api.listProjects(),

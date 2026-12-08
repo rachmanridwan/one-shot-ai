@@ -18,6 +18,9 @@ import type {
   UnitType,
   UserRole,
   VisualType,
+  WorkflowInputs,
+  WorkflowLocks,
+  WorkflowPipeline,
 } from "@cg/shared";
 import {
   boolean,
@@ -119,6 +122,30 @@ export const presets = pgTable("presets", {
   createdAt,
 });
 
+/**
+ * A written method a person uploaded or pasted (see packages/shared/src/workflows.ts).
+ * The app ships none. `instructions` is prepended to what the writer is told. A row with
+ * no owner is shared with everyone; one with an owner is that person's own. Rows are
+ * archived, never deleted, so a project that follows one keeps working.
+ */
+export const workflows = pgTable(
+  "workflows",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerId: uuid("owner_id").references(() => users.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    instructions: text("instructions").notNull(),
+    pipeline: text("pipeline").$type<WorkflowPipeline>().notNull().default("narrated"),
+    inputs: jsonb("inputs").$type<WorkflowInputs>().notNull().default({ dialogue: false, characterImage: false, productImage: false, voiceSample: false }),
+    locks: jsonb("locks").$type<WorkflowLocks>().notNull().default({ captionStyle: null, maxClipSeconds: null, resolution: null }),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [index("workflows_owner_idx").on(table.ownerId)],
+);
+
 export const projects = pgTable(
   "projects",
   {
@@ -152,6 +179,9 @@ export const projects = pgTable(
     musicMoodId: uuid("music_mood_id").references(() => styleOptions.id, { onDelete: "set null" }),
     /** Values for the content type's extra details, keyed by each detail's key. */
     contentInputs: jsonb("content_inputs").$type<Record<string, string>>().notNull().default({}),
+    /** The uploaded method this project follows, and what kind of video it makes. */
+    workflowId: uuid("workflow_id").references(() => workflows.id, { onDelete: "set null" }),
+    pipeline: text("pipeline").$type<WorkflowPipeline>().notNull().default("narrated"),
     status: text("status").$type<ProjectStatus>().notNull().default("draft"),
     /** Music bed level, 0–1. Ducking is applied at render time. */
     musicVolume: doublePrecision("music_volume").notNull().default(0.12),
@@ -429,6 +459,7 @@ export const settings = pgTable("settings", {
 });
 
 export type StyleOptionRow = typeof styleOptions.$inferSelect;
+export type WorkflowRow = typeof workflows.$inferSelect;
 export type UserRow = typeof users.$inferSelect;
 export type InviteRow = typeof invites.$inferSelect;
 export type ProjectRow = typeof projects.$inferSelect;

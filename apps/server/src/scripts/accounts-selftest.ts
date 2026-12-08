@@ -2,6 +2,7 @@ import { eq, inArray } from "drizzle-orm";
 import { createApp } from "../api/app";
 import { issueSession, readSession } from "../auth";
 import { getOwnedProjectRow } from "../data/workspace";
+import { loadProjectWorkflow } from "../data/workflows";
 import {
   acceptInvite,
   createInvite,
@@ -10,7 +11,7 @@ import {
   updateUser,
 } from "../data/users";
 import { closeDb, db } from "../db/client";
-import { invites, jobs, projects, users } from "../db/schema";
+import { invites, jobs, projects, users, workflows } from "../db/schema";
 import { createJobRow } from "../jobs/store";
 import { burnPasswordCheck, hashPassword, verifyPasswordHash } from "../lib/password";
 
@@ -86,6 +87,7 @@ async function makeProject(ownerId: string, topic: string) {
 
 const createdUserIds: string[] = [];
 const createdProjectIds: string[] = [];
+const createdWorkflowIds: string[] = [];
 
 try {
   // --- Passwords ------------------------------------------------------------
@@ -233,12 +235,74 @@ try {
   check("a disabled user cannot sign in again", (await login(bob.email)) === null);
   await updateUser(bob.id, { disabled: false });
   check("an enabled user can sign in again", (await login(bob.email)) !== null);
+
+  // --- Workflows ------------------------------------------------------------
+  console.log("workflows");
+  const SECRET = `unique-method-text-${tag}`;
+  const post = (path: string, cookie: string, body: unknown) =>
+    call(path, { method: "POST", cookie, body: JSON.stringify(body) });
+  const listWorkflowsAs = async (cookie: string) =>
+    ((await (await call("/api/workflows", { cookie })).json()) as { workflows: Array<{ id: string; name: string; canEdit: boolean; mine: boolean; shared: boolean }> }).workflows;
+
+  const sharedRes = await post("/api/workflows", ownerCookie, { name: `${tag} shared`, instructions: SECRET });
+  const shared = ((await sharedRes.json()) as { workflow: { id: string; shared: boolean } }).workflow;
+  createdWorkflowIds.push(shared.id);
+  check("the owner can add a workflow, and it is shared", sharedRes.status === 201 && shared.shared === true);
+  check("a member sees the owner's workflow but cannot edit it", (await listWorkflowsAs(bobCookie)).some((w) => w.id === shared.id && !w.canEdit));
+  check("a member cannot change the owner's workflow", (await call(`/api/workflows/${shared.id}`, { method: "PATCH", cookie: bobCookie, body: JSON.stringify({ name: "hacked" }) })).status === 403);
+  check("a member cannot archive the owner's workflow", (await call(`/api/workflows/${shared.id}`, { method: "DELETE", cookie: bobCookie })).status === 403);
+
+  const copyRes = await call(`/api/workflows/${shared.id}/duplicate`, { method: "POST", cookie: bobCookie });
+  const copy = ((await copyRes.json()) as { workflow: { id: string; mine: boolean; canEdit: boolean; name: string } }).workflow;
+  createdWorkflowIds.push(copy.id);
+  check("a member can copy it, and the copy is theirs to edit", copyRes.status === 201 && copy.mine && copy.canEdit && copy.name.endsWith("(copy)"));
+  check("a member's copy is private: another member does not see it", !(await listWorkflowsAs(aliceCookie)).some((w) => w.id === copy.id));
+  check("... and neither does the owner", !(await listWorkflowsAs(ownerCookie)).some((w) => w.id === copy.id));
+  check("another member cannot copy or change it either (404)", (await call(`/api/workflows/${copy.id}/duplicate`, { method: "POST", cookie: aliceCookie })).status === 404 && (await call(`/api/workflows/${copy.id}`, { method: "PATCH", cookie: aliceCookie, body: JSON.stringify({ name: "x" }) })).status === 404);
+  check("the maker can edit their copy", (await call(`/api/workflows/${copy.id}`, { method: "PATCH", cookie: bobCookie, body: JSON.stringify({ name: "Bob's method" }) })).status === 200);
+
+  check("an empty method is refused with a message", await (async () => {
+    const res = await post("/api/workflows", bobCookie, { name: "Empty", instructions: "   " });
+    const body = (await res.json()) as { message?: string };
+    return res.status === 400 && typeof body.message === "string" && body.message.length > 0;
+  })());
+  const parsedRes = await post("/api/workflows/parse", bobCookie, { text: "---\nname: From file\n---\nDo the thing.", filename: "x.md" });
+  const parsedBody = (await parsedRes.json()) as { name: string; instructions: string; chars: number; approxTokens: number; addedUsdPerCall: number; tooLong: boolean };
+  check("an uploaded file is read into a draft with its size and cost", parsedRes.status === 200 && parsedBody.name === "From file" && parsedBody.instructions === "Do the thing." && parsedBody.chars === 13 && parsedBody.addedUsdPerCall >= 0 && !parsedBody.tooLong);
+  check("an empty upload is refused", (await post("/api/workflows/parse", bobCookie, { text: "  " })).status === 400);
+
+  // A project follows a workflow.
+  const withWorkflow = await post("/api/projects", bobCookie, { topic: `${tag} follows`, durationFormat: "60s", workflowId: shared.id });
+  const followed = ((await withWorkflow.json()) as { project: { id: string; workflowId: string | null; pipeline: string } }).project;
+  if (followed?.id) createdProjectIds.push(followed.id);
+  check("a project can follow a shared workflow", withWorkflow.status === 201 && followed.workflowId === shared.id && followed.pipeline === "narrated");
+  const workspaceText = await (await call(`/api/projects/${followed.id}/workspace`, { cookie: bobCookie })).text();
+  check("the workspace names the workflow but never carries its text", workspaceText.includes(`${tag} shared`) && !workspaceText.includes(SECRET));
+  check("another member's private workflow cannot be used", (await post("/api/projects", aliceCookie, { topic: `${tag} nope`, durationFormat: "60s", workflowId: copy.id })).status === 400);
+  check("an unknown workflow id is refused", (await post("/api/projects", bobCookie, { topic: `${tag} nope`, durationFormat: "60s", workflowId: "33333333-3333-4333-8333-333333333333" })).status === 400);
+
+  const clipsRes = await post("/api/workflows", ownerCookie, { name: `${tag} clips`, instructions: "Make clips.", pipeline: "clips" });
+  const clips = ((await clipsRes.json()) as { workflow: { id: string } }).workflow;
+  createdWorkflowIds.push(clips.id);
+  const clipsProject = await post("/api/projects", ownerCookie, { topic: `${tag} clips`, durationFormat: "60s", workflowId: clips.id });
+  check("a clips workflow can be stored but not yet used on a project", clipsRes.status === 201 && clipsProject.status === 400);
+
+  const cleared = await call(`/api/projects/${followed.id}/workflow`, { method: "PATCH", cookie: bobCookie, body: JSON.stringify({ workflowId: null }) });
+  check("a project's workflow can be cleared", cleared.status === 200 && ((await cleared.json()) as { workflow: unknown }).workflow === null);
+  const reattached = await call(`/api/projects/${followed.id}/workflow`, { method: "PATCH", cookie: bobCookie, body: JSON.stringify({ workflowId: shared.id }) });
+  check("... and set again", reattached.status === 200 && ((await reattached.json()) as { workflow: { id: string } | null }).workflow?.id === shared.id);
+  check("another user cannot change a project's workflow (404)", (await call(`/api/projects/${followed.id}/workflow`, { method: "PATCH", cookie: aliceCookie, body: JSON.stringify({ workflowId: null }) })).status === 404);
+
+  check("the owner can archive a workflow", (await call(`/api/workflows/${shared.id}`, { method: "DELETE", cookie: ownerCookie })).status === 200);
+  check("an archived workflow leaves the lists", !(await listWorkflowsAs(bobCookie)).some((w) => w.id === shared.id));
+  check("... but a project that follows it keeps it", (await loadProjectWorkflow(shared.id))?.instructions === SECRET);
 } finally {
   // Remove everything created here, children first.
   if (createdProjectIds.length > 0) {
     await db.delete(jobs).where(inArray(jobs.projectId, createdProjectIds));
     await db.delete(projects).where(inArray(projects.id, createdProjectIds));
   }
+  if (createdWorkflowIds.length > 0) await db.delete(workflows).where(inArray(workflows.id, createdWorkflowIds));
   await db.delete(invites).where(eq(invites.tokenHash, "expired-" + tag));
   if (createdUserIds.length > 0) {
     await db.delete(invites).where(inArray(invites.createdBy, createdUserIds));
