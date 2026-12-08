@@ -313,6 +313,13 @@ phrases with 0.2-0.6 s gaps and one long beat before the last phrase, a far more
 pattern than the Indonesian clip's three chunks with 0.8 s gaps. The voice changer is
 billed about 1,000 characters per minute of audio, which matched the estimate.
 
+**Correction:** the English black-and-white clip was a misreading of "same concept, new visual". The
+intended test is the same PS2 concept with a new character. It was redone (`SPIKE_NAME=ps2`): a new
+PS2 street-court character, an Indonesian line ending on the English brand phrase, 10 s, three
+camera angles; picture $0.042, voices $0.045, Seedance $1.130, voice changer about $0.03. The first
+reference line (5 s) was too short for 10 s, so it was lengthened to about 9 s so Seedance would not
+stretch it with long gaps. A line should be sized to its clip: about 2.5 to 3.2 words per second.
+
 **Still to judge by the owner, because it needs eyes and ears:** the picture model, the PS2 look
 (the clip's room looks softer and more modern than a PS2 game), lip-sync in Indonesian, and
 whether the voice matches the ElevenLabs line.

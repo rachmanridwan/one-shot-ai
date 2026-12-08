@@ -358,10 +358,11 @@ async function fix(): Promise<void> {
 }
 
 /** One picture (GPT Image 2 medium) and the spoken line, for a new test. About $0.06. */
-async function prep(): Promise<void> {
+async function prep(voiceOnly = false): Promise<void> {
   const ctx = await spikeContext();
   const size = { width: 1024, height: 1536 };
   const usd = GPT_IMAGE_USD.medium;
+  if (!voiceOnly) {
   const made = await guardedCall(ctx, "image", `picture-${Date.now()}`, usd + 0.01, async () => {
     const result = await runQueue("openai/gpt-image-2", { prompt: input.characterPrompt, image_size: size, quality: "medium", num_images: 1, output_format: "png" });
     const usage: Usage = { provider: "fal", model: "openai/gpt-image-2:medium", units: 1, unitType: "images", costUsd: usd };
@@ -372,13 +373,14 @@ async function prep(): Promise<void> {
   const file = `picture-${runId}.png`;
   writeFileSync(join(OUT, file), made.buffer);
   record({ call: "GPT Image 2 medium", provider: "fal", model: "openai/gpt-image-2:medium", costUsd: usd, seconds: made.result.seconds, requestId: made.result.requestId, file });
+  }
 
-  if (existsSync(join(OUT, "voice-line.mp3"))) return;
+  if (!voiceOnly && existsSync(join(OUT, "voice-line.mp3"))) return;
   const { settings: voice } = await getVoiceSettings();
   const tts = new ElevenLabsTtsProvider();
   const request = { text: input.line, language: input.language, voiceId: input.voiceId, config: voice };
   const started = Date.now();
-  const speech = await guardedCall(ctx, "tts", "voice-line", tts.estimateUsd(request) + 0.005, async () => {
+  const speech = await guardedCall(ctx, "tts", `voice-line-${Date.now()}`, tts.estimateUsd(request) + 0.005, async () => {
     const result = await tts.synthesize(request);
     return { data: result, usage: result.usage };
   });
@@ -433,6 +435,7 @@ try {
   else if (phase === "clip" && argument) await clip(argument);
   else if (phase === "fix") await fix();
   else if (phase === "prep") await prep();
+  else if (phase === "voice") await prep(true);
   else if (phase === "round1") await round1();
   else if (phase === "brandvoice") {
     const seconds = (24 * (input.clipSeconds ?? 5) + 1) / 24;
