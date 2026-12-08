@@ -52,14 +52,21 @@ is an estimate.
 | UI | Jexa redesign of the web app (see below) | none | 0.5 | **done 2026-12-04** |
 | 0 | Housekeeping: commit the Settings/fal work, update the handoff, calibrate the fal price | none | 0.5 | **done 2026-12-04** (fal price set to 0.003 from the usage page) |
 | 1 | Cost estimator accuracy | 0 | 1–2 | **done 2026-12-04** (1.1 and 1.4 move to 4b) |
-| 1b | Usage management: friendlier limits and a Spend page (`docs/usage-management.md`) | 1 | 1.5–2 | **proposed**, waiting for the decisions listed there |
-| 2 | Style choices as data (split the preset) | 1 | 2–3 | open |
-| 3 | User workflows (upload instructions) | 2 | 1–2 | open |
-| 4a | Spike: GPT Image 2 vs FLUX, one Seedance clip (~$1.50) | 1 | 0.5 | open, needs go-ahead |
-| 4b | Generated-clips pipeline | 3, 4a | 3–5 | open |
+| M1 | Accounts: login per person, invites, per-user scoping, on the owner's keys | none | 2–3 | approved 2026-12-08, in progress |
+| M2 | Usage management step A (this is Phase 1b): per-job cap, per-video confirmation, monthly limits, Spend page | M1 | 1.5–2 | approved, $20 per user and $20 install |
+| M3 | Leftovers: drop current_step, stale Diagnostics list, mobile nav | none | 0.3 | approved |
+| M4 | Style choices as data (this is Phase 2) | M1 | 2–3 | approved |
+| M5 | User workflows (this is Phase 3) | M4 | 1–2 | approved |
+| M6 | Usage management step B | M2 | 1 | approved |
+| M7 | Spike (this is Phase 4a): PS2 look, one Indonesian dialogue line, GPT Image 2 vs FLUX, one Seedance clip (~$1.50) | M2 | 0.5 | approved; **stops for the owner's verdict** |
+| M8 | Generated-clips pipeline (this is Phase 4b) | M5, M7 | 3–5 | only after the owner says go |
 
-Phase 4a can run any time after Phase 1, in parallel with 2–3, and its result decides
-whether 4b is worth building.
+Execution order is M0 to M7, then a stop. M0 records the decisions. The old phase names
+(1b, 2, 3, 4a, 4b) are kept in the headings below for their detailed tasks.
+
+**Decisions of 2026-12-08:** real accounts on the owner's keys; monthly limit $20 per user
+and $20 for the whole install; keep the Jexa branding; the fal live balance is optional
+(`FAL_BILLING_KEY`); the spike uses the PS2 look and a Bahasa Indonesia line.
 
 ---
 
@@ -295,14 +302,12 @@ these rows, so existing projects keep their look.
 - **GPT Image 2 "best for retro"** is a claim from the user's source, not verified.
 - **Music provider** is still undecided (Lyria or Stable Audio); the bed is a placeholder.
 - **fal key restriction:** restrict the key to the models in use once Phase 4 settles.
-- **Branding.** The redesign carries the JEXA logo and "© PT Jexa Progresi Teknologi"
-  (in `app-shell.tsx` and `login.tsx`, logos in `apps/web/public/brand/`). The handoff
-  says not to tie the product to any company. Undecided: keep or remove.
-- **Other users.** The app is single-user (one password in `.env`). Real accounts would
-  need a user table, per-user scoping of every query, per-user keys or budgets, and a
-  decision on who pays for API use; estimated 2–4 sessions. Recommendation, not decided:
-  stay single-user, add a nullable `owner_id` to the new Phase 2 and 3 tables, keep the
-  library global, and let a friend run their own copy with their own keys.
+- **Branding (decided 2026-12-08: keep).** The JEXA logo and "© PT Jexa Progresi
+  Teknologi" in `app-shell.tsx` and `login.tsx` (logos in `apps/web/public/brand/`) stay.
+- **Other users (decided 2026-12-08: accounts on the owner's keys).** Milestone M1 adds a
+  user table, email and password login, invites, and per-user scoping of every query.
+  Everyone spends the owner's API keys, with a $20 monthly limit per user and $20 for
+  the install. Per-user keys and billing are not planned.
 - **Calibration still to do:** ElevenLabs and OpenAI against their usage pages (fal done).
   The fal final-tier price (0.025 for `flux/dev`) is unverified.
 - **Stale counter:** `projects.current_step` is still written but no longer read by the

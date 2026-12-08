@@ -96,7 +96,10 @@ pnpm --filter @cg/server start:worker    # pg-boss worker (7 queues)
 - **Postgres + Drizzle + pg-boss. No Redis.**
 - **Remotion** for preview *and* render — same composition, so the export cannot
   drift from what you saw.
-- Single-user auth. No multi-tenancy, no user table, no billing.
+- ~~Single-user auth. No multi-tenancy, no user table, no billing.~~ **Changed 2026-12-08:**
+  real accounts are approved (a user table, email and password login, invites, per-user
+  scoping of projects and spend). Everyone spends the **owner's** API keys, so there is
+  still no per-user key storage and no billing. See `docs/ROADMAP.md`, Phase M1.
 - Provider selection is config (`*_PROVIDER` env vars), never a code change in a
   handler. Every capability keeps a deterministic `mock` so the pipeline runs
   with no keys and no network.
@@ -233,9 +236,10 @@ else matters this session.
 ## 10. Do not
 
 - Do not commit secrets. Keys go in `.env`, which is not tracked.
-- Do not brand the product "FIWB" or tie it to any company.
-- Do not add Redis, a queue UI, multi-user support, or a provider abstraction
-  layer beyond the existing one-function-per-capability adapters.
+- Do not brand the product "FIWB". **Changed 2026-12-08:** the JEXA logo and the
+  "PT Jexa Progresi Teknologi" footer from the redesign are intended and stay.
+- Do not add Redis, a queue UI, or a provider abstraction layer beyond the existing
+  one-function-per-capability adapters. (Multi-user accounts are now approved, see §3.)
 - Do not rewrite the Remotion composition to support motion clips this session.
 - Do not spend money on visuals before the script is approved — the quality gate
   in front of paid generation is the product's whole economic argument.
