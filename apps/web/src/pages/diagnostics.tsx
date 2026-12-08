@@ -8,7 +8,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/feedback";
 import { api } from "@/lib/api";
 import { systemInfoQuery } from "@/lib/query";
-import { STEPS } from "@/lib/steps";
 
 /**
  * Phase 0 exit gate, in the UI.
@@ -170,19 +169,6 @@ export function DiagnosticsPage() {
           </CardContent>
         </Card>
       </div>
-
-      <Card className="mt-5">
-        <CardHeader>
-          <CardTitle>Not built yet</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-1.5">
-          {STEPS.filter((step) => !step.cheap).map((step) => (
-            <Badge key={step.step} tone="muted">
-              {step.step}. {step.title}
-            </Badge>
-          ))}
-        </CardContent>
-      </Card>
     </>
   );
 }

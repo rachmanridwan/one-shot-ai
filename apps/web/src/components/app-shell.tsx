@@ -6,6 +6,7 @@ import {
   Clapperboard,
   FolderKanban,
   LogOut,
+  Menu,
   Plus,
   Search,
   Settings,
@@ -90,13 +91,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { data: session } = useQuery(sessionQuery);
   const user = session?.user ?? null;
   const isOwner = user?.role === "owner";
-  const initials =
-    (user?.name ?? "")
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase())
-      .join("") || "?";
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const logout = useMutation({
     mutationFn: () => api.logout(),
@@ -106,35 +101,101 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     },
   });
 
+  // The drawer is for narrow screens: it closes after you go somewhere, or on Escape.
+  useEffect(() => setDrawerOpen(false), [pathname]);
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDrawerOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawerOpen]);
+
+  const sidebar = (
+    <SidebarBody
+      pathname={pathname}
+      isOwner={isOwner}
+      user={user}
+      onSignOut={() => logout.mutate()}
+    />
+  );
+
   return (
     <SpendConfirmProvider>
-    <div className="grid h-dvh grid-cols-1 md:grid-cols-[232px_minmax(0,1fr)]">
-      <aside className="hidden min-h-0 flex-col border-r border-border bg-sidebar md:flex">
-        <div className="flex min-h-12 items-center gap-2.5 border-b border-border px-4">
-          <img
-            src="/brand/jexa-horizontal-blue.png"
-            alt="JEXA"
-            className="h-[19px] w-auto"
-          />
-          <span className="border-l border-border pl-2.5 text-xs font-semibold text-primary">
-            Content
-          </span>
+      <div className="grid h-dvh grid-cols-1 md:grid-cols-[232px_minmax(0,1fr)]">
+        <aside className="hidden min-h-0 flex-col border-r border-border bg-sidebar md:flex">
+          {sidebar}
+        </aside>
+
+        {drawerOpen ? (
+          <div className="fixed inset-0 z-40 md:hidden">
+            <button
+              type="button"
+              aria-label="Close menu"
+              className="absolute inset-0 bg-foreground/40"
+              onClick={() => setDrawerOpen(false)}
+            />
+            <aside className="absolute inset-y-0 left-0 flex w-[260px] max-w-[85vw] flex-col border-r border-border bg-sidebar shadow-[0_16px_48px_#0c1b2c33]">
+              {sidebar}
+            </aside>
+          </div>
+        ) : null}
+
+        <div className="flex min-h-0 min-w-0 flex-col">
+          <TopBar pathname={pathname} isOwner={isOwner} onMenu={() => setDrawerOpen(true)} />
+          <main className="min-w-0 flex-1 overflow-auto px-4 pb-8 pt-5 sm:px-6">
+            <div className="mx-auto max-w-[1200px]">{children}</div>
+          </main>
         </div>
+      </div>
+    </SpendConfirmProvider>
+  );
+}
 
-        <div className="flex-1 overflow-auto px-2.5 pb-2 pt-3">
-          <Button asChild className="mb-3 w-full">
-            <Link to="/projects/new">
-              <Plus />
-              New project
-            </Link>
-          </Button>
+/** The brand, the navigation and the signed-in person: shared by the sidebar and the drawer. */
+function SidebarBody({
+  pathname,
+  isOwner,
+  user,
+  onSignOut,
+}: {
+  pathname: string;
+  isOwner: boolean;
+  user: { name: string; email: string; role: string } | null;
+  onSignOut: () => void;
+}) {
+  const initials =
+    (user?.name ?? "")
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase())
+      .join("") || "?";
 
-          {NAV_GROUPS.map((group, index) => (
-            <nav key={group.label} className={cn(index > 0 && "mt-4")}>
-              <p className="eyebrow mx-2 mb-1.5 mt-2">{group.label}</p>
-              {group.items
-                .filter((item) => isOwner || !item.ownerOnly)
-                .map((item) => (
+  return (
+    <>
+      <div className="flex min-h-12 items-center gap-2.5 border-b border-border px-4">
+        <img src="/brand/jexa-horizontal-blue.png" alt="JEXA" className="h-[19px] w-auto" />
+        <span className="border-l border-border pl-2.5 text-xs font-semibold text-primary">
+          Content
+        </span>
+      </div>
+
+      <div className="flex-1 overflow-auto px-2.5 pb-2 pt-3">
+        <Button asChild className="mb-3 w-full">
+          <Link to="/projects/new">
+            <Plus />
+            New project
+          </Link>
+        </Button>
+
+        {NAV_GROUPS.map((group, index) => (
+          <nav key={group.label} className={cn(index > 0 && "mt-4")}>
+            <p className="eyebrow mx-2 mb-1.5 mt-2">{group.label}</p>
+            {group.items
+              .filter((item) => isOwner || !item.ownerOnly)
+              .map((item) => (
                 <Link
                   key={item.to}
                   to={item.to}
@@ -149,46 +210,45 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <span>{item.label}</span>
                 </Link>
               ))}
-            </nav>
-          ))}
-        </div>
-
-        <div className="flex items-center gap-2 border-t border-border px-3.5 py-2.5">
-          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-[11px] font-semibold text-primary">
-            {initials}
-          </span>
-          <div className="min-w-0 flex-1">
-            <strong className="block truncate text-[12.5px] font-medium">
-              {user?.name ?? "Signed in"}
-            </strong>
-            <small className="block truncate text-[11px] text-muted-foreground">
-              {user ? `${user.role} · ${user.email}` : ""}
-            </small>
-          </div>
-          <button
-            type="button"
-            title="Sign out"
-            aria-label="Sign out"
-            onClick={() => logout.mutate()}
-            className="inline-grid size-[30px] place-items-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
-          >
-            <LogOut className="size-4" />
-          </button>
-        </div>
-      </aside>
-
-      <div className="flex min-h-0 min-w-0 flex-col">
-        <TopBar pathname={pathname} isOwner={isOwner} />
-        <main className="min-w-0 flex-1 overflow-auto px-6 pb-8 pt-5">
-          <div className="mx-auto max-w-[1200px]">{children}</div>
-        </main>
+          </nav>
+        ))}
       </div>
-    </div>
-    </SpendConfirmProvider>
+
+      <div className="flex items-center gap-2 border-t border-border px-3.5 py-2.5">
+        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-[11px] font-semibold text-primary">
+          {initials}
+        </span>
+        <div className="min-w-0 flex-1">
+          <strong className="block truncate text-[12.5px] font-medium">
+            {user?.name ?? "Signed in"}
+          </strong>
+          <small className="block truncate text-[11px] text-muted-foreground">
+            {user ? `${user.role} · ${user.email}` : ""}
+          </small>
+        </div>
+        <button
+          type="button"
+          title="Sign out"
+          aria-label="Sign out"
+          onClick={onSignOut}
+          className="inline-grid size-[30px] place-items-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+        >
+          <LogOut className="size-4" />
+        </button>
+      </div>
+    </>
   );
 }
 
-function TopBar({ pathname, isOwner }: { pathname: string; isOwner: boolean }) {
+function TopBar({
+  pathname,
+  isOwner,
+  onMenu,
+}: {
+  pathname: string;
+  isOwner: boolean;
+  onMenu: () => void;
+}) {
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -220,9 +280,17 @@ function TopBar({ pathname, isOwner }: { pathname: string; isOwner: boolean }) {
 
   return (
     <header className="flex h-12 flex-none items-center gap-3 border-b border-border bg-card px-5">
+      <button
+        type="button"
+        aria-label="Open menu"
+        onClick={onMenu}
+        className="-ml-1 inline-grid size-[30px] place-items-center rounded-md text-secondary-foreground transition-colors hover:bg-background md:hidden"
+      >
+        <Menu className="size-[18px]" />
+      </button>
       <div className="mr-auto flex min-w-0 items-center gap-2 text-muted-foreground">
-        <span className="whitespace-nowrap">Content Generator</span>
-        <span>/</span>
+        <span className="hidden whitespace-nowrap sm:inline">Content Generator</span>
+        <span className="hidden sm:inline">/</span>
         <strong className="truncate font-medium text-foreground">{crumbFor(pathname)}</strong>
       </div>
 
