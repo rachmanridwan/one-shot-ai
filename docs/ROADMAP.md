@@ -95,14 +95,14 @@ handoff says not to tie the product to any company), the mobile layout still has
 navigation below 768px (as before), and the Diagnostics "Not built yet" list is stale
 because steps 7–11 are built.
 
-## Phase 0: Housekeeping
+## Phase 0: Housekeeping (done 2026-12-04)
 
-- [ ] **0.1** Commit the 40 uncommitted files in logical pieces, in the agreed commit
+- [x] **0.1** Commit the 40 uncommitted files in logical pieces, in the agreed commit
       format (`type(scope): subject` plus a bullet body). *Needs the user's go-ahead.*
-- [ ] **0.2** Mark handoff Tasks 3 and 4 as done: fal pictures, real ElevenLabs voice,
+- [x] **0.2** Mark handoff Tasks 3 and 4 as done: fal pictures, real ElevenLabs voice,
       music and a full MP4 were verified end to end (about $0.14 recorded for a 15s
       video).
-- [ ] **0.3** Calibrate the fal picture price: compare the fal balance drop from that
+- [x] **0.3** Calibrate the fal picture price: compare the fal balance drop from that
       test with the recorded $0.0926; set `0.003` per megapixel if fal does not round up.
 
 ## Phase 1: Cost estimator accuracy (done 2026-12-04, except what moves to Phase 4b)
