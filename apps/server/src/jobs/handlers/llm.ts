@@ -56,6 +56,7 @@ function errorMessage(error: unknown): string {
 export const llmHandler: JobHandler = async ({
   dbJobId,
   projectId,
+  userId,
   data,
   reportProgress,
 }) => {
@@ -100,6 +101,7 @@ export const llmHandler: JobHandler = async ({
     return paidCall({
       capability: "llm",
       projectId,
+      userId,
       jobId: dbJobId,
       discriminator: options?.discriminator ?? task,
       estimatedUsd: options?.call ? (provider.estimateUsd?.(activeCall) ?? 0) : estimatedUsd,

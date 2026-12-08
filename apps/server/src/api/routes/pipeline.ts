@@ -6,6 +6,7 @@ import {
 } from "@cg/shared";
 import { and, eq } from "drizzle-orm";
 import { Hono, type Context } from "hono";
+import { currentUser } from "../../auth";
 import { db } from "../../db/client";
 import { angles, hooks, packaging, projects, scenes } from "../../db/schema";
 import { advanceStep, getProjectRow, loadWorkspace, setStaleFlags } from "../../data/workspace";
@@ -41,6 +42,7 @@ async function enqueueGeneration(
 
   const job = await enqueueJob({
     type: "llm",
+    userId: currentUser(c).id,
     projectId,
     data: { task },
     maxAttempts: 3,

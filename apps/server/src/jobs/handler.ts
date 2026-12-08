@@ -4,6 +4,8 @@ import { isCancelled } from "./store";
 export interface HandlerContext {
   dbJobId: string;
   projectId: string | null;
+  /** Who started the job, so its spend is charged to them. Null for system jobs. */
+  userId: string | null;
   sceneId: string | null;
   /** The per-type payload, already unwrapped from the envelope. */
   data: unknown;

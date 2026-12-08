@@ -11,6 +11,7 @@ import {
 } from "@cg/shared";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
+import { requireOwner } from "../../auth";
 import { db } from "../../db/client";
 import {
   getBudgetSettings,
@@ -36,6 +37,15 @@ const log = createLogger("settings");
  * whether one is set.
  */
 export const settingsRoutes = new Hono();
+
+// Everyone signed in may read settings (a member needs the voice list to choose a
+// narrator), but only the owner changes them, and only the owner sees the ledger.
+settingsRoutes.use("*", async (c, next) => {
+  if (c.req.method !== "GET" || c.req.path.endsWith("/cost-accuracy")) {
+    return requireOwner(c, next);
+  }
+  await next();
+});
 
 function failure(c: { json: (body: unknown, status: 502) => Response }, error: unknown) {
   const message = error instanceof Error ? error.message : String(error);

@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { smokeJobInputSchema } from "@cg/shared";
 import { Hono } from "hono";
+import { currentUser } from "../../auth";
 import { REPO_ROOT } from "../../env";
 import { enqueueJob } from "../../jobs/enqueue";
 import { toWireJob } from "../../jobs/store";
@@ -24,6 +25,7 @@ systemRoutes.post("/smoke", async (c) => {
 
   const row = await enqueueJob({
     type: "system",
+    userId: currentUser(c).id,
     data: parsed.data,
     maxAttempts: 2,
   });

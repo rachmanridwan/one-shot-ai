@@ -9,6 +9,7 @@ import {
 import { eq } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
+import { currentUser } from "../../auth";
 import { db } from "../../db/client";
 import { projects } from "../../db/schema";
 import { env } from "../../env";
@@ -39,7 +40,13 @@ async function enqueueMedia(
   const project = await getProjectRow(projectId);
   if (!project) return c.json({ error: "not found" }, 404);
 
-  const job = await enqueueJob({ type, projectId, data, maxAttempts: 3 });
+  const job = await enqueueJob({
+    type,
+    userId: currentUser(c).id,
+    projectId,
+    data,
+    maxAttempts: 3,
+  });
   return c.json({ job: toWireJob(job) }, 202);
 }
 
@@ -75,6 +82,7 @@ mediaRoutes.post("/:id/render", async (c) => {
 
   const job = await enqueueJob({
     type: "render",
+    userId: currentUser(c).id,
     projectId,
     data: { projectId },
     maxAttempts: 2,

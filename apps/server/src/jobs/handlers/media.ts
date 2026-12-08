@@ -62,6 +62,7 @@ async function loadScenes(
 export const voiceHandler: JobHandler = async ({
   dbJobId,
   projectId,
+  userId,
   data,
   reportProgress,
 }: HandlerContext) => {
@@ -101,6 +102,7 @@ export const voiceHandler: JobHandler = async ({
     const paid = await paidCallOnce({
       capability: "tts",
       projectId,
+      userId,
       jobId: dbJobId,
       discriminator: scene.id,
       estimatedUsd: provider.estimateUsd?.(request) ?? 0,
@@ -180,6 +182,7 @@ export const voiceHandler: JobHandler = async ({
 export const visualsHandler: JobHandler = async ({
   dbJobId,
   projectId,
+  userId,
   data,
   reportProgress,
 }: HandlerContext) => {
@@ -227,6 +230,7 @@ export const visualsHandler: JobHandler = async ({
       const paid = await paidCallOnce({
         capability: "image",
         projectId,
+        userId,
         jobId: dbJobId,
         discriminator: `${scene.id}:v${variant}`,
         estimatedUsd: provider.estimateUsd?.(request) ?? 0,
@@ -304,6 +308,7 @@ export const visualsHandler: JobHandler = async ({
 export const musicHandler: JobHandler = async ({
   dbJobId,
   projectId,
+  userId,
   data,
   reportProgress,
 }: HandlerContext) => {
@@ -334,6 +339,7 @@ export const musicHandler: JobHandler = async ({
   const { data: result } = await paidCall({
     capability: "music",
     projectId,
+    userId,
     jobId: dbJobId,
     discriminator: "bed",
     estimatedUsd: provider.estimateUsd?.(musicRequest) ?? 0,
@@ -391,6 +397,7 @@ export const musicHandler: JobHandler = async ({
 export const videoHandler: JobHandler = async ({
   dbJobId,
   projectId,
+  userId,
   data,
   reportProgress,
 }: HandlerContext) => {
@@ -452,6 +459,7 @@ export const videoHandler: JobHandler = async ({
     const paid = await paidCallOnce({
       capability: "video",
       projectId,
+      userId,
       jobId: dbJobId,
       discriminator: scene.id,
       estimatedUsd: provider.estimateUsd(request),

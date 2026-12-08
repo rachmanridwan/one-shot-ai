@@ -32,6 +32,26 @@ export async function getProjectRow(id: string): Promise<ProjectRow | undefined>
 }
 
 /**
+ * A project, but only if `userId` owns it. Returns undefined for someone else's
+ * project exactly as for one that does not exist, so a URL never reveals which
+ * projects exist.
+ */
+export async function getOwnedProjectRow(
+  userId: string,
+  id: string,
+): Promise<ProjectRow | undefined> {
+  if (!UUID.test(id)) return undefined;
+  const [row] = await db
+    .select()
+    .from(projects)
+    .where(and(eq(projects.id, id), eq(projects.ownerId, userId)))
+    .limit(1);
+  return row;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
  * Everything the step workspace needs, in one round trip.
  *
  * The SPA re-fetches this after every generation or edit instead of stitching

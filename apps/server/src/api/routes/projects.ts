@@ -8,6 +8,7 @@ import {
 import { FORMAT_SPECS, defaultModeFor } from "@cg/shared";
 import { desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
+import { currentUser } from "../../auth";
 import { estimateProduction } from "../../data/costEstimate";
 import { loadWorkspace } from "../../data/workspace";
 import { db } from "../../db/client";
@@ -20,6 +21,7 @@ projectRoutes.get("/", async (c) => {
   const rows = await db
     .select()
     .from(projects)
+    .where(eq(projects.ownerId, currentUser(c).id))
     .orderBy(desc(projects.updatedAt))
     .limit(100);
 
@@ -61,6 +63,7 @@ projectRoutes.post("/", async (c) => {
   const [row] = await db
     .insert(projects)
     .values({
+      ownerId: currentUser(c).id,
       topic: input.topic,
       notes: input.notes ?? "",
       goal: input.goal ?? "educate",

@@ -14,6 +14,7 @@ import { jobs, type JobInsert, type JobRow } from "../db/schema";
 export interface CreateJobRowInput {
   type: JobType | "system";
   projectId?: string | null;
+  userId?: string | null;
   sceneId?: string | null;
   input?: unknown;
   maxAttempts?: number;
@@ -23,6 +24,7 @@ export async function createJobRow(input: CreateJobRowInput): Promise<JobRow> {
   const values: JobInsert = {
     type: input.type,
     projectId: input.projectId ?? null,
+    userId: input.userId ?? null,
     sceneId: input.sceneId ?? null,
     input: input.input ?? null,
     maxAttempts: input.maxAttempts ?? 3,

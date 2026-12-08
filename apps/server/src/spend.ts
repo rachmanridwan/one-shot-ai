@@ -75,6 +75,8 @@ export interface PaidCallResult<T> {
 export interface PaidCallInput<T> {
   capability: PaidCapability;
   projectId: string | null;
+  /** Whose spend this is. Null only for calls made outside any user (self-tests). */
+  userId: string | null;
   jobId: string | null;
   /**
    * What this call is working on, unique within the job: `sceneId:variant`.
@@ -176,6 +178,7 @@ export async function paidCall<T>(input: PaidCallInput<T>): Promise<PaidCallResu
       key,
       capability: input.capability,
       projectId: input.projectId,
+      userId: input.userId,
       jobId: input.jobId,
       estimatedUsd: input.estimatedUsd,
       budgetUsd: budget,
@@ -188,9 +191,9 @@ export async function paidCall<T>(input: PaidCallInput<T>): Promise<PaidCallResu
       ]);
       await db.execute(sql`
         insert into paid_requests
-          (idempotency_key, capability, project_id, job_id, estimated_usd, status)
+          (idempotency_key, capability, project_id, job_id, user_id, estimated_usd, status)
         values (${key}, ${input.capability}, ${input.projectId}, ${input.jobId},
-                ${input.estimatedUsd}, 'blocked')
+                ${input.userId}, ${input.estimatedUsd}, 'blocked')
         on conflict (idempotency_key) do update
           set status = 'blocked', estimated_usd = ${input.estimatedUsd},
               updated_at = now()
@@ -228,8 +231,8 @@ export async function paidCall<T>(input: PaidCallInput<T>): Promise<PaidCallResu
       if (input.projectId) {
         await tx.execute(sql`
           insert into usage_logs
-            (job_id, project_id, provider, model, units, unit_type, cost_usd)
-          values (${input.jobId}, ${input.projectId}, ${usage.provider},
+            (job_id, project_id, user_id, provider, model, units, unit_type, cost_usd)
+          values (${input.jobId}, ${input.projectId}, ${input.userId}, ${usage.provider},
                   ${usage.model}, ${usage.units}, ${usage.unitType}, ${usage.costUsd})
         `);
       }
@@ -255,8 +258,8 @@ export async function paidCall<T>(input: PaidCallInput<T>): Promise<PaidCallResu
         if (input.projectId) {
           await tx.execute(sql`
             insert into usage_logs
-              (job_id, project_id, provider, model, units, unit_type, cost_usd)
-            values (${input.jobId}, ${input.projectId}, ${usage.provider},
+              (job_id, project_id, user_id, provider, model, units, unit_type, cost_usd)
+            values (${input.jobId}, ${input.projectId}, ${input.userId}, ${usage.provider},
                     ${usage.model}, ${usage.units}, ${usage.unitType}, ${usage.costUsd})
           `);
         }
@@ -296,6 +299,7 @@ async function reserve(input: {
   key: string;
   capability: PaidCapability;
   projectId: string;
+  userId: string | null;
   jobId: string | null;
   estimatedUsd: number;
   budgetUsd: number;
@@ -319,9 +323,9 @@ async function reserve(input: {
           and idempotency_key <> ${input.key}
       )
       insert into paid_requests
-        (idempotency_key, capability, project_id, job_id, estimated_usd, status)
+        (idempotency_key, capability, project_id, job_id, user_id, estimated_usd, status)
       select ${input.key}, ${input.capability}, ${input.projectId}, ${input.jobId},
-             ${input.estimatedUsd}, 'pending'
+             ${input.userId}, ${input.estimatedUsd}, 'pending'
       where (select usd from committed) + (select usd from held) + ${input.estimatedUsd}
             <= ${input.budgetUsd}
       on conflict (idempotency_key) do update

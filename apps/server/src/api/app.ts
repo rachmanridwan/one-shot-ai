@@ -3,9 +3,10 @@ import { resolve } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { logger as honoLogger } from "hono/logger";
-import { requireSession } from "../auth";
+import { requireOwner, requireSession } from "../auth";
 import { REPO_ROOT } from "../env";
 import { createLogger } from "../logger";
+import { requireOwnedProject } from "./middleware";
 import { authRoutes } from "./routes/auth";
 import { fileRoutes } from "./routes/files";
 import { jobRoutes } from "./routes/jobs";
@@ -14,6 +15,7 @@ import { mediaRoutes } from "./routes/media";
 import { projectRoutes } from "./routes/projects";
 import { settingsRoutes } from "./routes/settings";
 import { systemRoutes } from "./routes/system";
+import { userRoutes } from "./routes/users";
 
 const log = createLogger("api");
 
@@ -38,12 +40,19 @@ export function createApp() {
 
   const secured = new Hono();
   secured.use("*", requireSession);
+  // Everything under a project is limited to its owner, in one place.
+  secured.use("/projects/:id", requireOwnedProject);
+  secured.use("/projects/:id/*", requireOwnedProject);
   secured.route("/projects", projectRoutes);
   secured.route("/projects", pipelineRoutes);
   secured.route("/projects", mediaRoutes);
   secured.route("/jobs", jobRoutes);
   secured.route("/settings", settingsRoutes);
+  secured.use("/system/*", requireOwner);
   secured.route("/system", systemRoutes);
+  secured.use("/users", requireOwner);
+  secured.use("/users/*", requireOwner);
+  secured.route("/users", userRoutes);
   api.route("/", secured);
 
   app.route("/api", api);

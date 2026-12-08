@@ -1,5 +1,6 @@
 import type { Job, JobResult } from "pg-boss";
 import { ensurePresets } from "./data/presets";
+import { ensureOwner } from "./data/users";
 import { closeDb } from "./db/client";
 import { CancelledError, type JobHandler } from "./jobs/handler";
 import { HANDLERS } from "./jobs/handlers";
@@ -54,6 +55,7 @@ async function runOne(
     const output = await handler({
       dbJobId,
       projectId: row?.projectId ?? null,
+      userId: row?.userId ?? null,
       sceneId: row?.sceneId ?? null,
       data: job.data.data,
       reportProgress: (progress) => setJobProgress(dbJobId, progress),
@@ -88,6 +90,7 @@ async function runOne(
 async function main() {
   const boss = await startBoss("worker");
   // The worker builds composition props, which read the style preset.
+  await ensureOwner();
   await ensurePresets();
 
   for (const queue of QUEUES) {

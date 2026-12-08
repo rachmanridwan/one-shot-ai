@@ -24,6 +24,11 @@ export function queueForType(type: JobType | "system"): QueueName {
 
 export interface EnqueueInput {
   type: JobType | "system";
+  /**
+   * Required on purpose: a job without a user would spend money that no monthly
+   * limit counts. Pass null only for infrastructure jobs that cost nothing.
+   */
+  userId: string | null;
   projectId?: string | null;
   sceneId?: string | null
   data?: unknown;
@@ -42,6 +47,7 @@ export async function enqueueJob(input: EnqueueInput): Promise<JobRow> {
   const row = await createJobRow({
     type: input.type,
     projectId: input.projectId ?? null,
+    userId: input.userId,
     sceneId: input.sceneId ?? null,
     input: input.data ?? null,
     maxAttempts: input.maxAttempts,

@@ -64,6 +64,10 @@ async function makeProject(topic: string): Promise<string> {
 }
 
 async function dropProject(projectId: string): Promise<void> {
+  // Deleting a project only detaches its usage rows (project_id set null), it does not
+  // remove them. These are fake costs, and they would otherwise stay in the real
+  // ledger and count toward monthly spend limits, so remove them here.
+  await db.execute(sql`delete from usage_logs where project_id = ${projectId}`);
   await db.execute(sql`delete from projects where id = ${projectId}`);
 }
 
@@ -79,6 +83,7 @@ async function call(
     await paidCall({
       capability: "tts",
       projectId,
+      userId: null,
       jobId,
       discriminator,
       estimatedUsd: costUsd,
@@ -178,6 +183,7 @@ async function main(): Promise<void> {
       await paidCall({
         capability: "tts",
         projectId: retryProjectId,
+        userId: null,
         jobId,
         discriminator: "scene-retry",
         estimatedUsd: 0.1,
@@ -204,6 +210,7 @@ async function main(): Promise<void> {
         await paidCall({
           capability: "image",
           projectId: retryProjectId,
+          userId: null,
           jobId,
           discriminator: "scene-fail",
           estimatedUsd: 0.3,
@@ -243,6 +250,7 @@ async function main(): Promise<void> {
           await paidCall({
             capability: "llm",
             projectId: billedProjectId,
+            userId: null,
             jobId: null,
             discriminator: `bad-json-${attempt}`,
             estimatedUsd: 0.05,
@@ -291,6 +299,7 @@ async function main(): Promise<void> {
             await paidCallOnce({
               capability: "tts",
               projectId: onceProjectId,
+              userId: null,
               jobId: onceJobId,
               discriminator: item,
               estimatedUsd: 0.05,
