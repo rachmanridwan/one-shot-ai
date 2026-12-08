@@ -85,6 +85,12 @@ projectRoutes.post("/", async (c) => {
 
   const workflow = await planProjectWorkflow(currentUser(c), input.workflowId);
   if (!workflow.ok) return c.json({ error: "invalid", message: workflow.message }, 400);
+  // A generated-clips project is made of the words someone wrote; without them there is
+  // nothing to plan.
+  const dialogue = (input.dialogue ?? "").trim();
+  if (workflow.needsDialogue && dialogue.length === 0) {
+    return c.json({ error: "invalid", message: "Write the words that will be spoken. This workflow needs them." }, 400);
+  }
 
   const [row] = await db
     .insert(projects)
@@ -102,6 +108,7 @@ projectRoutes.post("/", async (c) => {
       contentInputs: plan.contentInputs,
       workflowId: workflow.workflowId,
       pipeline: workflow.pipeline,
+      dialogue,
       status: "draft",
     })
     .returning();
@@ -211,11 +218,14 @@ const QUOTE_ACTIONS = {
   visuals: { type: "image" },
   music: { type: "music" },
   motion: { type: "video" },
+  clips: { type: "video" },
+  reference: { type: "image" },
   angles: { type: "llm", task: "angles" },
   hooks: { type: "llm", task: "hooks" },
   script: { type: "llm", task: "script" },
   review: { type: "llm", task: "review" },
   packaging: { type: "llm", task: "packaging" },
+  clip_plan: { type: "llm", task: "clip_plan" },
 } as const;
 
 /**
@@ -235,7 +245,14 @@ projectRoutes.get("/:id/quote", async (c) => {
         ? { variants }
         : {};
 
-  const quoteUsd = await quoteJob(c.req.param("id"), spec.type, data);
+  const sceneId = c.req.query("sceneId");
+  const quoteData =
+    action === "reference"
+      ? { reference: { role: "character", prompt: "price" } }
+      : action === "clips" && sceneId
+        ? { sceneIds: [sceneId] }
+        : data;
+  const quoteUsd = await quoteJob(c.req.param("id"), spec.type, quoteData);
   const month = await monthStatus(currentUser(c).id);
   return c.json({ quoteUsd, monthRemainingUsd: month.remainingUsd });
 });

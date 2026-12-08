@@ -78,7 +78,8 @@ export function SceneView({ scene, theme, index, total }: SceneViewProps) {
         {scene.clipUrl ? (
           <OffthreadVideo
             src={scene.clipUrl}
-            muted
+            // A generated talking clip carries its own speech; a motion clip over narration is silent.
+            muted={!scene.clipHasAudio}
             style={{ width: "100%", height: "100%", objectFit: "cover" }}
           />
         ) : scene.visualUrl ? (

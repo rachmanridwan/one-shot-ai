@@ -179,6 +179,8 @@ export const projects = pgTable(
     musicMoodId: uuid("music_mood_id").references(() => styleOptions.id, { onDelete: "set null" }),
     /** Values for the content type's extra details, keyed by each detail's key. */
     contentInputs: jsonb("content_inputs").$type<Record<string, string>>().notNull().default({}),
+    /** Clips projects: the exact words to be spoken. The plan may split them, never change them. */
+    dialogue: text("dialogue").notNull().default(""),
     /** The uploaded method this project follows, and what kind of video it makes. */
     workflowId: uuid("workflow_id").references(() => workflows.id, { onDelete: "set null" }),
     pipeline: text("pipeline").$type<WorkflowPipeline>().notNull().default("narrated"),
@@ -271,6 +273,9 @@ export const scenes = pgTable(
     /** The part of the video this scene belongs to (a content type's beat), if any. */
     beat: text("beat"),
     estSeconds: doublePrecision("est_seconds").notNull().default(0),
+    /** Clips projects: the video prompt for this clip and its length in whole seconds. */
+    clipPrompt: text("clip_prompt").notNull().default(""),
+    clipSeconds: integer("clip_seconds"),
     actualSeconds: doublePrecision("actual_seconds"),
     staleFlags: jsonb("stale_flags")
       .$type<SceneStaleFlag[]>()

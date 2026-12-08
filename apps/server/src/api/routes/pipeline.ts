@@ -26,6 +26,7 @@ const TASK_PATHS = {
   script: "script",
   review: "review",
   packaging: "packaging",
+  clip_plan: "clip-plan",
 } as const satisfies Record<(typeof LLM_TASKS)[number], string>;
 
 async function enqueueGeneration(
@@ -130,7 +131,9 @@ pipelineRoutes.patch("/:id/scenes/:sceneId", async (c) => {
       ...patch,
       // The estimate is derived, never hand-written: editing narration without
       // recomputing it is how a "60 second" video quietly becomes 74 seconds.
-      estSeconds: narrationChanged
+      estSeconds: patch.clipSeconds
+        ? patch.clipSeconds
+        : narrationChanged
         ? Math.round(
             (narration.trim().split(/\s+/).filter(Boolean).length /
               WORDS_PER_SECOND) *

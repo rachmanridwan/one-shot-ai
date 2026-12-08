@@ -1,4 +1,5 @@
 import {
+  clipsJobInputSchema,
   llmJobInputSchema,
   motionJobInputSchema,
   musicJobInputSchema,
@@ -49,6 +50,8 @@ export async function quoteJob(projectId: string, type: JobType, data: unknown):
       return only(input.sceneIds).reduce((sum, scene) => sum + pricing.voice(scene.narration, project.language), 0);
     }
     case "image": {
+      // One reference picture for a clips project.
+      if (data && typeof data === "object" && "reference" in data) return pricing.reference();
       const input = visualsJobInputSchema.parse(data ?? {});
       const chosen = new Set(only(input.sceneIds).map((scene) => scene.id));
       return scenes.reduce(
@@ -63,6 +66,14 @@ export async function quoteJob(projectId: string, type: JobType, data: unknown):
       return pricing.music(seconds);
     }
     case "video": {
+      // Generated talking clips, one per planned scene, at each scene's own length.
+      if (project.pipeline === "clips") {
+        const clipsInput = clipsJobInputSchema.parse(data ?? {});
+        return only(clipsInput.sceneIds).reduce(
+          (sum, scene) => sum + pricing.clip(pricing.clipSeconds(scene, project.language)),
+          0,
+        );
+      }
       const input = motionJobInputSchema.parse(data ?? {});
       // Only scenes with a chosen picture get a clip, as in the video handler.
       const withPicture = new Set(

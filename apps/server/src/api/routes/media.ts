@@ -1,4 +1,7 @@
 import {
+  REFERENCE_ROLES,
+  clipsJobInputSchema,
+  referenceJobInputSchema,
   motionJobInputSchema,
   musicJobInputSchema,
   visualsJobInputSchema,
@@ -13,6 +16,7 @@ import { db } from "../../db/client";
 import { projects } from "../../db/schema";
 import { env } from "../../env";
 import { selectAsset, setMusicVolume } from "../../data/assets";
+import { removeReference, saveReference } from "../../data/references";
 import { getProjectRow, loadWorkspace } from "../../data/workspace";
 import { enqueueJob } from "../../jobs/enqueue";
 import { enqueuePaidJob } from "../paid";
@@ -57,6 +61,18 @@ mediaRoutes.post("/:id/render", async (c) => {
   const projectId = c.req.param("id");
   const project = await getProjectRow(projectId);
   if (!project) return c.json({ error: "not found" }, 404);
+
+  // A clips project is the clips joined together, so each scene needs its clip before export.
+  if (project.pipeline === "clips") {
+    const workspace = await loadWorkspace(projectId);
+    const withClip = new Set(
+      (workspace?.assets ?? []).filter((asset) => asset.kind === "video" && asset.isSelected).map((asset) => asset.sceneId),
+    );
+    const missing = (workspace?.scenes ?? []).filter((scene) => !withClip.has(scene.id)).length;
+    if (missing > 0) {
+      return c.json({ error: `${missing} ${missing === 1 ? "clip is" : "clips are"} not made yet. Make the clips before exporting.` }, 400);
+    }
+  }
 
   // Fail fast with a useful message rather than queueing a render that cannot
   // build props. This is the check the UI relies on to keep the button honest.
@@ -113,6 +129,67 @@ mediaRoutes.post("/:id/motion/generate", async (c) => {
   const parsed = motionJobInputSchema.safeParse(body ?? {});
   if (!parsed.success) return c.json({ error: "invalid body" }, 400);
   return enqueueMedia(c, "video", parsed.data);
+});
+
+// --- Generated clips (the clips pipeline) -----------------------------------------
+
+mediaRoutes.post("/:id/clips/generate", async (c) => {
+  const project = await getProjectRow(c.req.param("id"));
+  if (!project) return c.json({ error: "not found" }, 404);
+  if (project.pipeline !== "clips") return c.json({ error: "only a clips project makes clips" }, 400);
+  const parsed = clipsJobInputSchema.safeParse((await c.req.json().catch(() => ({}))) ?? {});
+  if (!parsed.success) return c.json({ error: "invalid body" }, 400);
+  return enqueueMedia(c, "video", parsed.data);
+});
+
+mediaRoutes.post("/:id/references/generate", async (c) => {
+  const project = await getProjectRow(c.req.param("id"));
+  if (!project) return c.json({ error: "not found" }, 404);
+  if (project.pipeline !== "clips") return c.json({ error: "only a clips project has reference pictures" }, 400);
+  const parsed = referenceJobInputSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: "invalid body", message: "Describe the picture and say what it is for." }, 400);
+  return enqueueMedia(c, "image", parsed.data);
+});
+
+/** Pictures people bring themselves: PNG, JPEG or WebP, up to 8 MB. */
+const MAX_REFERENCE_BYTES = 8 * 1024 * 1024;
+const REFERENCE_TYPES = ["image/png", "image/jpeg", "image/webp"];
+
+mediaRoutes.post("/:id/references/upload", async (c) => {
+  const projectId = c.req.param("id");
+  const project = await getProjectRow(projectId);
+  if (!project) return c.json({ error: "not found" }, 404);
+  if (project.pipeline !== "clips") return c.json({ error: "only a clips project has reference pictures" }, 400);
+
+  const form = await c.req.parseBody().catch(() => null);
+  const file = form?.file;
+  const role = form?.role;
+  if (!(file instanceof File)) return c.json({ error: "invalid", message: "Choose a picture to upload." }, 400);
+  if (typeof role !== "string" || !(REFERENCE_ROLES as readonly string[]).includes(role)) {
+    return c.json({ error: "invalid", message: "Say what the picture is for." }, 400);
+  }
+  if (!REFERENCE_TYPES.includes(file.type)) {
+    return c.json({ error: "invalid", message: "Use a PNG, JPEG or WebP picture." }, 400);
+  }
+  if (file.size > MAX_REFERENCE_BYTES) {
+    return c.json({ error: "invalid", message: "That picture is over 8 MB. Use a smaller one." }, 400);
+  }
+
+  await saveReference({
+    projectId,
+    data: Buffer.from(await file.arrayBuffer()),
+    mimeType: file.type,
+    role: role as (typeof REFERENCE_ROLES)[number],
+    source: "upload",
+  });
+  return c.json(await loadWorkspace(projectId), 201);
+});
+
+mediaRoutes.delete("/:id/references/:assetId", async (c) => {
+  const projectId = c.req.param("id");
+  const removed = await removeReference(projectId, c.req.param("assetId"));
+  if (!removed) return c.json({ error: "not found" }, 404);
+  return c.json(await loadWorkspace(projectId));
 });
 
 mediaRoutes.post("/:id/music/generate", async (c) => {

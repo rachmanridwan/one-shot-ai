@@ -1,6 +1,13 @@
-import { visualsJobInputSchema, type AspectRatio, type Language } from "@cg/shared";
-import { getImageSettings, getVoiceSettings } from "../config";
 import {
+  clipSecondsForDialogue,
+  visualsJobInputSchema,
+  type AspectRatio,
+  type Language,
+} from "@cg/shared";
+import { getClipSettings, getImageSettings, getVoiceSettings } from "../config";
+import {
+  clipProviderFor,
+  referencePictureProviderFor,
   imageProviderFor,
   musicProvider,
   ttsProviderFor,
@@ -28,6 +35,12 @@ export interface Pricing {
   music(seconds: number): number;
   /** One motion clip. */
   motion(seconds: number): number;
+  /** One generated talking clip (clips projects). */
+  clip(seconds: number): number;
+  /** The length a clips scene will be made at: its own, else sized from its words. */
+  clipSeconds(scene: { narration: string; clipSeconds: number | null }, language: Language): number;
+  /** One generated reference picture. */
+  reference(): number;
 }
 
 export async function loadPricing(): Promise<Pricing> {
@@ -38,6 +51,9 @@ export async function loadPricing(): Promise<Pricing> {
   const music = musicProvider();
   const motion = videoMotionProvider();
   const defaultVariants = visualsJobInputSchema.parse({}).variants;
+  const { settings: clipConfig } = await getClipSettings();
+  const clips = clipProviderFor(clipConfig.provider);
+  const references = referencePictureProviderFor(clipConfig.provider);
 
   return {
     defaultVariants,
@@ -59,5 +75,12 @@ export async function loadPricing(): Promise<Pricing> {
     },
     music: (seconds) => music.estimateUsd?.({ seconds: Math.max(4, seconds), mood: "ambient" }) ?? 0,
     motion: (seconds) => motion?.estimateUsd({ imageUrl: "", prompt: "", seconds }) ?? 0,
+    clip: (seconds) => clips.estimateUsd({ seconds, config: clipConfig }),
+    clipSeconds: (scene, language) =>
+      Math.min(
+        clipConfig.maxClipSeconds,
+        scene.clipSeconds ?? clipSecondsForDialogue(scene.narration, language, clipConfig.maxClipSeconds),
+      ),
+    reference: () => references.estimateUsd(clipConfig),
   };
 }

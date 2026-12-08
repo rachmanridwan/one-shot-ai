@@ -5,6 +5,7 @@ import {
   criteriaFor,
   durationTolerance,
   type AngleSetDraft,
+  type ClipPlanDraft,
   type HookSetDraft,
   type PackagingDraft,
   type Project,
@@ -366,6 +367,27 @@ function buildPackaging(ctx: PipelineContext): PackagingDraft {
   };
 }
 
+/**
+ * Splits the dialogue at sentence ends into clips of a few sentences each, and gives each a
+ * plain prompt. The words are copied untouched, which is exactly what a real writer must do.
+ */
+function buildClipPlan(ctx: PipelineContext): ClipPlanDraft {
+  const maxWords = Math.max(6, Math.floor(((ctx.clips?.maxSeconds ?? 15) - 1) * 2.5));
+  const sentences = ctx.project.dialogue.match(/[^.!?]+[.!?]*\s*/g)?.map((part) => part.trim()).filter(Boolean) ?? [];
+  const groups: string[][] = [];
+  for (const sentence of sentences) {
+    const last = groups[groups.length - 1];
+    if (last && words(last.join(" ")) + words(sentence) <= maxWords) last.push(sentence);
+    else groups.push([sentence]);
+  }
+  return {
+    clips: groups.map((group, index) => ({
+      dialogue: group.join(" "),
+      clipPrompt: `Clip ${index + 1} of ${groups.length}. Medium shot of the character from @Image1 in the same location as before, relaxed and confident, speaking in a natural conversational pace in the voice of @Audio1. A real in-game style camera, no cuts inside the sentence.`,
+    })),
+  };
+}
+
 export class MockLlmProvider implements LlmProvider {
   readonly name = "mock";
   readonly model = "mock-deterministic-v1";
@@ -394,6 +416,9 @@ export class MockLlmProvider implements LlmProvider {
         break;
       case "packaging":
         draft = buildPackaging(context);
+        break;
+      case "clip_plan":
+        draft = buildClipPlan(context);
         break;
     }
 

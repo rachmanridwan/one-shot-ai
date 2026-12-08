@@ -24,6 +24,8 @@ export const costEstimateSchema = z.object({
   imagesUsd: z.number().min(0),
   /** Still to buy: the music bed, if none is chosen. */
   musicUsd: z.number().min(0),
+  /** Still to buy: generated clips that do not exist yet (clips projects). */
+  clipsUsd: z.number().min(0).default(0),
   /** Spent plus still to buy. */
   expectedUsd: z.number().min(0),
   /** Expected, plus every voice line and every picture bought once more. */
@@ -44,6 +46,9 @@ export interface CostEstimateInput {
   imagesToBuyUsd: number;
   imagesFullUsd: number;
   musicToBuyUsd: number;
+  /** Clips for scenes that have none yet, and for every scene as if none existed. */
+  clipsToBuyUsd?: number;
+  clipsFullUsd?: number;
   alertUsd: number;
 }
 
@@ -51,15 +56,17 @@ export interface CostEstimateInput {
 const round = (value: number) => Number(value.toFixed(4));
 
 export function summariseEstimate(input: CostEstimateInput): CostEstimate {
+  const clipsToBuy = input.clipsToBuyUsd ?? 0;
   const expectedUsd = round(
-    input.spentUsd + input.voiceToBuyUsd + input.imagesToBuyUsd + input.musicToBuyUsd,
+    input.spentUsd + input.voiceToBuyUsd + input.imagesToBuyUsd + input.musicToBuyUsd + clipsToBuy,
   );
-  const worstCaseUsd = round(expectedUsd + input.voiceFullUsd + input.imagesFullUsd);
+  const worstCaseUsd = round(expectedUsd + input.voiceFullUsd + input.imagesFullUsd + (input.clipsFullUsd ?? 0));
   return {
     spentUsd: round(input.spentUsd),
     voiceUsd: round(input.voiceToBuyUsd),
     imagesUsd: round(input.imagesToBuyUsd),
     musicUsd: round(input.musicToBuyUsd),
+    clipsUsd: round(clipsToBuy),
     expectedUsd,
     worstCaseUsd,
     alertUsd: input.alertUsd,

@@ -52,6 +52,8 @@ export const projectSchema = z.object({
   musicMoodId: z.string().nullable().default(null),
   /** Values for the content type's extra details, keyed by each detail's key. */
   contentInputs: z.record(z.string(), z.string()).default({}),
+  /** Clips projects: the exact words to be spoken, which the plan may split but never change. */
+  dialogue: z.string().default(""),
   /** The uploaded method this project follows, and the kind of video it makes. */
   workflowId: z.string().nullable().default(null),
   pipeline: z.enum(WORKFLOW_PIPELINES).default("narrated"),
@@ -82,6 +84,7 @@ export const createProjectSchema = projectSchema
     musicMoodId: true,
     contentInputs: true,
     workflowId: true,
+    dialogue: true,
   })
   .partial({
     notes: true,
@@ -97,6 +100,7 @@ export const createProjectSchema = projectSchema
     musicMoodId: true,
     contentInputs: true,
     workflowId: true,
+    dialogue: true,
   });
 export type CreateProjectInput = z.infer<typeof createProjectSchema>;
 
@@ -170,6 +174,9 @@ export const sceneSchema = z.object({
   beat: z.string().nullable().default(null),
   /** Planned length, from the script step. */
   estSeconds: z.number().min(0).default(0),
+  /** Clips projects: the video prompt for this clip, and its length in seconds. */
+  clipPrompt: z.string().default(""),
+  clipSeconds: z.number().int().nullable().default(null),
   /** Real length once voiced; null until step 8 runs. */
   actualSeconds: z.number().min(0).nullable().default(null),
   staleFlags: z.array(z.enum(SCENE_STALE_FLAGS)).default([]),
@@ -208,6 +215,8 @@ export const assetMetaSchema = z
     model: z.string().optional(),
     mimeType: z.string().optional(),
     bytes: z.number().optional(),
+    /** Reference pictures: what the picture is for. */
+    role: z.string().optional(),
     /** Word-level timings for voice assets. */
     words: z
       .array(

@@ -19,8 +19,8 @@ export const CHARS_PER_TOKEN_ESTIMATE = 4;
 export const WORKFLOW_PIPELINES = ["narrated", "clips"] as const;
 export type WorkflowPipeline = (typeof WORKFLOW_PIPELINES)[number];
 
-/** Pipelines a project can actually run today. A workflow for another one can be stored. */
-export const AVAILABLE_PIPELINES: readonly WorkflowPipeline[] = ["narrated"];
+/** Pipelines a project can actually run today. */
+export const AVAILABLE_PIPELINES: readonly WorkflowPipeline[] = ["narrated", "clips"];
 
 export const WORKFLOW_PIPELINE_LABELS: Readonly<Record<WorkflowPipeline, string>> = {
   narrated: "Narrated video (script, voice, pictures)",

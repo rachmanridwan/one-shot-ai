@@ -42,6 +42,11 @@ export async function estimateProduction(projectId: string): Promise<CostEstimat
         asset.provider !== "mock",
     );
 
+  const isClips = project.pipeline === "clips";
+  const hasRealClip = (sceneId: string) =>
+    assets.some((asset) => asset.kind === "video" && asset.isSelected && asset.sceneId === sceneId && asset.provider !== "mock");
+  let clipsToBuy = 0;
+  let clipsFull = 0;
   let voiceToBuy = 0;
   let voiceFull = 0;
   let imagesToBuy = 0;
@@ -51,6 +56,14 @@ export async function estimateProduction(projectId: string): Promise<CostEstimat
     const voice = pricing.voice(scene.narration, project.language);
     voiceFull += voice;
     if (!hasRealVoice(scene.id, scene.actualSeconds)) voiceToBuy += voice;
+
+    if (isClips) {
+      // A clips scene is a clip, not a picture: its price is its length in seconds.
+      const clip = pricing.clip(pricing.clipSeconds(scene, project.language));
+      clipsFull += clip;
+      if (!hasRealClip(scene.id)) clipsToBuy += clip;
+      continue;
+    }
 
     const pictures = pricing.pictures(scene, project.aspectRatio, index);
     imagesFull += pictures;
@@ -66,7 +79,10 @@ export async function estimateProduction(projectId: string): Promise<CostEstimat
     voiceFullUsd: voiceFull,
     imagesToBuyUsd: imagesToBuy,
     imagesFullUsd: imagesFull,
-    musicToBuyUsd: musicChosen ? 0 : pricing.music(seconds),
+    // Music is optional in a clips project, so it is not counted there.
+    musicToBuyUsd: musicChosen || isClips ? 0 : pricing.music(seconds),
+    clipsToBuyUsd: clipsToBuy,
+    clipsFullUsd: clipsFull,
     alertUsd,
   });
 }

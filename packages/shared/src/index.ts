@@ -2,6 +2,8 @@ export * from "./enums";
 export * from "./formats";
 export * from "./styles";
 export * from "./workflows";
+export * from "./clips";
+export * from "./steps";
 export * from "./entities";
 export * from "./pipeline";
 export * from "./media";

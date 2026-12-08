@@ -180,23 +180,32 @@ export async function parseUploadedWorkflow(text: string, filename?: string): Pr
 /** What the writer needs from a project's workflow, or null when it has none. */
 export async function loadProjectWorkflow(
   workflowId: string | null,
-): Promise<{ id: string; name: string; instructions: string; pipeline: WorkflowRow["pipeline"] } | null> {
+): Promise<{
+  id: string;
+  name: string;
+  instructions: string;
+  pipeline: WorkflowRow["pipeline"];
+  locks: WorkflowRow["locks"];
+  inputs: WorkflowRow["inputs"];
+} | null> {
   if (!workflowId) return null;
   const [row] = await db.select().from(workflows).where(eq(workflows.id, workflowId)).limit(1);
-  return row ? { id: row.id, name: row.name, instructions: row.instructions, pipeline: row.pipeline } : null;
+  return row
+    ? { id: row.id, name: row.name, instructions: row.instructions, pipeline: row.pipeline, locks: row.locks, inputs: row.inputs }
+    : null;
 }
 
 export type WorkflowChoice =
-  | { ok: true; workflowId: string | null; pipeline: WorkflowRow["pipeline"] }
+  | { ok: true; workflowId: string | null; pipeline: WorkflowRow["pipeline"]; needsDialogue: boolean }
   | { ok: false; message: string };
 
 /** Checks a requested workflow: one this person can see, on a pipeline that can run. */
 export async function planProjectWorkflow(user: AuthUser, workflowId: string | null | undefined): Promise<WorkflowChoice> {
-  if (!workflowId) return { ok: true, workflowId: null, pipeline: "narrated" };
+  if (!workflowId) return { ok: true, workflowId: null, pipeline: "narrated", needsDialogue: false };
   const row = await getVisibleWorkflow(user, workflowId);
   if (!row) return { ok: false, message: "That workflow is not available." };
   if (!AVAILABLE_PIPELINES.includes(row.pipeline)) {
     return { ok: false, message: `"${row.name}" makes generated clips, which cannot be run yet.` };
   }
-  return { ok: true, workflowId: row.id, pipeline: row.pipeline };
+  return { ok: true, workflowId: row.id, pipeline: row.pipeline, needsDialogue: row.pipeline === "clips" };
 }

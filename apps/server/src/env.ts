@@ -143,6 +143,19 @@ const envSchema = z.object({
   MUSIC_PROVIDER: z.enum(["mock"]).default("mock"),
 
   /**
+   * Generated clips (the clips pipeline). `mock` makes a free placeholder clip. `fal` uses the
+   * FAL_KEY above and is billed per clip: width x height x seconds x 24 / 1024 tokens.
+   */
+  CLIPS_PROVIDER: z.enum(["mock", "fal"]).default("mock"),
+  CLIPS_ENDPOINT: z.string().default("bytedance/seedance-2.0/fast/reference-to-video"),
+  CLIPS_RESOLUTION: z.enum(["480p", "720p"]).default("480p"),
+  CLIPS_USD_PER_1K_TOKENS: z.coerce.number().min(0).default(0.0112),
+  CLIPS_MAX_SECONDS: z.coerce.number().int().min(4).max(15).default(15),
+  CLIPS_REFERENCE_MODEL: z.string().default("openai/gpt-image-2"),
+  CLIPS_REFERENCE_QUALITY: z.enum(["low", "medium", "high"]).default("medium"),
+  CLIPS_REFERENCE_USD_PER_IMAGE: z.coerce.number().min(0).default(0.042),
+
+  /**
    * Motion clips. `off` keeps stills + Ken Burns (the cheap default).
    * `higgsfield` animates each scene's chosen image into a short clip.
    */

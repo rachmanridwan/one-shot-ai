@@ -25,6 +25,8 @@ export interface PipelineContext {
   styles: ProjectStyles;
   /** The written method the project follows, if any. Its text goes ahead of the task's own instructions. */
   workflow?: { id: string; name: string; instructions: string } | null;
+  /** Clips projects: limits the clip plan must respect. */
+  clips?: { maxSeconds: number } | null;
   /** Present from step 3 onward. */
   angle?: Angle | null;
   /** Present from step 4 onward. */

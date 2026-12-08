@@ -285,7 +285,16 @@ try {
   const clips = ((await clipsRes.json()) as { workflow: { id: string } }).workflow;
   createdWorkflowIds.push(clips.id);
   const clipsProject = await post("/api/projects", ownerCookie, { topic: `${tag} clips`, durationFormat: "60s", workflowId: clips.id });
-  check("a clips workflow can be stored but not yet used on a project", clipsRes.status === 201 && clipsProject.status === 400);
+  const clipsRefusal = (await clipsProject.clone().json()) as { message?: string };
+  check("a clips project needs its words: without them it is refused with a reason", clipsRes.status === 201 && clipsProject.status === 400 && /words/i.test(clipsRefusal.message ?? ""));
+  const withWords = await post("/api/projects", ownerCookie, { topic: `${tag} clips words`, durationFormat: "60s", workflowId: clips.id, dialogue: "Satu dua tiga. Ya udah." });
+  const wordsBody = (await withWords.json()) as { project?: { id: string; pipeline: string; dialogue: string } };
+  if (wordsBody.project?.id) createdProjectIds.push(wordsBody.project.id);
+  check("... with them it is made as a clips project that keeps the words", withWords.status === 201 && wordsBody.project?.pipeline === "clips" && wordsBody.project.dialogue === "Satu dua tiga. Ya udah.");
+  const narratedWords = await post("/api/projects", ownerCookie, { topic: `${tag} narrated`, durationFormat: "60s", dialogue: "ignored" });
+  const narratedBody = (await narratedWords.json()) as { project?: { id: string; pipeline: string } };
+  if (narratedBody.project?.id) createdProjectIds.push(narratedBody.project.id);
+  check("a project with no workflow stays narrated", narratedWords.status === 201 && narratedBody.project?.pipeline === "narrated");
 
   const cleared = await call(`/api/projects/${followed.id}/workflow`, { method: "PATCH", cookie: bobCookie, body: JSON.stringify({ workflowId: null }) });
   check("a project's workflow can be cleared", cleared.status === 200 && ((await cleared.json()) as { workflow: unknown }).workflow === null);

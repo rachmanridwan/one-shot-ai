@@ -1,4 +1,6 @@
+import type { Asset, Scene } from "./entities";
 import type { Workspace } from "./pipeline";
+import { stepsFor } from "./steps";
 
 /**
  * How far along a project really is.
@@ -7,6 +9,9 @@ import type { Workspace } from "./pipeline";
  * finished render), never from a stored counter. A counter only moves when some
  * code remembers to move it, and the media steps never did, so a fully voiced
  * project still looked untouched. One function, used by the stepper and tested.
+ *
+ * Each kind of project (pipeline) has its own list of steps (see steps.ts); this reads the
+ * list for the project's pipeline.
  */
 
 export type StepState =
@@ -21,6 +26,8 @@ export type StepState =
 
 export interface StepProgress {
   step: number;
+  /** The step's stable name from its pipeline's list, such as "voice" or "clips". */
+  id: string;
   state: StepState;
   /** Short text for the stepper, such as "3/10" or "6.4/10". */
   detail: string | null;
@@ -28,7 +35,7 @@ export interface StepProgress {
 
 export interface ProjectProgress {
   steps: StepProgress[];
-  /** How many of the 11 steps are fully done. */
+  /** How many of the steps are fully done. */
   completed: number;
   /** The first step that is not fully done: where the user should go next. */
   next: number;
@@ -42,12 +49,61 @@ type ProgressInput = Pick<
 const fraction = (done: number, total: number): StepState =>
   total > 0 && done >= total ? "done" : done > 0 ? "partial" : "todo";
 
+/**
+ * Voice: every scene has REAL audio. Placeholder beeps (made by the free mock voice) do
+ * not count: they are not the narration the video will be judged on.
+ */
+function voiceProgress(scenes: Scene[], assets: Asset[]): { state: StepState; detail: string | null } {
+  const voiceOf = (sceneId: string) => {
+    const options = assets.filter((asset) => asset.kind === "voice" && asset.sceneId === sceneId);
+    return options.find((asset) => asset.isSelected) ?? options[0];
+  };
+  const voiced = scenes.filter((scene) => scene.actualSeconds !== null && scene.actualSeconds > 0);
+  const realVoiced = voiced.filter((scene) => voiceOf(scene.id)?.provider !== "mock").length;
+  const voiceStale = scenes.some((scene) => scene.staleFlags.includes("voice"));
+  return {
+    state:
+      voiceStale && voiced.length > 0
+        ? "stale"
+        : fraction(realVoiced, scenes.length) === "todo" && voiced.length > 0
+          ? "partial"
+          : fraction(realVoiced, scenes.length),
+    detail:
+      voiced.length === 0
+        ? null
+        : voiceStale
+          ? "redo"
+          : realVoiced === 0
+            ? "placeholder"
+            : `${realVoiced}/${scenes.length}`,
+  };
+}
+
+/** Exported, and nothing changed since. Newest change to scenes or media against the render. */
+function exportProgress(
+  scenes: Scene[],
+  assets: Asset[],
+  lastRenderAt: string | null,
+): { state: StepState; detail: string | null } {
+  if (!lastRenderAt) return { state: "todo", detail: null };
+  const rendered = Date.parse(lastRenderAt);
+  const lastChange = Math.max(
+    0,
+    ...scenes.map((scene) => Date.parse(scene.updatedAt)),
+    ...assets.map((asset) => Date.parse(asset.createdAt)),
+  );
+  return lastChange > rendered ? { state: "stale", detail: "changed" } : { state: "done", detail: null };
+}
+
 export function computeProjectProgress(input: ProgressInput): ProjectProgress {
+  if (input.project.pipeline === "clips") return computeClipsProgress(input);
+
   const { project, angles, hooks, scenes, review, packaging, assets, lastRenderAt, styles } = input;
+  const ids = stepsFor("narrated");
   const stale = new Set<string>(project.staleFlags);
   const steps: StepProgress[] = [];
   const add = (step: number, state: StepState, detail: string | null = null) =>
-    steps.push({ step, state, detail });
+    steps.push({ step, id: ids[step - 1]?.id ?? String(step), state, detail });
 
   // 1. The project exists, so the topic and format were given.
   add(1, "done");
@@ -87,26 +143,9 @@ export function computeProjectProgress(input: ProgressInput): ProjectProgress {
   // it names it.
   add(7, "done", styles.visualStyle?.name ?? "default");
 
-  // 8. Voice: every scene has REAL audio. Placeholder beeps (made by the free mock
-  // voice) do not count: they are not the narration the video will be judged on.
-  const voiceOf = (sceneId: string) => {
-    const options = assets.filter((asset) => asset.kind === "voice" && asset.sceneId === sceneId);
-    return options.find((asset) => asset.isSelected) ?? options[0];
-  };
-  const voiced = scenes.filter((scene) => scene.actualSeconds !== null && scene.actualSeconds > 0);
-  const realVoiced = voiced.filter((scene) => voiceOf(scene.id)?.provider !== "mock").length;
-  const voiceStale = scenes.some((scene) => scene.staleFlags.includes("voice"));
-  add(
-    8,
-    voiceStale && voiced.length > 0 ? "stale" : fraction(realVoiced, scenes.length) === "todo" && voiced.length > 0 ? "partial" : fraction(realVoiced, scenes.length),
-    voiced.length === 0
-      ? null
-      : voiceStale
-        ? "redo"
-        : realVoiced === 0
-          ? "placeholder"
-          : `${realVoiced}/${scenes.length}`,
-  );
+  // 8. Voice.
+  const voice = voiceProgress(scenes, assets);
+  add(8, voice.state, voice.detail);
 
   // 9. Visuals: every scene has a chosen REAL picture (placeholder art does not count).
   const imageOf = new Map(
@@ -132,18 +171,60 @@ export function computeProjectProgress(input: ProgressInput): ProjectProgress {
   // 10. Music bed chosen.
   add(10, assets.some((asset) => asset.kind === "music" && asset.isSelected) ? "done" : "todo");
 
-  // 11. Exported, and nothing changed since. Newest change to scenes or media vs the render.
-  if (!lastRenderAt) {
-    add(11, "todo");
-  } else {
-    const rendered = Date.parse(lastRenderAt);
-    const lastChange = Math.max(
-      0,
-      ...scenes.map((scene) => Date.parse(scene.updatedAt)),
-      ...assets.map((asset) => Date.parse(asset.createdAt)),
-    );
-    add(11, lastChange > rendered ? "stale" : "done", lastChange > rendered ? "changed" : null);
-  }
+  // 11. Exported.
+  const exported = exportProgress(scenes, assets, lastRenderAt);
+  add(11, exported.state, exported.detail);
+
+  return {
+    steps,
+    completed: steps.filter((step) => step.state === "done").length,
+    next: steps.find((step) => step.state !== "done")?.step ?? steps.length,
+  };
+}
+
+/** Progress of a generated-clips project: topic, plan, references, voice line, clips, music, export. */
+function computeClipsProgress(input: ProgressInput): ProjectProgress {
+  const { scenes, assets, lastRenderAt } = input;
+  const ids = stepsFor("clips");
+  const steps: StepProgress[] = [];
+  const add = (step: number, state: StepState, detail: string | null = null) =>
+    steps.push({ step, id: ids[step - 1]?.id ?? String(step), state, detail });
+
+  // 1. Topic and dialogue: the project exists.
+  add(1, "done");
+
+  // 2. Clip plan: the dialogue is split into clips.
+  add(2, scenes.length > 0 ? "done" : "todo", scenes.length > 0 ? `${scenes.length} ${scenes.length === 1 ? "clip" : "clips"}` : null);
+
+  // 3. References: at least one picture says who or what to show.
+  const references = assets.filter((asset) => asset.kind === "reference");
+  add(3, references.length > 0 ? "done" : "todo", references.length > 0 ? `${references.length}` : null);
+
+  // 4. The voice line, used as the voice reference.
+  const voice = voiceProgress(scenes, assets);
+  add(4, voice.state, voice.detail);
+
+  // 5. Clips: every scene has a chosen REAL clip (the free placeholder does not count).
+  const videoOf = new Map(
+    assets
+      .filter((asset) => asset.kind === "video" && asset.isSelected && asset.sceneId)
+      .map((asset) => [asset.sceneId as string, asset] as const),
+  );
+  const made = scenes.filter((scene) => videoOf.has(scene.id));
+  const realMade = made.filter((scene) => videoOf.get(scene.id)?.provider !== "mock").length;
+  add(
+    5,
+    fraction(realMade, scenes.length) === "todo" && made.length > 0 ? "partial" : fraction(realMade, scenes.length),
+    made.length === 0 ? null : realMade === 0 ? "placeholder" : `${realMade}/${scenes.length}`,
+  );
+
+  // 6. Music is optional: it counts as done either way, and says so when there is none.
+  const hasMusic = assets.some((asset) => asset.kind === "music" && asset.isSelected);
+  add(6, "done", hasMusic ? null : "optional");
+
+  // 7. Exported.
+  const exported = exportProgress(scenes, assets, lastRenderAt);
+  add(7, exported.state, exported.detail);
 
   return {
     steps,

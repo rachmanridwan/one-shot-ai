@@ -64,6 +64,13 @@
       "when": 1796706738020,
       "tag": "0008_silent_frog_thor",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796720328285,
+      "tag": "0009_sour_ares",
+      "breakpoints": true
     }
   ]
 }

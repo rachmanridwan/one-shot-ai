@@ -32,6 +32,11 @@ export const videoSceneSchema = z.object({
    * the still in the composition; `visualUrl` stays as the poster frame.
    */
   clipUrl: z.string().nullable().default(null),
+  /**
+   * The clip carries its own speech (a generated talking clip). It then plays unmuted, and the
+   * scene has no separate narration track.
+   */
+  clipHasAudio: z.boolean().default(false),
   /** Present when voiced; drives karaoke captions. */
   words: z.array(wordTimingSchema).default([]),
   /** Ken Burns motion for stills, so long-form doesn't look like a slideshow. */

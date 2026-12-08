@@ -286,7 +286,7 @@ check("size is counted in characters and about a quarter as many tokens", workfl
 check("an empty method is refused", !createWorkflowInputSchema.safeParse({ name: "A", instructions: "   " }).success);
 check("a method over the size cap is refused", !createWorkflowInputSchema.safeParse({ name: "A", instructions: "x".repeat(MAX_WORKFLOW_CHARS + 1) }).success);
 check("a workflow defaults to the narrated pipeline with nothing locked", (() => { const w = createWorkflowInputSchema.parse({ name: "A", instructions: "B" }); return w.pipeline === "narrated" && w.locks.captionStyle === null && !w.inputs.dialogue; })());
-check("only the narrated pipeline can run for now", AVAILABLE_PIPELINES.join() === "narrated");
+check("both the narrated and the clips pipeline can run", AVAILABLE_PIPELINES.join() === "narrated,clips");
 
 const fakeContext = (workflow: PipelineContext["workflow"]) => ({
   project: { topic: "Tea", notes: "", durationFormat: "60s", platform: "tiktok", aspectRatio: "9:16", goal: "educate", language: "en", contentInputs: {} },

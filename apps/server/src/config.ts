@@ -1,9 +1,11 @@
 import {
   budgetSettingsSchema,
+  clipSettingsSchema,
   imageSettingsSchema,
   llmSettingsSchema,
   voiceSettingsSchema,
   type BudgetSettings,
+  type ClipSettings,
   type ImageSettings,
   type LlmSettings,
   type VoiceSettings,
@@ -28,6 +30,7 @@ export const SETTINGS_KEY = {
   llm: "llm",
   voice: "voice",
   images: "images",
+  clips: "clips",
   budget: "budget",
 } as const;
 
@@ -65,6 +68,19 @@ export function envImageSettings(): ImageSettings {
     finalModel: env.FAL_MODEL_FINAL,
     draftUsdPerMegapixel: env.IMAGE_COST_PER_MEGAPIXEL,
     finalUsdPerMegapixel: env.FAL_COST_FINAL_PER_MP,
+  };
+}
+
+export function envClipSettings(): ClipSettings {
+  return {
+    provider: env.CLIPS_PROVIDER,
+    endpoint: env.CLIPS_ENDPOINT,
+    resolution: env.CLIPS_RESOLUTION,
+    usdPer1kTokens: env.CLIPS_USD_PER_1K_TOKENS,
+    maxClipSeconds: env.CLIPS_MAX_SECONDS,
+    referenceModel: env.CLIPS_REFERENCE_MODEL,
+    referenceQuality: env.CLIPS_REFERENCE_QUALITY,
+    referenceUsdPerImage: env.CLIPS_REFERENCE_USD_PER_IMAGE,
   };
 }
 
@@ -140,6 +156,15 @@ export async function getImageSettings(): Promise<{ settings: ImageSettings; sav
 export async function saveImageSettings(value: ImageSettings): Promise<void> {
   await writeSetting(SETTINGS_KEY.images, imageSettingsSchema.parse(value));
   log.info(`picture settings saved: provider=${value.provider} tier=${value.tier}`);
+}
+
+export async function getClipSettings(): Promise<{ settings: ClipSettings; saved: boolean }> {
+  return mergeSettings(clipSettingsSchema, envClipSettings(), await readSetting(SETTINGS_KEY.clips));
+}
+
+export async function saveClipSettings(value: ClipSettings): Promise<void> {
+  await writeSetting(SETTINGS_KEY.clips, clipSettingsSchema.parse(value));
+  log.info(`clip settings saved: provider=${value.provider} ${value.resolution}`);
 }
 
 export async function getBudgetSettings(): Promise<{ settings: BudgetSettings; saved: boolean }> {

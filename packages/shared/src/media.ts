@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { REFERENCE_ROLES } from "./clips";
 import { assetSchema } from "./entities";
 
 /**
@@ -44,8 +45,26 @@ export const motionJobInputSchema = z.object({
 });
 export type MotionJobInput = z.infer<typeof motionJobInputSchema>;
 
+/**
+ * Generated clips (the clips pipeline). One clip per scene; the scene's own prompt and
+ * length are used, so only the scenes to make are named here.
+ */
+export const clipsJobInputSchema = z.object({
+  sceneIds: z.array(z.string()).optional(),
+});
+export type ClipsJobInput = z.infer<typeof clipsJobInputSchema>;
+
+/** Makes one reference picture from a description. */
+export const referenceJobInputSchema = z.object({
+  reference: z.object({
+    role: z.enum(REFERENCE_ROLES),
+    prompt: z.string().trim().min(1).max(2000),
+  }),
+});
+export type ReferenceJobInput = z.infer<typeof referenceJobInputSchema>;
+
 export const mediaJobOutputSchema = z.object({
-  kind: z.enum(["voice", "image", "music"]),
+  kind: z.enum(["voice", "image", "music", "video", "reference"]),
   provider: z.string(),
   model: z.string(),
   scenes: z.number().int().min(0),

@@ -2,6 +2,9 @@ import {
   FORMAT_SPECS,
   angleSetDraftSchema,
   assignBeats,
+  clipPlanDraftSchema,
+  clipSecondsForDialogue,
+  dialogueKept,
   countWords,
   criteriaFor,
   estSecondsForNarration,
@@ -81,6 +84,10 @@ export const llmHandler: JobHandler = async ({
   }
   if (task === "script" && !context.hook && !contentType?.skipHook) {
     throw new Error("select a hook before generating the script");
+  }
+  if (task === "clip_plan") {
+    if (context.project.pipeline !== "clips") throw new Error("only a clips project has a clip plan");
+    if (context.project.dialogue.trim().length === 0) throw new Error("write the dialogue before planning the clips");
   }
   if ((task === "review" || task === "packaging") && (context.scenes ?? []).length === 0) {
     throw new Error("generate the script before reviewing or packaging it");
@@ -290,6 +297,43 @@ export const llmHandler: JobHandler = async ({
         .returning();
       items = row ? 1 : 0;
       await setStaleFlags(projectId, ["review"], "remove");
+      await markInProgress(projectId);
+      break;
+    }
+
+    case "clip_plan": {
+      // The words are the person's. The model may split them across clips and write prompts,
+      // never change them, so a plan that does is a billed, reported failure.
+      const result = await generate((raw) => {
+        const draft = clipPlanDraftSchema.parse(raw);
+        if (!dialogueKept(context.project.dialogue, draft.clips)) {
+          throw new Error("the plan changed the dialogue: the clips must say exactly the words that were written");
+        }
+        return draft;
+      });
+      usage = result.usage;
+      const maxSeconds = context.clips?.maxSeconds ?? 15;
+      await db.delete(scenes).where(eq(scenes.projectId, projectId));
+      const rows = await db
+        .insert(scenes)
+        .values(
+          result.data.clips.map((clip, index) => {
+            // Sized from the words now; the real voice length replaces this once it exists.
+            const seconds = clipSecondsForDialogue(clip.dialogue, context.project.language, maxSeconds);
+            return {
+              projectId,
+              order: index,
+              narration: clip.dialogue,
+              visualDesc: "",
+              clipPrompt: clip.clipPrompt,
+              clipSeconds: seconds,
+              estSeconds: seconds,
+              visualType: "ai_video" as const,
+            };
+          }),
+        )
+        .returning();
+      items = rows.length;
       await markInProgress(projectId);
       break;
     }

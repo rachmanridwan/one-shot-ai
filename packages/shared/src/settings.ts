@@ -157,6 +157,35 @@ export const imageSettingsResponseSchema = z.object({
 });
 export type ImageSettingsResponse = z.infer<typeof imageSettingsResponseSchema>;
 
+// --- Generated clips ------------------------------------------------------------
+
+export const CLIP_PROVIDERS = ["mock", "fal"] as const;
+export type ClipProviderName = (typeof CLIP_PROVIDERS)[number];
+
+export const clipSettingsSchema = z.object({
+  /** `mock` makes a tiny placeholder clip for free; `fal` makes real clips and is billed per clip. */
+  provider: z.enum(CLIP_PROVIDERS),
+  /** The fal endpoint that makes the clip from references, audio and a prompt. */
+  endpoint: z.string().trim().min(1, "enter the clip endpoint"),
+  resolution: z.enum(["480p", "720p"]),
+  /** USD per 1,000 tokens; a clip is width x height x seconds x 24 / 1024 tokens. */
+  usdPer1kTokens: z.number().min(0).max(10),
+  /** Longest clip this install makes, in seconds (the model allows 15). */
+  maxClipSeconds: z.number().int().min(4).max(15),
+  /** The picture model for reference pictures, its quality and its price per picture. */
+  referenceModel: z.string().trim().min(1, "enter the picture model"),
+  referenceQuality: z.enum(["low", "medium", "high"]),
+  referenceUsdPerImage: z.number().min(0).max(5),
+});
+export type ClipSettings = z.infer<typeof clipSettingsSchema>;
+
+export const clipSettingsResponseSchema = z.object({
+  keySet: z.boolean(),
+  settings: clipSettingsSchema,
+  saved: z.boolean(),
+});
+export type ClipSettingsResponse = z.infer<typeof clipSettingsResponseSchema>;
+
 // --- Budget -----------------------------------------------------------------
 
 /**

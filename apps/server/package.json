@@ -13,6 +13,7 @@
     "db:migrate": "tsx src/db/migrate.ts",
     "spend:selftest": "tsx src/scripts/spend-selftest.ts",
     "accounts:selftest": "tsx src/scripts/accounts-selftest.ts",
+    "clips:selftest": "tsx src/scripts/clips-selftest.ts",
     "user:set-password": "tsx src/scripts/set-password.ts",
     "media:selftest": "tsx src/scripts/media-selftest.ts",
     "db:studio": "drizzle-kit studio"

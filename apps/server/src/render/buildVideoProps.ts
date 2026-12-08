@@ -51,7 +51,12 @@ export async function buildVideoProps(
   // The look comes from two separate choices: the visual style (colours, font) and the
   // caption style. Anything unset is the plain default.
   const visual = (workspace.styles.visualStyle?.payload ?? DEFAULT_VISUAL_STYLE).theme;
-  const caption = workspace.styles.captionStyle?.payload ?? DEFAULT_CAPTION_STYLE;
+  const isClips = project.pipeline === "clips";
+  // A generated clip speaks for itself, so the voice line's word timings do not match what is
+  // heard: captions are off unless the workflow fixes a style.
+  const caption = isClips
+    ? { style: workspace.workflow?.locks.captionStyle ?? "off", scale: DEFAULT_CAPTION_STYLE.scale }
+    : (workspace.styles.captionStyle?.payload ?? DEFAULT_CAPTION_STYLE);
   const { width, height } = dimensionsFor(project.aspectRatio);
 
   const selectedByScene = new Map<
@@ -87,7 +92,9 @@ export async function buildVideoProps(
 
     // Real audio length wins over the estimate. Without a voice take the scene
     // falls back to its planned duration so a silent preview still works.
-    const seconds = scene.actualSeconds ?? scene.estSeconds ?? 2;
+    // A clip's own length wins: the voice line is only a reference for it.
+    const clipSeconds = isClips && picked?.video?.durationMs ? picked.video.durationMs / 1000 : null;
+    const seconds = clipSeconds ?? (isClips ? (scene.clipSeconds ?? scene.estSeconds) : (scene.actualSeconds ?? scene.estSeconds)) ?? 2;
 
     videoScenes.push({
       id: scene.id,
@@ -96,8 +103,10 @@ export async function buildVideoProps(
       onScreenText: scene.onScreenText,
       visualUrl: picked?.image ? await mediaUrl(picked.image.storageKey) : null,
       clipUrl: picked?.video ? await mediaUrl(picked.video.storageKey) : null,
-      audioUrl: picked?.voice ? await mediaUrl(picked.voice.storageKey) : null,
-      words,
+      clipHasAudio: isClips && Boolean(picked?.video),
+      // In a clips project the voice line is a reference, not part of the video's sound.
+      audioUrl: !isClips && picked?.voice ? await mediaUrl(picked.voice.storageKey) : null,
+      words: isClips ? [] : words,
       motion: MOTIONS[index % MOTIONS.length] ?? "zoom_in",
     });
   }

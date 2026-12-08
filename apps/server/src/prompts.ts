@@ -1,7 +1,9 @@
 import {
   FORMAT_SPECS,
   WORDS_PER_SECOND,
+  SPEECH_WORDS_PER_SECOND,
   angleSetDraftSchema,
+  clipPlanDraftSchema,
   countWords,
   criteriaFor,
   describeBeats,
@@ -33,6 +35,7 @@ const DRAFT_SCHEMAS = {
   script: scriptDraftSchema,
   review: reviewDraftSchema,
   packaging: packagingDraftSchema,
+  clip_plan: clipPlanDraftSchema,
 } as const satisfies Record<LlmTask, z.ZodType>;
 
 function jsonSchemaFor(task: LlmTask): Record<string, unknown> {
@@ -157,6 +160,31 @@ The scores object must have exactly one entry per criterion, using these names a
 Then give up to 4 suggestions. Each suggestion names one of those criteria, states the specific problem, and gives the replacement text or the exact cut. Set sceneOrder to the 1-based position of the scene it targets, or null.
 Leave costEstimateUsd null; the cost is calculated separately.`;
       break;
+
+    case "clip_plan": {
+      const { project } = context;
+      const maxSeconds = context.clips?.maxSeconds ?? 15;
+      const rate = SPEECH_WORDS_PER_SECOND[project.language];
+      const maxWords = Math.max(4, Math.floor((maxSeconds - 1) * rate));
+      system = `You plan short talking video clips from dialogue that a person wrote. You split the dialogue into clips and write the video prompt for each clip. You never change, add, drop or reorder a word of the dialogue. ${OUTPUT_RULES}`;
+      prompt = [
+        `Topic: ${project.topic}`,
+        project.notes ? `Notes: ${project.notes}` : null,
+        `Language of the dialogue: ${project.language === "id" ? "Bahasa Indonesia" : "English"}`,
+        `Platform: ${project.platform}, aspect ${project.aspectRatio}`,
+        `Dialogue, exactly as written, to be spoken in this order:`,
+        `"""\n${project.dialogue}\n"""`,
+        ``,
+        `Split the dialogue into clips of at most ${maxSeconds} seconds each. A voice speaks about ${rate} words per second, so one clip holds at most about ${maxWords} words. Split only at sentence or phrase boundaries, use as few clips as possible, and keep each clip's words together. Across all clips the words must be exactly the dialogue above, in order. Do not change spelling, wording or the language of any word.`,
+        `For each clip give:`,
+        `- dialogue: the words spoken in this clip, copied exactly.`,
+        `- clipPrompt: the video prompt for this one clip, in English. Describe the location (the same in every clip), the character's performance and body language, the camera angle or angles with clear cuts, and what physically happens. Refer to the reference pictures as @Image1, @Image2 and so on, and to the voice as @Audio1. Do NOT write the dialogue into clipPrompt: it is added separately. Do not ask for pauses inside sentences; ask for a natural conversational pace.`,
+        `Follow the person's workflow wherever it speaks to this.`,
+      ]
+        .filter((line) => line !== null)
+        .join("\n");
+      break;
+    }
 
     case "packaging":
       system = `You write publishing metadata for short-form video. Titles are clickable without being misleading. ${OUTPUT_RULES}`;

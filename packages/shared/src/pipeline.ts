@@ -10,7 +10,7 @@ import {
   sceneSchema,
 } from "./entities";
 import { projectStylesSchema, NO_STYLES } from "./styles";
-import { WORKFLOW_PIPELINES } from "./workflows";
+import { WORKFLOW_PIPELINES, workflowLocksSchema } from "./workflows";
 
 /**
  * The text pipeline (steps 2–6).
@@ -27,7 +27,7 @@ import { WORKFLOW_PIPELINES } from "./workflows";
  * message rather than a half-written project.
  */
 
-export const LLM_TASKS = ["angles", "hooks", "script", "review", "packaging"] as const;
+export const LLM_TASKS = ["angles", "hooks", "script", "review", "packaging", "clip_plan"] as const;
 export type LlmTask = (typeof LLM_TASKS)[number];
 
 // --- Model output contracts ------------------------------------------------
@@ -78,6 +78,24 @@ export type PackagingDraft = z.infer<typeof packagingDraftSchema>;
 
 // --- Job payloads ---------------------------------------------------------
 
+/**
+ * The clip plan: the person's dialogue split across clips, and a prompt for each. The model
+ * never decides the words (the server checks they are unchanged) or the clip length (that
+ * comes from the dialogue's length and later from the real voice).
+ */
+export const clipPlanDraftSchema = z.object({
+  clips: z
+    .array(
+      z.object({
+        dialogue: z.string().min(1),
+        clipPrompt: z.string().min(1),
+      }),
+    )
+    .min(1)
+    .max(30),
+});
+export type ClipPlanDraft = z.infer<typeof clipPlanDraftSchema>;
+
 export const llmJobInputSchema = z.object({
   task: z.enum(LLM_TASKS),
 });
@@ -116,7 +134,10 @@ export const workspaceSchema = z.object({
   /** The project's style choices, resolved to their contents. */
   styles: projectStylesSchema.default(NO_STYLES),
   /** The workflow the project follows, if any (its text stays on the server). */
-  workflow: z.object({ id: z.string(), name: z.string(), pipeline: z.enum(WORKFLOW_PIPELINES) }).nullable().default(null),
+  workflow: z
+    .object({ id: z.string(), name: z.string(), pipeline: z.enum(WORKFLOW_PIPELINES), locks: workflowLocksSchema })
+    .nullable()
+    .default(null),
 });
 export type Workspace = z.infer<typeof workspaceSchema>;
 
@@ -125,6 +146,9 @@ export const updateSceneInputSchema = z.object({
   visualDesc: z.string().max(1000).optional(),
   onScreenText: z.string().max(200).nullable().optional(),
   order: z.number().int().min(0).optional(),
+  /** Clips projects: the prompt for this clip and its length in seconds. */
+  clipPrompt: z.string().max(6000).optional(),
+  clipSeconds: z.number().int().min(4).max(15).nullable().optional(),
 });
 export type UpdateSceneInput = z.infer<typeof updateSceneInputSchema>;
 

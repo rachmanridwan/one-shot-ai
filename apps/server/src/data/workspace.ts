@@ -22,6 +22,7 @@ import {
   toWireScene,
 } from "../api/mappers";
 import type { PipelineContext } from "../providers/types";
+import { getClipSettings } from "../config";
 import { resolveProjectStyles } from "./styles";
 import { loadProjectWorkflow } from "./workflows";
 import { storage } from "../storage";
@@ -109,7 +110,9 @@ export async function loadWorkspace(projectId: string): Promise<Workspace | null
 
 async function workflowSummary(workflowId: string | null) {
   const workflow = await loadProjectWorkflow(workflowId);
-  return workflow ? { id: workflow.id, name: workflow.name, pipeline: workflow.pipeline } : null;
+  return workflow
+    ? { id: workflow.id, name: workflow.name, pipeline: workflow.pipeline, locks: workflow.locks }
+    : null;
 }
 
 /** The project plus whatever earlier steps the task depends on. */
@@ -146,6 +149,7 @@ export async function loadPipelineContext(
     project: toWireProject(projectRow),
     styles: await resolveProjectStyles(projectRow),
     workflow: await loadProjectWorkflow(projectRow.workflowId),
+    clips: projectRow.pipeline === "clips" ? { maxSeconds: (await getClipSettings()).settings.maxClipSeconds } : null,
     angle: angleRow ? toWireAngle(angleRow) : null,
     hook: hookRow ? toWireHook(hookRow) : null,
     scenes: sceneRows.map(toWireScene),

@@ -59,6 +59,8 @@ export const ASSET_KINDS = [
   "sfx",
   "render",
   "thumbnail",
+  /** A picture that tells a generated clip who or what to show (project level). */
+  "reference",
 ] as const;
 export type AssetKind = (typeof ASSET_KINDS)[number];
 

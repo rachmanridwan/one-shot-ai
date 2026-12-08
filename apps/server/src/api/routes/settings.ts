@@ -1,5 +1,7 @@
 import {
   budgetSettingsSchema,
+  clipSettingsSchema,
+  type ClipSettingsResponse,
   type CostAccuracyResponse,
   imageSettingsSchema,
   llmSettingsSchema,
@@ -15,10 +17,12 @@ import { requireOwner } from "../../auth";
 import { db } from "../../db/client";
 import {
   getBudgetSettings,
+  getClipSettings,
   getImageSettings,
   getLlmSettings,
   getVoiceSettings,
   saveBudgetSettings,
+  saveClipSettings,
   saveImageSettings,
   saveLlmSettings,
   saveVoiceSettings,
@@ -157,6 +161,23 @@ settingsRoutes.put("/images", async (c) => {
     return c.json({ error: "invalid settings", detail: parsed.error.issues }, 400);
   }
   await saveImageSettings(parsed.data);
+  return c.json({ ok: true });
+});
+
+// --- Generated clips ------------------------------------------------------
+
+settingsRoutes.get("/clips", async (c) => {
+  const { settings, saved } = await getClipSettings();
+  const body: ClipSettingsResponse = { keySet: env.FAL_KEY.length > 0, settings, saved };
+  return c.json(body);
+});
+
+settingsRoutes.put("/clips", async (c) => {
+  const parsed = clipSettingsSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) {
+    return c.json({ error: "invalid settings", detail: parsed.error.issues }, 400);
+  }
+  await saveClipSettings(parsed.data);
   return c.json({ ok: true });
 });
 

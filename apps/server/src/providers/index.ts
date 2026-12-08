@@ -2,6 +2,13 @@ import { env } from "../env";
 import { createLogger } from "../logger";
 import { ElevenLabsTtsProvider } from "./elevenlabs";
 import { FalImageProvider } from "./fal";
+import { FalReferencePictureProvider, SeedanceProvider } from "./fal-video";
+import {
+  MockClipProvider,
+  MockReferencePictureProvider,
+  type ClipProvider,
+  type ReferencePictureProvider,
+} from "./clip";
 import { HiggsfieldVideoProvider } from "./higgsfield";
 import { MockImageProvider, type ImageProvider } from "./image";
 import { MockLlmProvider } from "./mock";
@@ -14,7 +21,7 @@ import {
   type TtsProvider,
 } from "./tts";
 import type { LlmProvider } from "./types";
-import type { ImageProviderName, LlmProviderName, VoiceProviderName } from "@cg/shared";
+import type { ClipProviderName, ImageProviderName, LlmProviderName, VoiceProviderName } from "@cg/shared";
 
 const log = createLogger("providers");
 
@@ -71,6 +78,27 @@ export function imageProviderFor(name: ImageProviderName): ImageProvider {
   return provider;
 }
 
+const clipByName = new Map<string, ClipProvider>();
+export function clipProviderFor(name: ClipProviderName): ClipProvider {
+  let provider = clipByName.get(name);
+  if (!provider) {
+    provider = name === "fal" ? new SeedanceProvider() : new MockClipProvider();
+    clipByName.set(name, provider);
+    log.info(`clips=${provider.name}`);
+  }
+  return provider;
+}
+
+const referenceByName = new Map<string, ReferencePictureProvider>();
+export function referencePictureProviderFor(name: ClipProviderName): ReferencePictureProvider {
+  let provider = referenceByName.get(name);
+  if (!provider) {
+    provider = name === "fal" ? new FalReferencePictureProvider() : new MockReferencePictureProvider();
+    referenceByName.set(name, provider);
+  }
+  return provider;
+}
+
 export function musicProvider(): MusicProvider {
   if (music) return music;
   music = new MockMusicProvider();
@@ -106,3 +134,4 @@ export type { TtsProvider } from "./tts";
 export type { ImageProvider } from "./image";
 export type { MusicProvider } from "./music";
 export type { MotionRequest, MotionResult } from "./higgsfield";
+export type { ClipProvider, ReferencePictureProvider } from "./clip";
