@@ -58,7 +58,7 @@ is an estimate.
 | M4 | Style choices as data (this is Phase 2) | M1 | 2–3 | **done 2026-12-08** (44 starter choices; the Emoji caption style was left out) |
 | M5 | User workflows (this is Phase 3) | M4 | 1–2 | **done 2026-12-08** (clips workflows can be stored but not yet attached) |
 | M6 | Usage management step B | M2 | 1 | **done 2026-12-08** (the parts that can be built without reading vendor invoices; see 1b.6) |
-| M7 | Spike (this is Phase 4a): PS2 look, one Indonesian dialogue line, GPT Image 2 vs FLUX, one Seedance clip (~$1.50) | M2 | 0.5 | approved; **stops for the owner's verdict** |
+| M7 | Spike (this is Phase 4a): PS2 look, one Indonesian dialogue line, GPT Image 2 vs FLUX, one Seedance clip (~$1.50) | M2 | 0.5 | **run 2026-12-08, $0.80 spent; waiting for the owner's verdict** |
 | M8 | Generated-clips pipeline (this is Phase 4b) | M5, M7 | 3–5 | only after the owner says go |
 
 Execution order is M0 to M7, then a stop. M0 records the decisions. The old phase names
@@ -276,6 +276,35 @@ it. Clip workflows (like the PS ones) run end to end after Phase 4b.
 
 **Decides:** which picture model the character reference uses, whether Seedance 2.0 or
 2.5, which tier, and whether 4b goes ahead.
+
+**Run on 2026-12-08** (`apps/server/src/scripts/spike-4a.ts`; the inputs and outputs are in the
+gitignored `.spike/`, nothing about the method is in the repo). Every call went through
+`paidCall`, so it is in the ledger under the project "Spike 4a". Recorded: FLUX dev $0.039,
+GPT Image 2 medium $0.042, GPT Image 2 high $0.165, one ElevenLabs line $0.011, one Seedance 2.0
+fast clip (5 s, 480p) $0.538, total **$0.795**. The Seedance figure is an estimate, because fal
+lists no 480p price: it is the $0.0112 per 1,000 tokens rate scaled by pixels. Compare it with
+the fal usage page and correct `SEEDANCE_480P_USD_PER_SECOND` in the script if it differs. The
+clip came back as 496x864, 24 fps, 5.04 s, with an AAC audio track.
+**Still to judge by the owner, because it needs eyes and ears:** the picture model, the PS2 look
+(the clip's room looks softer and more modern than a PS2 game), lip-sync in Indonesian, and
+whether the voice matches the ElevenLabs line.
+
+**Facts checked against fal's own pages before spending (for 4b):**
+
+- `openai/gpt-image-2`: `prompt`, `image_size` (a preset, or `{width,height}` as multiples of
+  16), `quality` (`auto|low|medium|high`, default `high`), `num_images`, `output_format`;
+  result `images[].url`. fal's table at 1024x1536 is $0.005 low, $0.042 medium, $0.165 high.
+  Its `/edit` endpoint exists but its inputs were not read.
+- `bytedance/seedance-2.0/fast/reference-to-video`: `prompt`, `image_urls` (up to 9, referred to
+  as `@Image1`), `audio_urls` (mp3 or wav, up to 3, 15 s combined, referred to as `@Audio1`; the
+  page calls it reference audio to "guide" the video, not a voice clone), `video_urls`,
+  `resolution` (`480p|720p`), `duration` (`auto` or 4 to 15), `aspect_ratio`, `generate_audio`
+  (same price with or without audio); result `video.url` and `seed`. Priced at $0.2419 per second
+  at 720p, and x0.6 when video inputs are used.
+- **Uploads:** fal documents no plain REST upload. `fal.storage.upload` in `@fal-ai/client`
+  works (checked for free: image and audio came back byte for byte from a public
+  `v3b.fal.media` URL), and base64 data URIs are documented for some fields. The server now
+  depends on `@fal-ai/client`.
 
 ## Phase 4b: Generated-clips pipeline
 

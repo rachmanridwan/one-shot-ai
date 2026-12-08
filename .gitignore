@@ -13,3 +13,6 @@ drizzle/meta/_journal.json.bak
 apps/web/dist/
 remotion-bundle/
 .pnpm-store/
+
+# Phase 4a spike inputs and outputs (user-supplied methods, generated media). Never committed.
+.spike/
