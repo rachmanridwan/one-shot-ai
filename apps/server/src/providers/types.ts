@@ -4,6 +4,7 @@ import type {
   LlmSettings,
   ModelOption,
   Project,
+  ProjectStyles,
   Scene,
   Usage,
 } from "@cg/shared";
@@ -20,6 +21,8 @@ import type { LlmTask } from "@cg/shared";
 /** What a task needs to know about the project it is working on. */
 export interface PipelineContext {
   project: Project;
+  /** The project's style choices, resolved. An unset choice is null (the plain default). */
+  styles: ProjectStyles;
   /** Present from step 3 onward. */
   angle?: Angle | null;
   /** Present from step 4 onward. */

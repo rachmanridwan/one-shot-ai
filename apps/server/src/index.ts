@@ -1,7 +1,7 @@
 import { serve } from "@hono/node-server";
 import { createApp } from "./api/app";
 import { closeDb } from "./db/client";
-import { ensurePresets } from "./data/presets";
+import { ensureStyleOptions } from "./data/styles";
 import { ensureOwner } from "./data/users";
 import { env } from "./env";
 import { startBoss, stopBoss } from "./jobs/queues";
@@ -13,7 +13,7 @@ async function main() {
   // The API only produces jobs; the worker owns consuming them.
   await startBoss("api");
   await ensureOwner();
-  await ensurePresets();
+  await ensureStyleOptions();
 
   const app = createApp();
   const server = serve(

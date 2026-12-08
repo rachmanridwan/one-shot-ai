@@ -1,10 +1,13 @@
 import {
   FORMAT_SPECS,
   angleSetDraftSchema,
+  assignBeats,
   countWords,
+  criteriaFor,
   estSecondsForNarration,
   hookSetDraftSchema,
   llmJobInputSchema,
+  matchBeat,
   packagingDraftSchema,
   reviewDraftSchema,
   scriptDraftSchema,
@@ -29,6 +32,7 @@ import {
 import { getLlmSettings } from "../../config";
 import { estimateProductionUsd } from "../../data/costEstimate";
 import { createLogger } from "../../logger";
+import { resolveProjectStyles } from "../../data/styles";
 import { buildCall } from "../../prompts";
 import { llmProviderFor } from "../../providers";
 import type { LlmCall } from "../../providers/types";
@@ -68,10 +72,14 @@ export const llmHandler: JobHandler = async ({
 
   // Guard the approval gates: a script cannot be written without a hook, and a
   // review cannot be written without a script.
+  const contentType = context.styles.contentType?.payload ?? null;
+  if (task === "hooks" && contentType?.skipHook) {
+    throw new Error("this content type has no hook step");
+  }
   if (task === "hooks" && !context.angle) {
     throw new Error("select an angle before generating hooks");
   }
-  if (task === "script" && !context.hook) {
+  if (task === "script" && !context.hook && !contentType?.skipHook) {
     throw new Error("select a hook before generating the script");
   }
   if ((task === "review" || task === "packaging") && (context.scenes ?? []).length === 0) {
@@ -223,6 +231,13 @@ export const llmHandler: JobHandler = async ({
         log.warn(`script still has ${bestWords} words (budget ${minWords}–${maxWords}); it will show as off-target`);
       }
 
+      // Each scene's part of the video: the writer's label if it names a real part,
+      // otherwise placed by position, so the editor can always show where a scene sits.
+      const placed = contentType ? assignBeats(result.data.scenes.length, contentType.beats) : [];
+      const beatNames = contentType
+        ? result.data.scenes.map((scene, index) => matchBeat(scene.beat, contentType.beats) ?? placed[index] ?? null)
+        : [];
+
       await db.delete(scenes).where(eq(scenes.projectId, projectId));
       const rows = await db
         .insert(scenes)
@@ -234,6 +249,7 @@ export const llmHandler: JobHandler = async ({
             visualDesc: scene.visualDesc,
             onScreenText: scene.onScreenText,
             visualType: scene.visualType,
+            beat: beatNames[index] ?? null,
             // Measured from the real words, never the model's own estimate.
             estSeconds: estSecondsForNarration(scene.narration),
           })),
@@ -248,15 +264,25 @@ export const llmHandler: JobHandler = async ({
     }
 
     case "review": {
-      const result = await generate((raw) => reviewDraftSchema.parse(raw));
+      // The reply is checked inside the parse step, so one missing score is a billed,
+      // reported failure like any other malformed reply.
+      const wanted = criteriaFor(contentType, { usesChapters: FORMAT_SPECS[context.project.durationFormat].usesChapters });
+      const result = await generate((raw) => {
+        const draft = reviewDraftSchema.parse(raw);
+        const missing = wanted.filter((key) => key !== "loopability" && typeof draft.scores[key] !== "number");
+        if (missing.length > 0) throw new Error(`review is missing scores for: ${missing.join(", ")}`);
+        return draft;
+      });
       usage = result.usage;
+      // Keep exactly the criteria asked for (loopability may legitimately be absent).
+      const scores = Object.fromEntries(wanted.map((key) => [key, result.data.scores[key] ?? null]));
       // Computed from our own price settings, never taken from the model's guess.
       const costEstimateUsd = await estimateProductionUsd(projectId);
       const [row] = await db
         .insert(reviews)
         .values({
           projectId,
-          scores: result.data.scores,
+          scores,
           overall: result.data.overall,
           suggestions: result.data.suggestions,
           costEstimateUsd,

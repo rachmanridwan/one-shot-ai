@@ -1,5 +1,4 @@
 import {
-  applyPresetInputSchema,
   motionJobInputSchema,
   musicJobInputSchema,
   visualsJobInputSchema,
@@ -131,24 +130,6 @@ mediaRoutes.post("/:id/assets/:assetId/select", async (c) => {
 
   const selected = await selectAsset(projectId, assetId);
   if (!selected) return c.json({ error: "asset not found" }, 404);
-
-  const workspace = await loadWorkspace(projectId);
-  return c.json(workspace);
-});
-
-mediaRoutes.post("/:id/preset", async (c) => {
-  const projectId = c.req.param("id");
-  const body = await c.req.json().catch(() => null);
-  const parsed = applyPresetInputSchema.safeParse(body);
-  if (!parsed.success) return c.json({ error: "invalid body" }, 400);
-
-  const [row] = await db
-    .update(projects)
-    .set({ presetId: parsed.data.presetId, updatedAt: new Date() })
-    .where(eq(projects.id, projectId))
-    .returning();
-
-  if (!row) return c.json({ error: "not found" }, 404);
 
   const workspace = await loadWorkspace(projectId);
   return c.json(workspace);

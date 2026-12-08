@@ -13,7 +13,6 @@ import {
   PROJECT_MODES,
   PROJECT_STATUSES,
   PROJECT_STALE_FLAGS,
-  REVIEW_CRITERIA,
   SCENE_STALE_FLAGS,
   UNIT_TYPES,
   VISUAL_TYPES,
@@ -44,8 +43,14 @@ export const projectSchema = z.object({
   aspectRatio: z.enum(ASPECT_RATIOS),
   language: z.enum(LANGUAGES).default("id"),
   mode: z.enum(PROJECT_MODES).default("guided"),
-  /** 1–11, mirrors the stepper. */
-  presetId: z.string().nullable().default(null),
+  /** The choices that shape this video. Each is optional; null means the plain default. */
+  contentTypeId: z.string().nullable().default(null),
+  visualStyleId: z.string().nullable().default(null),
+  toneId: z.string().nullable().default(null),
+  captionStyleId: z.string().nullable().default(null),
+  musicMoodId: z.string().nullable().default(null),
+  /** Values for the content type's extra details, keyed by each detail's key. */
+  contentInputs: z.record(z.string(), z.string()).default({}),
   /** Narrator chosen for this project; null = the default voice. */
   voiceId: z.string().nullable().default(null),
   voiceName: z.string().nullable().default(null),
@@ -66,6 +71,12 @@ export const createProjectSchema = projectSchema
     aspectRatio: true,
     language: true,
     mode: true,
+    contentTypeId: true,
+    visualStyleId: true,
+    toneId: true,
+    captionStyleId: true,
+    musicMoodId: true,
+    contentInputs: true,
   })
   .partial({
     notes: true,
@@ -74,11 +85,28 @@ export const createProjectSchema = projectSchema
     aspectRatio: true,
     language: true,
     mode: true,
+    contentTypeId: true,
+    visualStyleId: true,
+    toneId: true,
+    captionStyleId: true,
+    musicMoodId: true,
+    contentInputs: true,
   });
 export type CreateProjectInput = z.infer<typeof createProjectSchema>;
 
 export const updateProjectSchema = projectSchema
-  .omit({ id: true, createdAt: true, updatedAt: true })
+  .omit({
+    id: true,
+    createdAt: true,
+    updatedAt: true,
+    // Style choices go through PATCH /projects/:id/styles, which checks them.
+    contentTypeId: true,
+    visualStyleId: true,
+    toneId: true,
+    captionStyleId: true,
+    musicMoodId: true,
+    contentInputs: true,
+  })
   .partial();
 export type UpdateProjectInput = z.infer<typeof updateProjectSchema>;
 
@@ -129,6 +157,8 @@ export const sceneSchema = z.object({
   visualDesc: z.string().default(""),
   onScreenText: z.string().nullable().default(null),
   visualType: z.enum(VISUAL_TYPES).default("ai_image"),
+  /** The part of the video this scene belongs to (a content type's beat), if it has one. */
+  beat: z.string().nullable().default(null),
   /** Planned length, from the script step. */
   estSeconds: z.number().min(0).default(0),
   /** Real length once voiced; null until step 8 runs. */
@@ -149,6 +179,8 @@ export const sceneDraftSchema = z.object({
   visualDesc: z.string().min(1),
   onScreenText: z.string().nullable().default(null),
   visualType: z.enum(VISUAL_TYPES).default("ai_image"),
+  /** The beat this scene belongs to, when the content type defines beats. */
+  beat: z.string().nullable().default(null),
   estSeconds: z.number().positive(),
 });
 export type SceneDraft = z.infer<typeof sceneDraftSchema>;
@@ -207,7 +239,8 @@ export type Asset = z.infer<typeof assetSchema>;
 // --- Review and packaging -------------------------------------------------
 
 export const reviewSuggestionSchema = z.object({
-  criterion: z.enum(REVIEW_CRITERIA),
+  /** What was scored: a key such as "pacing", or one the content type added. */
+  criterion: z.string().min(1),
   issue: z.string(),
   /** A concrete edit the user can apply in one click. */
   fix: z.string(),
@@ -219,14 +252,8 @@ export type ReviewSuggestion = z.infer<typeof reviewSuggestionSchema>;
 export const reviewSchema = z.object({
   id,
   projectId: id,
-  /** 1–10 per criterion. Loopability is short-form only. */
-  scores: z.object({
-    hook: z.number().min(1).max(10),
-    pacing: z.number().min(1).max(10),
-    clarity: z.number().min(1).max(10),
-    cta: z.number().min(1).max(10),
-    loopability: z.number().min(1).max(10).nullable().default(null),
-  }),
+  /** 1–10 per criterion, or null where it does not apply (loopability is short-form only). */
+  scores: z.record(z.string(), z.number().min(1).max(10).nullable()),
   overall: z.number().min(1).max(10),
   suggestions: z.array(reviewSuggestionSchema).default([]),
   costEstimateUsd: z.number().min(0).nullable().default(null),
@@ -249,18 +276,6 @@ export type Packaging = z.infer<typeof packagingSchema>;
 
 // --- Presets --------------------------------------------------------------
 
-export const presetSchema = z.object({
-  id,
-  name: z.string().min(1),
-  isDefault: z.boolean().default(false),
-  style: jsonObject.default({}),
-  voice: jsonObject.default({}),
-  captions: jsonObject.default({}),
-  musicMood: z.string().nullable().default(null),
-  tone: z.string().nullable().default(null),
-  createdAt: iso,
-});
-export type Preset = z.infer<typeof presetSchema>;
 
 // --- Jobs and usage -------------------------------------------------------
 

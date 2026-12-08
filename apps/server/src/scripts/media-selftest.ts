@@ -1,6 +1,16 @@
 import {
+  CAPTION_STYLES,
+  NO_STYLES,
+  STYLE_KINDS,
+  STYLE_PAYLOAD_SCHEMAS,
+  assignBeats,
   budgetSettingsSchema,
   computeProjectProgress,
+  criteriaFor,
+  criterionLabel,
+  describeBeats,
+  matchBeat,
+  normaliseContentInputs,
   estSecondsForNarration,
   imageSettingsSchema,
   llmSettingsSchema,
@@ -16,6 +26,7 @@ import { isChatModel } from "../providers/openai";
 import { toVoiceModelOption, toVoiceOption } from "../providers/elevenlabs";
 import { FalImageProvider } from "../providers/fal";
 import { versionsToPrune } from "../data/assets";
+import { LEGACY_PRESETS, STYLE_SEEDS } from "../data/seed/style-options";
 import { seedFor } from "../providers/fal";
 import { extensionForMime, contentTypeFor } from "../storage/types";
 import { parseByteRange } from "../storage/range";
@@ -136,7 +147,8 @@ const AFTER = "2026-12-03T11:00:00.000Z";
 const scene = (n: number, extra: Record<string, unknown> = {}) => ({ id: `s${n}`, actualSeconds: null, staleFlags: [], updatedAt: BEFORE, ...extra });
 const fresh = (): P =>
   ({
-    project: { presetId: null, staleFlags: [] },
+    project: { staleFlags: [] },
+    styles: NO_STYLES,
     angles: [],
     hooks: [],
     scenes: [],
@@ -164,10 +176,10 @@ const text: P = {
 const p2 = computeProjectProgress(text);
 check("steps 1-7 done after the text steps (style is the default); next is Voice", p2.completed === 7 && p2.next === 8 && state(p2, 4) === "done" && p2.steps[4]?.detail === "6.4/10");
 check("an unchanged style says 'default'", p2.steps[6]?.state === "done" && p2.steps[6]?.detail === "default");
-const p2b = computeProjectProgress({ ...text, project: { presetId: "22222222-2222-4222-8222-222222222222", staleFlags: [] } } as unknown as P);
+const p2b = computeProjectProgress({ ...text, styles: { ...NO_STYLES, visualStyle: { id: "v1", name: "Warm editorial", payload: {} } } } as unknown as P);
 check("a style you picked shows its name", p2b.steps[6]?.state === "done" && p2b.steps[6]?.detail === "Warm editorial");
 
-const p3 = computeProjectProgress({ ...text, project: { presetId: null, staleFlags: ["review"] } } as unknown as P);
+const p3 = computeProjectProgress({ ...text, project: { staleFlags: ["review"] } } as unknown as P);
 check("a changed script makes the review 'redo' and it becomes next", state(p3, 5) === "stale" && p3.next === 5 && p3.steps[4]?.detail === "redo");
 
 const voiced = (count: number): P =>
@@ -196,7 +208,7 @@ check("real pictures on every scene are done", state(realArt, 9) === "done");
 
 const all: P = {
   ...voiced(4),
-  project: { presetId: "preset", staleFlags: [] },
+  project: { staleFlags: [] },
   assets: [img("s1"), img("s2"), img("s3"), img("s4"), { kind: "music", isSelected: true, sceneId: null, createdAt: BEFORE }],
   lastRenderAt: NOW,
 } as unknown as P;
@@ -204,6 +216,49 @@ const p6 = computeProjectProgress(all);
 check("everything finished and exported: 11 of 11", p6.completed === 11 && p6.next === 11);
 const p7 = computeProjectProgress({ ...all, assets: [...all.assets, { kind: "voice", isSelected: true, sceneId: "s1", createdAt: AFTER }] } as unknown as P);
 check("media changed after the export: Export is out of date", state(p7, 11) === "stale" && p7.next === 11 && p7.completed === 10);
+
+// --- Style choices ---------------------------------------------------------
+
+const noHook = { ...NO_STYLES, contentType: { id: "c1", name: "Sleep", payload: { skipHook: true, beats: [], inputs: [], reviewCriteria: [] } } };
+const skipped = computeProjectProgress({ ...fresh(), styles: noHook } as unknown as P);
+check("a content type with no hook step counts step 3 as done and says skipped", state(skipped, 3) === "done" && skipped.steps[2]?.detail === "skipped");
+check("... so the next step is the angle, not a hook nobody needs", skipped.next === 2);
+check("without that, step 3 is still a real step", state(computeProjectProgress(fresh()), 3) === "todo");
+
+const beats3 = [{ name: "Setup", share: 20 }, { name: "Escalation", share: 50 }, { name: "Twist", share: 30 }];
+check("ten scenes are placed in beats by their share: 2, 5 and 3", JSON.stringify(assignBeats(10, beats3).reduce<Record<string, number>>((acc, n) => ({ ...acc, [n]: (acc[n] ?? 0) + 1 }), {})) === JSON.stringify({ Setup: 2, Escalation: 5, Twist: 3 }));
+check("beats keep their order across the scenes", assignBeats(10, beats3).join(",") === "Setup,Setup,Escalation,Escalation,Escalation,Escalation,Escalation,Twist,Twist,Twist");
+check("a single scene lands in the beat at its midpoint", assignBeats(1, beats3)[0] === "Escalation");
+check("no scenes, or no beats, gives no labels", assignBeats(0, beats3).length === 0 && assignBeats(5, []).length === 0);
+check("a writer's label is matched to a real beat, ignoring case", matchBeat("  twist ", beats3) === "Twist");
+check("a label that is not a beat is not accepted", matchBeat("Finale", beats3) === null && matchBeat(null, beats3) === null);
+check("the beats are described in order with their share", describeBeats([{ name: "Setup", share: 20, guidance: "who and where" }]) === "1. Setup (about 20% of the time): who and where");
+
+check("with no content type a review scores the five standard criteria", criteriaFor(null, { usesChapters: false }).join() === "hook,pacing,clarity,cta,loopability");
+check("a long video is not scored on loopability", !criteriaFor(null, { usesChapters: true }).includes("loopability"));
+check("a content type chooses its own criteria", criteriaFor({ reviewCriteria: ["pacing", "calm"] }, { usesChapters: false }).join() === "pacing,calm");
+check("criterion labels read well", criterionLabel("pacing") === "Pacing" && criterionLabel("cta") === "CTA" && criterionLabel("atmosphere") === "Atmosphere");
+
+const defs = [
+  { key: "audience", label: "Who it is for", kind: "text" as const, required: true },
+  { key: "itemCount", label: "How many items", kind: "number" as const, required: false },
+];
+const okInputs = normaliseContentInputs(defs, { audience: "  students ", itemCount: "7", stray: "x" });
+check("extra details are trimmed and unknown keys dropped", JSON.stringify(okInputs.values) === JSON.stringify({ audience: "students", itemCount: "7" }));
+check("a required detail left empty is reported by its label", normaliseContentInputs(defs, {}).missing.join() === "Who it is for");
+check("a number detail that is not a number is reported", normaliseContentInputs(defs, { audience: "a", itemCount: "many" }).invalid.join() === "How many items");
+check("an optional detail left empty is fine", normaliseContentInputs(defs, { audience: "a" }).missing.length === 0);
+
+check("there are six caption styles including off", CAPTION_STYLES.length === 6 && CAPTION_STYLES.includes("off"));
+check("every starter style is valid for its kind", STYLE_SEEDS.every((seed) => STYLE_PAYLOAD_SCHEMAS[seed.kind].safeParse(seed.payload).success), STYLE_SEEDS.filter((seed) => !STYLE_PAYLOAD_SCHEMAS[seed.kind].safeParse(seed.payload).success).map((seed) => seed.name).join(", "));
+check("every kind has starter choices", STYLE_KINDS.every((kind) => STYLE_SEEDS.some((seed) => seed.kind === kind)));
+check("starter names are unique within their kind", STYLE_KINDS.every((kind) => { const names = STYLE_SEEDS.filter((s) => s.kind === kind).map((s) => s.name); return new Set(names).size === names.length; }));
+check("every old preset maps to starter choices that exist", Object.values(LEGACY_PRESETS).every((m) => ["visual_style:" + m.visualStyle, "tone:" + m.tone, "caption_style:" + m.captionStyle, "music_mood:" + m.musicMood].every((key) => STYLE_SEEDS.some((s) => s.kind + ":" + s.name === key))));
+check("a content type needs at least one beat", !STYLE_PAYLOAD_SCHEMAS.content_type.safeParse({ beats: [] }).success);
+check("two beats cannot share a name", !STYLE_PAYLOAD_SCHEMAS.content_type.safeParse({ beats: [{ name: "A", share: 50 }, { name: "a", share: 50 }] }).success);
+check("two extra details cannot share a key", !STYLE_PAYLOAD_SCHEMAS.content_type.safeParse({ beats: [{ name: "A", share: 100 }], inputs: [{ key: "x", label: "X" }, { key: "x", label: "Y" }] }).success);
+check("a visual style needs real hex colours", !STYLE_PAYLOAD_SCHEMAS.visual_style.safeParse({ imageStyle: "x", theme: { background: "black", foreground: "#ffffff", accent: "#ff0000" } }).success);
+check("a caption style must be one the renderer knows", !STYLE_PAYLOAD_SCHEMAS.caption_style.safeParse({ style: "sparkle" }).success);
 
 // --- Settings layer ------------------------------------------------------
 

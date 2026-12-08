@@ -6,6 +6,7 @@ import type {
   BudgetSettingsResponse,
   CreateInviteResponse,
   CreateProjectInput,
+  CreateStyleInput,
   ImageSettings,
   ImageSettingsResponse,
   InviteInfo,
@@ -13,6 +14,7 @@ import type {
   JobType,
   ListJobsResponse,
   ListProjectsResponse,
+  ListStylesResponse,
   ListUsersResponse,
   LlmSettings,
   LlmSettingsResponse,
@@ -20,12 +22,16 @@ import type {
   ModelOption,
   Project,
   ProjectResponse,
+  ProjectStylesInput,
   Scene,
   Session,
   SpendResponse,
+  StyleKind,
+  StyleOption,
   UpdatePackagingInput,
   UpdateProjectInput,
   UpdateSceneInput,
+  UpdateStyleInput,
   UpdateUserInput,
   UserRole,
   VideoProps,
@@ -231,11 +237,30 @@ export const api = {
       body: JSON.stringify({}),
     }),
 
-  applyPreset: (projectId: string, presetId: string) =>
-    request<Workspace>(`/api/projects/${projectId}/preset`, {
-      method: "POST",
-      body: JSON.stringify({ presetId }),
+  /** Changes a project's style choices (and the values for its content type's details). */
+  setProjectStyles: (projectId: string, input: ProjectStylesInput) =>
+    request<Workspace>(`/api/projects/${projectId}/styles`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
     }),
+
+  // --- Style choices ------------------------------------------------------
+
+  styles: (kind?: StyleKind) =>
+    request<ListStylesResponse>(`/api/styles${kind ? `?kind=${kind}` : ""}`),
+  createStyle: (input: CreateStyleInput) =>
+    request<{ option: StyleOption }>("/api/styles", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  updateStyle: (id: string, patch: UpdateStyleInput) =>
+    request<{ option: StyleOption }>(`/api/styles/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+  duplicateStyle: (id: string) =>
+    request<{ option: StyleOption }>(`/api/styles/${id}/duplicate`, { method: "POST" }),
+  archiveStyle: (id: string) => request<{ ok: boolean }>(`/api/styles/${id}`, { method: "DELETE" }),
 
   setMusicVolume: (projectId: string, volume: number) =>
     request<Workspace>(`/api/projects/${projectId}/music`, {

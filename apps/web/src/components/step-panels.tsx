@@ -1,10 +1,10 @@
 import {
   FORMAT_SPECS,
+  criterionLabel,
   durationTolerance,
   type Angle,
   type Hook,
   type LlmTask,
-  type Review,
   type Scene,
   type Workspace,
 } from "@cg/shared";
@@ -236,6 +236,15 @@ export function HooksPanel({
     void queryClient.invalidateQueries({ queryKey: ["projects"] });
   }
 
+  if (workspace.styles.contentType?.payload.skipHook) {
+    return (
+      <EmptyHint>
+        {workspace.styles.contentType.name} has no separate hook step, so this one is skipped. The
+        script opens with its first beat instead. Change the content type in step 7 to bring hooks back.
+      </EmptyHint>
+    );
+  }
+
   if (!angle) {
     return (
       <EmptyHint>
@@ -454,6 +463,7 @@ function SceneEditor({
               {String(index + 1).padStart(2, "0")}
             </span>
             <Badge tone="muted">{scene.estSeconds.toFixed(1)}s</Badge>
+            {scene.beat ? <Badge tone="primary">{scene.beat}</Badge> : null}
             {scene.staleFlags.length > 0 ? (
               <Badge tone="warning">{scene.staleFlags.join(" · ")} stale</Badge>
             ) : null}
@@ -504,14 +514,6 @@ function SceneEditor({
 
 // --- Step 5 ---------------------------------------------------------------
 
-const CRITERIA: { key: keyof Review["scores"]; label: string }[] = [
-  { key: "hook", label: "Hook" },
-  { key: "pacing", label: "Pacing" },
-  { key: "clarity", label: "Clarity" },
-  { key: "cta", label: "CTA" },
-  { key: "loopability", label: "Loopability" },
-];
-
 export function ReviewPanel({
   projectId,
   workspace,
@@ -557,13 +559,13 @@ export function ReviewPanel({
               </div>
               <Separator />
               <div className="space-y-2">
-                {CRITERIA.filter((criterion) => review.scores[criterion.key] !== null).map(
+                {Object.entries(review.scores).flatMap(([key, score]) => (score === null ? [] : [{ key, score }])).map(
                   (criterion) => {
-                    const value = review.scores[criterion.key] ?? 0;
+                    const value = criterion.score;
                     return (
                       <div key={criterion.key} className="flex items-center gap-3">
                         <span className="w-24 shrink-0 text-[11px] text-muted-foreground">
-                          {criterion.label}
+                          {criterionLabel(criterion.key)}
                         </span>
                         <Progress value={value * 10} className="h-1" />
                         <span className="w-6 shrink-0 text-right font-mono text-[11px]">
@@ -586,7 +588,7 @@ export function ReviewPanel({
                 <Card key={`${suggestion.criterion}-${index}`}>
                   <CardContent className="space-y-1.5 pt-4">
                     <div className="flex items-center gap-2">
-                      <Badge tone="primary">{suggestion.criterion}</Badge>
+                      <Badge tone="primary">{criterionLabel(suggestion.criterion)}</Badge>
                       {suggestion.sceneOrder !== null ? (
                         <span className="font-mono text-[10px] text-muted-foreground">
                           scene {suggestion.sceneOrder + 1}

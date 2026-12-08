@@ -9,6 +9,7 @@ import {
   reviewSuggestionSchema,
   sceneSchema,
 } from "./entities";
+import { projectStylesSchema, NO_STYLES } from "./styles";
 
 /**
  * The text pipeline (steps 2–6).
@@ -58,13 +59,8 @@ export const hookSetDraftSchema = z.object({
 export type HookSetDraft = z.infer<typeof hookSetDraftSchema>;
 
 export const reviewDraftSchema = z.object({
-  scores: z.object({
-    hook: z.number().min(1).max(10),
-    pacing: z.number().min(1).max(10),
-    clarity: z.number().min(1).max(10),
-    cta: z.number().min(1).max(10),
-    loopability: z.number().min(1).max(10).nullable().default(null),
-  }),
+  // One score per criterion the content type asks for (the prompt lists them).
+  scores: z.record(z.string(), z.number().min(1).max(10).nullable()),
   overall: z.number().min(1).max(10),
   suggestions: z.array(reviewSuggestionSchema).max(8).default([]),
   costEstimateUsd: z.number().min(0).nullable().default(null),
@@ -116,6 +112,8 @@ export const workspaceSchema = z.object({
   musicVolume: z.number().min(0).max(1).default(0.12),
   /** When the last render finished, or null if the video was never exported. */
   lastRenderAt: z.string().nullable().default(null),
+  /** The project's style choices, resolved to their contents. */
+  styles: projectStylesSchema.default(NO_STYLES),
 });
 export type Workspace = z.infer<typeof workspaceSchema>;
 

@@ -1,5 +1,5 @@
 import {
-  STYLE_PRESETS,
+  DEFAULT_VISUAL_STYLE,
   WORDS_PER_SECOND,
   measureWordsPerSecond,
   type Asset,
@@ -21,11 +21,13 @@ import { useEffect, useState } from "react";
 import { useJobRunner } from "@/components/use-job";
 import { useQuote } from "@/components/use-quote";
 import { EmptyHint, GenerateBar } from "@/components/step-panels";
+import { StyleChoicesForm, type StyleChoices } from "@/components/style-choices";
 import { VoicePicker } from "@/components/voice-picker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge, Progress, Separator } from "@/components/ui/feedback";
 import { api } from "@/lib/api";
+import { stylesQuery } from "@/lib/query";
 import { cn, formatUsd } from "@/lib/utils";
 
 /** Panels for steps 7–11: style, voice, visuals, music, export. */
@@ -51,78 +53,70 @@ export function StylePanel({
   workspace: Workspace;
 }) {
   const queryClient = useQueryClient();
-  const [pending, setPending] = useState<string | null>(null);
+  const styles = useQuery(stylesQuery);
+  const saved: StyleChoices = {
+    contentTypeId: workspace.project.contentTypeId,
+    visualStyleId: workspace.project.visualStyleId,
+    toneId: workspace.project.toneId,
+    captionStyleId: workspace.project.captionStyleId,
+    musicMoodId: workspace.project.musicMoodId,
+    contentInputs: workspace.project.contentInputs,
+  };
+  const [draft, setDraft] = useState<StyleChoices>(saved);
+  const [error, setError] = useState<string | null>(null);
 
-  async function apply(presetId: string) {
-    setPending(presetId);
-    try {
-      const next = await api.applyPreset(projectId, presetId);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+
+  const save = useMutation({
+    mutationFn: () => api.setProjectStyles(projectId, draft),
+    onSuccess: (next) => {
+      setError(null);
       queryClient.setQueryData(["workspace", projectId], next);
       void queryClient.invalidateQueries({ queryKey: ["video-props", projectId] });
-    } finally {
-      setPending(null);
-    }
-  }
+    },
+    onError: (cause) => setError(cause instanceof Error ? cause.message : "Could not save the choices."),
+  });
+
+  const visual = workspace.styles.visualStyle?.payload.theme ?? DEFAULT_VISUAL_STYLE.theme;
 
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
-        The style preset sets the palette, caption treatment and music mood used by
-        the composition. Changing it re-skins the preview without regenerating media.
+        These choices shape the writing (content type and tone), the palette and picture style
+        (visual style), the captions and the music mood. Changing the look re-skins the preview
+        without regenerating media. Changing the content type or tone only affects text you
+        write from now on.
       </p>
-      {STYLE_PRESETS.map((preset) => {
-        const active = workspace.project.presetId === preset.id;
-        return (
-          <button
-            key={preset.id}
-            type="button"
-            onClick={() => void apply(preset.id)}
-            disabled={pending !== null}
-            className={cn(
-              "w-full rounded-lg border p-3 text-left transition-colors",
-              active ? "border-primary bg-primary-soft" : "border-border hover:bg-accent",
-            )}
-          >
-            <div className="flex items-start gap-3">
-              <div
-                className="mt-0.5 flex size-10 shrink-0 flex-col justify-between overflow-hidden rounded-md border border-border p-1"
-                style={{ background: preset.theme.background }}
-                aria-hidden
-              >
-                <span
-                  className="h-1 w-3/5 rounded-full"
-                  style={{ background: preset.theme.foreground, opacity: 0.9 }}
-                />
-                <span
-                  className="h-1.5 w-full rounded-full"
-                  style={{ background: preset.theme.accent }}
-                />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium">{preset.name}</span>
-                  {active ? (
-                    <Badge tone="primary">
-                      <Check className="size-2.5" /> active
-                    </Badge>
-                  ) : null}
-                  {pending === preset.id ? (
-                    <Loader2 className="size-3 animate-spin text-muted-foreground" />
-                  ) : null}
-                </div>
-                <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                  {preset.description}
-                </p>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  <Badge tone="muted">{preset.theme.captionStyle}</Badge>
-                  <Badge tone="muted">{preset.musicMood}</Badge>
-                  <Badge tone="muted">{preset.tone}</Badge>
-                </div>
-              </div>
-            </div>
-          </button>
-        );
-      })}
+
+      <div
+        className="flex h-12 items-end gap-1.5 overflow-hidden rounded-md border border-border p-2"
+        style={{ background: visual.background }}
+        aria-hidden
+      >
+        <span className="h-1.5 w-2/5 rounded-full" style={{ background: visual.foreground, opacity: 0.9 }} />
+        <span className="h-1.5 w-1/5 rounded-full" style={{ background: visual.accent }} />
+      </div>
+
+      <StyleChoicesForm
+        value={draft}
+        onChange={setDraft}
+        options={styles.data?.options ?? []}
+        disabled={save.isPending}
+      />
+
+      {error ? <p className="text-xs text-destructive">{error}</p> : null}
+
+      <div className="flex items-center gap-2">
+        <Button size="sm" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
+          {save.isPending ? <Loader2 className="animate-spin" /> : <Check />}
+          Save choices
+        </Button>
+        {dirty ? (
+          <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => setDraft(saved)}>
+            Undo
+          </Button>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -664,8 +658,8 @@ export function MusicPanel({
           Captions
         </div>
         <p className="text-[11px] text-muted-foreground">
-          Caption style comes from the step 7 preset — currently{" "}
-          <span className="text-foreground">{workspace.project.presetId ? "set by preset" : "default"}</span>.
+          Caption style comes from the step 7 style choices — currently{" "}
+          <span className="text-foreground">{workspace.styles.captionStyle?.name ?? "default"}</span>.
           Word timings come from the voice takes.
         </p>
       </div>

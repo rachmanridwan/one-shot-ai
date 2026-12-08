@@ -7,6 +7,7 @@ import {
   FolderKanban,
   LogOut,
   Menu,
+  Palette,
   Plus,
   Search,
   Settings,
@@ -28,7 +29,8 @@ type PagePath =
   | "/settings"
   | "/diagnostics"
   | "/users"
-  | "/spend";
+  | "/spend"
+  | "/styles";
 
 const NAV_GROUPS: ReadonlyArray<{
   label: string;
@@ -45,6 +47,7 @@ const NAV_GROUPS: ReadonlyArray<{
     items: [
       { to: "/", label: "Projects", icon: FolderKanban },
       { to: "/preview", label: "Preview", icon: Clapperboard },
+      { to: "/styles", label: "Styles", icon: Palette },
       { to: "/spend", label: "Spend", icon: Wallet },
     ],
   },
@@ -63,6 +66,7 @@ const SEARCH_PAGES: ReadonlyArray<{ to: PagePath; label: string; ownerOnly?: boo
   { to: "/", label: "Projects" },
   { to: "/projects/new", label: "New project" },
   { to: "/preview", label: "Preview" },
+  { to: "/styles", label: "Styles" },
   { to: "/spend", label: "Spend" },
   { to: "/settings", label: "Settings" },
   { to: "/users", label: "Users", ownerOnly: true },
@@ -77,6 +81,7 @@ function crumbFor(pathname: string): string {
   if (pathname.startsWith("/diagnostics")) return "Diagnostics";
   if (pathname.startsWith("/users")) return "Users";
   if (pathname.startsWith("/spend")) return "Spend";
+  if (pathname.startsWith("/styles")) return "Styles";
   return "Projects";
 }
 

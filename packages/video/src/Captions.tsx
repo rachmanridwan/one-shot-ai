@@ -9,24 +9,31 @@ interface CaptionsProps {
   frameHeight: number;
 }
 
+/** How many words share one caption line, per style. Short lines for the punchy styles. */
+const WORDS_PER_LINE = { karaoke: 6, plain: 9, bold: 7, pop: 4, minimal: 9 } as const;
+
 /**
  * Burned-in captions.
  *
- * "karaoke" highlights the word being spoken (needs word timings from step 8);
- * "plain" shows the line as static subtitles. Lines are pre-grouped so a caption
- * never reflows mid-sentence — reflow is the single most obvious tell of a
- * generated video.
+ * - **karaoke** lights up the word being spoken (needs word timings from step 8)
+ * - **plain** shows the line as static subtitles
+ * - **bold** shows the line with its longest word picked out in the accent colour
+ * - **pop** reveals the words one by one, in capitals, each popping in as it is spoken
+ * - **minimal** shows small, quiet lower-case lines
+ * - **off** shows nothing
+ *
+ * Lines are pre-grouped so a caption never reflows mid-sentence: reflow is the single
+ * most obvious tell of a generated video.
  */
 export function Captions({ scene, theme, frameHeight }: CaptionsProps) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const timeMs = (frame / fps) * 1000;
+  const style = theme.captionStyle;
 
-  const lines = buildCaptionLines(
-    scene.words,
-    theme.captionStyle === "karaoke" ? 6 : 9,
-  );
+  if (style === "off") return null;
 
+  const lines = buildCaptionLines(scene.words, WORDS_PER_LINE[style]);
   if (lines.length === 0) return null;
 
   // Give a line a short tail so it lingers between words.
@@ -41,7 +48,23 @@ export function Captions({ scene, theme, frameHeight }: CaptionsProps) {
   if (!activeLine) return null;
 
   const fontSize = captionFontSize(theme, frameHeight);
-  const isKaraoke = theme.captionStyle === "karaoke";
+
+  // The word picked out in "bold": the longest in the line (the first, on a tie).
+  let keywordIndex = -1;
+  if (style === "bold") {
+    let longest = 0;
+    activeLine.forEach((word, index) => {
+      if (word.word.length > longest) {
+        longest = word.word.length;
+        keywordIndex = index;
+      }
+    });
+  }
+
+  // "pop" shows only the words spoken so far in this line.
+  const shown = style === "pop" ? activeLine.filter((word) => timeMs >= word.startMs) : activeLine;
+
+  const minimal = style === "minimal";
 
   return (
     <div
@@ -49,7 +72,7 @@ export function Captions({ scene, theme, frameHeight }: CaptionsProps) {
         position: "absolute",
         left: 0,
         right: 0,
-        bottom: frameHeight * 0.11,
+        bottom: frameHeight * (minimal ? 0.07 : 0.11),
         display: "flex",
         justifyContent: "center",
         paddingInline: frameHeight * 0.06,
@@ -64,33 +87,43 @@ export function Captions({ scene, theme, frameHeight }: CaptionsProps) {
           maxWidth: "100%",
           fontSize,
           lineHeight: 1.25,
-          fontWeight: 800,
-          letterSpacing: "-0.01em",
+          fontWeight: minimal ? 500 : style === "pop" ? 900 : 800,
+          letterSpacing: minimal ? "0" : "-0.01em",
           color: theme.foreground,
           textAlign: "center",
-          textShadow: "0 2px 18px rgba(0,0,0,0.75), 0 1px 3px rgba(0,0,0,0.9)",
+          textTransform: style === "pop" ? "uppercase" : minimal ? "lowercase" : "none",
+          textShadow: minimal
+            ? "0 1px 8px rgba(0,0,0,0.6)"
+            : "0 2px 18px rgba(0,0,0,0.75), 0 1px 3px rgba(0,0,0,0.9)",
         }}
       >
-        {activeLine.map((word, i) => {
-          const isActive = isKaraoke
-            ? timeMs >= word.startMs && timeMs < word.endMs
-            : false;
-          const pop = isActive
-            ? interpolate(
-                timeMs,
-                [word.startMs, word.startMs + 70],
-                [1, 1.08],
-                { extrapolateRight: "clamp" },
-              )
-            : 1;
+        {shown.map((word, i) => {
+          const spoken = timeMs >= word.startMs && timeMs < word.endMs;
+          const isKeyword = style === "bold" && i === keywordIndex;
+          const highlighted = style === "karaoke" ? spoken : style === "pop" ? spoken : isKeyword;
+
+          let scale = 1;
+          if (style === "karaoke" && spoken) {
+            scale = interpolate(timeMs, [word.startMs, word.startMs + 70], [1, 1.08], {
+              extrapolateRight: "clamp",
+            });
+          } else if (style === "pop") {
+            // Each word grows in as it starts, and stays.
+            scale = interpolate(timeMs, [word.startMs, word.startMs + 90], [0.6, 1], {
+              extrapolateLeft: "clamp",
+              extrapolateRight: "clamp",
+            });
+          } else if (isKeyword) {
+            scale = 1.1;
+          }
 
           return (
             <span
               key={`${word.word}-${i}`}
               style={{
-                color: isActive ? theme.accent : theme.foreground,
+                color: highlighted ? theme.accent : theme.foreground,
                 display: "inline-block",
-                transform: `scale(${pop})`,
+                transform: `scale(${scale})`,
                 transition: "none",
               }}
             >

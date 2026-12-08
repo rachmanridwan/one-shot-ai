@@ -1,6 +1,8 @@
 import {
   FORMAT_SPECS,
   WORDS_PER_SECOND,
+  assignBeats,
+  criteriaFor,
   durationTolerance,
   type AngleSetDraft,
   type HookSetDraft,
@@ -241,7 +243,18 @@ function buildScript(ctx: PipelineContext): ScriptDraft {
       visualDesc,
       onScreenText,
       visualType: "ai_image",
+      beat: null,
       estSeconds: Math.round((words(narration) / WORDS_PER_SECOND) * 10) / 10,
+    });
+  }
+
+  // A content type's parts: place each scene in one, by position, as a real writer's
+  // labels would be checked and placed.
+  const beats = ctx.styles.contentType?.payload.beats;
+  if (beats) {
+    const names = assignBeats(scenes.length, beats);
+    scenes.forEach((scene, index) => {
+      scene.beat = names[index] ?? null;
     });
   }
 
@@ -269,16 +282,23 @@ function buildReview(ctx: PipelineContext): ReviewDraft {
   const cta = scenes.some((s) => /simpan|save|follow|ikuti/i.test(s.narration)) ? 8 : 6;
   const loopability = spec.usesChapters ? null : 7;
 
-  // Average every criterion that applies. Averaging only four of five silently
-  // disagrees with the bars the reviewer sees.
-  const applicable = [hookScore, pacing, clarity, cta, loopability].filter(
-    (score): score is number => score !== null,
-  );
+  // Score exactly the criteria this content type asks for. A criterion the mock has no
+  // measurement for (a custom one such as "atmosphere") blends pacing and clarity, so
+  // it still moves when the script does.
+  const criteria = criteriaFor(ctx.styles.contentType?.payload ?? null, { usesChapters: spec.usesChapters });
+  const known: Record<string, number | null> = { hook: hookScore, pacing, clarity, cta, loopability };
+  const scores: Record<string, number | null> = {};
+  for (const key of criteria) {
+    scores[key] = key in known ? (known[key] ?? null) : Math.round((pacing + clarity) / 2);
+  }
+
+  // Average every criterion that applies, so the overall agrees with the bars shown.
+  const applicable = Object.values(scores).filter((score): score is number => score !== null);
   const overall =
     Math.round((applicable.reduce((sum, score) => sum + score, 0) / applicable.length) * 10) / 10;
 
   const suggestions: ReviewDraft["suggestions"] = [];
-  if (!onTarget) {
+  if (!onTarget && criteria.includes("pacing")) {
     suggestions.push({
       criterion: "pacing",
       issue: `Estimated ${total.toFixed(1)}s against a ${spec.seconds}s target.`,
@@ -289,7 +309,7 @@ function buildReview(ctx: PipelineContext): ReviewDraft {
       sceneOrder: null,
     });
   }
-  if (scenes[0] && words(scenes[0].narration) > 16) {
+  if (criteria.includes("hook") && scenes[0] && words(scenes[0].narration) > 16) {
     suggestions.push({
       criterion: "hook",
       issue: "The first line is longer than a three-second hook allows.",
@@ -297,7 +317,7 @@ function buildReview(ctx: PipelineContext): ReviewDraft {
       sceneOrder: 0,
     });
   }
-  if (clarity < 8) {
+  if (criteria.includes("clarity") && clarity < 8) {
     suggestions.push({
       criterion: "clarity",
       issue: "Scenes average more than 34 spoken words, which is dense at this pace.",
@@ -307,7 +327,7 @@ function buildReview(ctx: PipelineContext): ReviewDraft {
   }
 
   return {
-    scores: { hook: hookScore, pacing, clarity, cta, loopability },
+    scores,
     overall,
     suggestions: suggestions.slice(0, 4),
     // Deliberately zero: the mock spends nothing, and claiming otherwise would

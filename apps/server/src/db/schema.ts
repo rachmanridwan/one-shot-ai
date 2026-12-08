@@ -14,6 +14,7 @@ import type {
   ProjectStatus,
   ProjectStaleFlag,
   SceneStaleFlag,
+  StyleKind,
   UnitType,
   UserRole,
   VisualType,
@@ -80,6 +81,32 @@ export const invites = pgTable("invites", {
   createdAt,
 });
 
+/**
+ * Style choices a person can pick from, edit, copy and archive: content types, visual
+ * styles, tones, caption styles and music moods. `payload` has a different shape per
+ * `kind` (see packages/shared/src/styles.ts). A row with no owner is shared with
+ * everyone on the install; a row with an owner is that person's own. Rows are archived,
+ * never deleted, so a project that uses one keeps working.
+ */
+export const styleOptions = pgTable(
+  "style_options",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: text("kind").$type<StyleKind>().notNull(),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    payload: jsonb("payload").notNull().default({}),
+    /** Came with the app as starter data. Still fully editable. */
+    isSeed: boolean("is_seed").notNull().default(false),
+    ownerId: uuid("owner_id").references(() => users.id, { onDelete: "set null" }),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [index("style_options_kind_idx").on(table.kind)],
+);
+
+/** Legacy: replaced by style_options. Kept only so old projects can be carried over. */
 export const presets = pgTable("presets", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
@@ -114,9 +141,17 @@ export const projects = pgTable(
     ownerId: uuid("owner_id").references(() => users.id),
     /** The owner chose not to be asked again before this video passes the alert amount. */
     alertDismissed: boolean("alert_dismissed").notNull().default(false),
+    /** Legacy, replaced by the style choices below; read once to carry old projects over. */
     presetId: uuid("preset_id").references(() => presets.id, {
       onDelete: "set null",
     }),
+    contentTypeId: uuid("content_type_id").references(() => styleOptions.id, { onDelete: "set null" }),
+    visualStyleId: uuid("visual_style_id").references(() => styleOptions.id, { onDelete: "set null" }),
+    toneId: uuid("tone_id").references(() => styleOptions.id, { onDelete: "set null" }),
+    captionStyleId: uuid("caption_style_id").references(() => styleOptions.id, { onDelete: "set null" }),
+    musicMoodId: uuid("music_mood_id").references(() => styleOptions.id, { onDelete: "set null" }),
+    /** Values for the content type's extra details, keyed by each detail's key. */
+    contentInputs: jsonb("content_inputs").$type<Record<string, string>>().notNull().default({}),
     status: text("status").$type<ProjectStatus>().notNull().default("draft"),
     /** Music bed level, 0–1. Ducking is applied at render time. */
     musicVolume: doublePrecision("music_volume").notNull().default(0.12),
@@ -203,6 +238,8 @@ export const scenes = pgTable(
     visualDesc: text("visual_desc").notNull().default(""),
     onScreenText: text("on_screen_text"),
     visualType: text("visual_type").$type<VisualType>().notNull().default("ai_image"),
+    /** The part of the video this scene belongs to (a content type's beat), if any. */
+    beat: text("beat"),
     estSeconds: doublePrecision("est_seconds").notNull().default(0),
     actualSeconds: doublePrecision("actual_seconds"),
     staleFlags: jsonb("stale_flags")
@@ -391,6 +428,7 @@ export const settings = pgTable("settings", {
   updatedAt,
 });
 
+export type StyleOptionRow = typeof styleOptions.$inferSelect;
 export type UserRow = typeof users.$inferSelect;
 export type InviteRow = typeof invites.$inferSelect;
 export type ProjectRow = typeof projects.$inferSelect;

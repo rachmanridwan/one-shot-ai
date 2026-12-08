@@ -1,7 +1,8 @@
 import {
   motionJobInputSchema,
   musicJobInputSchema,
-  presetById,
+  DEFAULT_MUSIC_MOOD,
+  DEFAULT_VISUAL_STYLE,
   visualsJobInputSchema,
   voiceJobInputSchema,
   type MediaJobOutput,
@@ -17,6 +18,7 @@ import {
 } from "../../db/schema";
 import { getImageSettings, getVoiceSettings } from "../../config";
 import { addAsset, selectAsset } from "../../data/assets";
+import { resolveProjectStyles } from "../../data/styles";
 import { getProjectRow, setStaleFlags } from "../../data/workspace";
 import { createLogger } from "../../logger";
 import {
@@ -203,9 +205,10 @@ export const visualsHandler: JobHandler = async ({
   const total = targets.length * input.variants;
   let done = 0;
 
-  // Scenes are drawn independently, so the preset's art-direction sentence is
+  // Scenes are drawn independently, so the visual style's art-direction sentence is
   // added to every prompt: it is what keeps the scenes looking like one video.
-  const imageStyle = presetById(project.presetId).imageStyle;
+  const styles = await resolveProjectStyles(project);
+  const imageStyle = (styles.visualStyle?.payload ?? DEFAULT_VISUAL_STYLE).imageStyle;
 
   for (const [index, scene] of targets.entries()) {
     const subject = (scene.visualDesc || scene.narration).trim().replace(/[.\s]+$/, "");
@@ -319,6 +322,8 @@ export const musicHandler: JobHandler = async ({
   if (!project) throw new Error("project not found");
 
   const sceneRows = await loadScenes(projectId);
+  // The mood asked for: this click's choice, else the project's music mood, else ambient.
+  const mood = input.mood ?? (await resolveProjectStyles(project)).musicMood?.payload.mood ?? DEFAULT_MUSIC_MOOD;
   const seconds =
     input.seconds ??
     sceneRows.reduce(
@@ -331,7 +336,7 @@ export const musicHandler: JobHandler = async ({
 
   const musicRequest = {
     seconds: Math.max(4, seconds),
-    mood: input.mood ?? "ambient",
+    mood,
   };
 
   await throwIfCancelled(dbJobId);
@@ -360,7 +365,7 @@ export const musicHandler: JobHandler = async ({
     kind: "music",
     storageKey: key,
     source: "ai",
-    meta: { mood: input.mood ?? "ambient", mimeType: result.mimeType, bytes: result.audio.length },
+    meta: { mood, mimeType: result.mimeType, bytes: result.audio.length },
     durationMs: result.durationMs,
     provider: result.usage.provider,
     model: result.usage.model,

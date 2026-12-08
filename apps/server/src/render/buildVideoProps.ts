@@ -1,7 +1,8 @@
 import {
   COMPOSITION_FPS,
   dimensionsFor,
-  presetById,
+  DEFAULT_CAPTION_STYLE,
+  DEFAULT_VISUAL_STYLE,
   videoPropsSchema,
   type VideoProps,
   type VideoScene,
@@ -47,7 +48,10 @@ export async function buildVideoProps(
   }
 
   const { project, scenes, assets, musicVolume } = workspace;
-  const preset = presetById(project.presetId);
+  // The look comes from two separate choices: the visual style (colours, font) and the
+  // caption style. Anything unset is the plain default.
+  const visual = (workspace.styles.visualStyle?.payload ?? DEFAULT_VISUAL_STYLE).theme;
+  const caption = workspace.styles.captionStyle?.payload ?? DEFAULT_CAPTION_STYLE;
   const { width, height } = dimensionsFor(project.aspectRatio);
 
   const selectedByScene = new Map<
@@ -102,7 +106,12 @@ export async function buildVideoProps(
     scenes: videoScenes,
     format: { width, height, fps: COMPOSITION_FPS },
     theme: {
-      ...preset.theme,
+      fontFamily: visual.fontFamily,
+      background: visual.background,
+      foreground: visual.foreground,
+      accent: visual.accent,
+      captionStyle: caption.style,
+      captionScale: caption.scale,
       fontUrl: null,
     },
     musicUrl: musicKey ? await mediaUrl(musicKey) : null,

@@ -31,7 +31,7 @@ export const STEPS: StepDefinition[] = [
   { step: 4, phase: "content", title: "A/V script", summary: "Scene list with narration and visuals", cheap: true },
   { step: 5, phase: "content", title: "AI review", summary: "Score the script, one-click fixes, cost estimate", cheap: true },
   { step: 6, phase: "content", title: "Packaging", summary: "Titles, thumbnail concept, caption, hashtags", cheap: true },
-  { step: 7, phase: "visuals", title: "Style", summary: "Preset: art style, palette, captions", cheap: false },
+  { step: 7, phase: "visuals", title: "Style", summary: "Style choices: type, look, tone, captions, music", cheap: false },
   { step: 8, phase: "visuals", title: "Voice", summary: "Per-scene narration with word timings", cheap: false },
   { step: 9, phase: "visuals", title: "Visuals", summary: "Image candidates per scene, optional motion", cheap: false },
   { step: 10, phase: "finishing", title: "Music, captions, SFX", summary: "Music bed with ducking, caption style", cheap: false },

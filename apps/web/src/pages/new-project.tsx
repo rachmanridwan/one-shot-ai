@@ -14,7 +14,7 @@ import {
   type Platform,
   type ProjectGoal,
 } from "@cg/shared";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Loader2, Sparkles } from "lucide-react";
 import { useState } from "react";
@@ -23,7 +23,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/feedback";
 import { Label, Textarea } from "@/components/ui/field";
+import { NO_STYLE_CHOICES, StyleChoicesForm, type StyleChoices } from "@/components/style-choices";
 import { api, ApiError } from "@/lib/api";
+import { stylesQuery } from "@/lib/query";
 import { cn } from "@/lib/utils";
 
 function Chip({
@@ -85,8 +87,10 @@ export function NewProjectPage() {
     FORMAT_SPECS[DEFAULT_FORMAT].defaultAspectRatio,
   );
   const [language, setLanguage] = useState<Language>("id");
+  const [choices, setChoices] = useState<StyleChoices>(NO_STYLE_CHOICES);
   const [error, setError] = useState<string | null>(null);
 
+  const styles = useQuery(stylesQuery);
   const spec = FORMAT_SPECS[durationFormat];
 
   function chooseFormat(next: DurationFormat) {
@@ -107,6 +111,7 @@ export function NewProjectPage() {
         aspectRatio,
         language,
         mode: defaultModeFor(durationFormat),
+        ...choices,
       }),
     onSuccess: async (result) => {
       await queryClient.invalidateQueries({ queryKey: ["projects"] });
@@ -285,6 +290,23 @@ export function NewProjectPage() {
                   </div>
                 </div>
               </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Style</CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-3">
+              <p className="text-xs text-muted-foreground">
+                All optional. Leave a choice on Default for the plain behaviour, and change any of them later.
+              </p>
+              <StyleChoicesForm
+                value={choices}
+                onChange={setChoices}
+                options={styles.data?.options ?? []}
+                disabled={styles.isPending}
+              />
             </CardContent>
           </Card>
         </div>

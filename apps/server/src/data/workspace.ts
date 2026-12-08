@@ -22,6 +22,7 @@ import {
   toWireScene,
 } from "../api/mappers";
 import type { PipelineContext } from "../providers/types";
+import { resolveProjectStyles } from "./styles";
 import { storage } from "../storage";
 
 /** Data access shared by the HTTP routes and the job handlers. */
@@ -100,6 +101,7 @@ export async function loadWorkspace(projectId: string): Promise<Workspace | null
     ),
     musicVolume: projectRow.musicVolume,
     lastRenderAt: lastRender?.finishedAt ? lastRender.finishedAt.toISOString() : null,
+    styles: await resolveProjectStyles(projectRow),
   };
 }
 
@@ -135,6 +137,7 @@ export async function loadPipelineContext(
 
   return {
     project: toWireProject(projectRow),
+    styles: await resolveProjectStyles(projectRow),
     angle: angleRow ? toWireAngle(angleRow) : null,
     hook: hookRow ? toWireHook(hookRow) : null,
     scenes: sceneRows.map(toWireScene),

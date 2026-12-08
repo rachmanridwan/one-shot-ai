@@ -23,6 +23,13 @@ export const usersQuery = {
   queryFn: () => api.listUsers(),
 };
 
+/** Every style choice this person can use (their own and the shared ones). */
+export const stylesQuery = {
+  queryKey: ["styles"] as const,
+  queryFn: () => api.styles(),
+  staleTime: 10_000,
+};
+
 export const projectsQuery = {
   queryKey: ["projects"] as const,
   queryFn: () => api.listProjects(),

@@ -84,7 +84,7 @@ export const JOB_STATUSES = [
 ] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
 
-export const CAPTION_STYLES = ["karaoke", "plain"] as const;
+export const CAPTION_STYLES = ["karaoke", "plain", "bold", "pop", "minimal", "off"] as const;
 export type CaptionStyle = (typeof CAPTION_STYLES)[number];
 
 /** Staleness on a single scene's generated media. */
@@ -94,15 +94,6 @@ export type SceneStaleFlag = (typeof SCENE_STALE_FLAGS)[number];
 /** Staleness on whole-project text outputs. */
 export const PROJECT_STALE_FLAGS = ["review", "packaging"] as const;
 export type ProjectStaleFlag = (typeof PROJECT_STALE_FLAGS)[number];
-
-export const REVIEW_CRITERIA = [
-  "hook",
-  "pacing",
-  "clarity",
-  "cta",
-  "loopability",
-] as const;
-export type ReviewCriterion = (typeof REVIEW_CRITERIA)[number];
 
 export const UNIT_TYPES = [
   "tokens",

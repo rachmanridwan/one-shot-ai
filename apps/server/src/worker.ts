@@ -1,5 +1,5 @@
 import type { Job, JobResult } from "pg-boss";
-import { ensurePresets } from "./data/presets";
+import { ensureStyleOptions } from "./data/styles";
 import { ensureOwner } from "./data/users";
 import { closeDb } from "./db/client";
 import { CancelledError, type JobHandler } from "./jobs/handler";
@@ -99,7 +99,7 @@ async function main() {
   const boss = await startBoss("worker");
   // The worker builds composition props, which read the style preset.
   await ensureOwner();
-  await ensurePresets();
+  await ensureStyleOptions();
 
   for (const queue of QUEUES) {
     const handler = HANDLERS[queue];

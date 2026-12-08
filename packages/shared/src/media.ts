@@ -67,11 +67,6 @@ export const selectAssetInputSchema = z.object({
 });
 export type SelectAssetInput = z.infer<typeof selectAssetInputSchema>;
 
-export const applyPresetInputSchema = z.object({
-  presetId: z.string().min(1),
-});
-export type ApplyPresetInput = z.infer<typeof applyPresetInputSchema>;
-
 export const musicSettingsSchema = z.object({
   /** 0–1; the composition ducks this under narration. */
   volume: z.number().min(0).max(1),

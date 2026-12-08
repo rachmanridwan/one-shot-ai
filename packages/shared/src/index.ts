@@ -1,6 +1,6 @@
 export * from "./enums";
 export * from "./formats";
-export * from "./presets";
+export * from "./styles";
 export * from "./entities";
 export * from "./pipeline";
 export * from "./media";

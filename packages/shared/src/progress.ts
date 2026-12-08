@@ -1,5 +1,4 @@
 import type { Workspace } from "./pipeline";
-import { DEFAULT_PRESET_ID, presetById } from "./presets";
 
 /**
  * How far along a project really is.
@@ -37,14 +36,14 @@ export interface ProjectProgress {
 
 type ProgressInput = Pick<
   Workspace,
-  "project" | "angles" | "hooks" | "scenes" | "review" | "packaging" | "assets" | "lastRenderAt"
+  "project" | "angles" | "hooks" | "scenes" | "review" | "packaging" | "assets" | "lastRenderAt" | "styles"
 >;
 
 const fraction = (done: number, total: number): StepState =>
   total > 0 && done >= total ? "done" : done > 0 ? "partial" : "todo";
 
 export function computeProjectProgress(input: ProgressInput): ProjectProgress {
-  const { project, angles, hooks, scenes, review, packaging, assets, lastRenderAt } = input;
+  const { project, angles, hooks, scenes, review, packaging, assets, lastRenderAt, styles } = input;
   const stale = new Set<string>(project.staleFlags);
   const steps: StepProgress[] = [];
   const add = (step: number, state: StepState, detail: string | null = null) =>
@@ -60,12 +59,17 @@ export function computeProjectProgress(input: ProgressInput): ProjectProgress {
     angles.length > 0 && !angles.some((angle) => angle.isSelected) ? "choose one" : null,
   );
 
-  // 3. Hook.
-  add(
-    3,
-    hooks.some((hook) => hook.isSelected) ? "done" : hooks.length > 0 ? "partial" : "todo",
-    hooks.length > 0 && !hooks.some((hook) => hook.isSelected) ? "choose one" : null,
-  );
+  // 3. Hook. A content type that opens straight into its story has no hook step: it
+  // counts as done, and says so, rather than blocking the steps after it.
+  if (styles.contentType?.payload.skipHook) {
+    add(3, "done", "skipped");
+  } else {
+    add(
+      3,
+      hooks.some((hook) => hook.isSelected) ? "done" : hooks.length > 0 ? "partial" : "todo",
+      hooks.length > 0 && !hooks.some((hook) => hook.isSelected) ? "choose one" : null,
+    );
+  }
 
   // 4. Script.
   add(4, scenes.length > 0 ? "done" : "todo", scenes.length > 0 ? `${scenes.length} scenes` : null);
@@ -78,12 +82,10 @@ export function computeProjectProgress(input: ProgressInput): ProjectProgress {
   if (!packaging) add(6, "todo");
   else add(6, stale.has("packaging") ? "stale" : "done", stale.has("packaging") ? "redo" : null);
 
-  // 7. Style: always in effect, because every project is given the default look
-  // when the app starts. So it counts as done, and says "default" until a
-  // different style is picked, which is when it names it.
-  const chosenStyle =
-    project.presetId && project.presetId !== DEFAULT_PRESET_ID ? presetById(project.presetId).name : null;
-  add(7, "done", chosenStyle ?? "default");
+  // 7. Style: always in effect (an unset choice is the plain default look), so it
+  // counts as done, and says "default" until a visual style is picked, which is when
+  // it names it.
+  add(7, "done", styles.visualStyle?.name ?? "default");
 
   // 8. Voice: every scene has REAL audio. Placeholder beeps (made by the free mock
   // voice) do not count: they are not the narration the video will be judged on.

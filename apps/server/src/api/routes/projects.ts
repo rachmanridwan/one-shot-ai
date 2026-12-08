@@ -1,6 +1,7 @@
 import {
   computeProjectProgress,
   createProjectSchema,
+  projectStylesInputSchema,
   updateProjectSchema,
   type Project,
   type ProjectListItem,
@@ -12,7 +13,8 @@ import { currentUser } from "../../auth";
 import { estimateProduction } from "../../data/costEstimate";
 import { quoteJob } from "../../data/quote";
 import { monthStatus } from "../../data/spendLimits";
-import { loadWorkspace } from "../../data/workspace";
+import { NO_CHOICES, planProjectChoices } from "../../data/styles";
+import { getProjectRow, loadWorkspace } from "../../data/workspace";
 import { db } from "../../db/client";
 import { projects } from "../../db/schema";
 import { toWireProject } from "../mappers";
@@ -62,6 +64,22 @@ projectRoutes.post("/", async (c) => {
   const input = parsed.data;
   const spec = FORMAT_SPECS[input.durationFormat];
 
+  // The style choices must be ones this person can use, and the content type's
+  // required extra details must be filled in.
+  const plan = await planProjectChoices(
+    currentUser(c),
+    { ...NO_CHOICES, contentInputs: {} },
+    {
+      contentTypeId: input.contentTypeId,
+      visualStyleId: input.visualStyleId,
+      toneId: input.toneId,
+      captionStyleId: input.captionStyleId,
+      musicMoodId: input.musicMoodId,
+      contentInputs: input.contentInputs ?? {},
+    },
+  );
+  if (!plan.ok) return c.json({ error: "invalid", message: plan.message }, 400);
+
   const [row] = await db
     .insert(projects)
     .values({
@@ -74,6 +92,8 @@ projectRoutes.post("/", async (c) => {
       aspectRatio: input.aspectRatio ?? spec.defaultAspectRatio,
       language: input.language ?? "id",
       mode: input.mode ?? defaultModeFor(input.durationFormat),
+      ...plan.choices,
+      contentInputs: plan.contentInputs,
       status: "draft",
     })
     .returning();
@@ -82,6 +102,28 @@ projectRoutes.post("/", async (c) => {
 
   const project: Project = toWireProject(row);
   return c.json({ project }, 201);
+});
+
+/**
+ * Changes a project's style choices and the values for its content type's extra
+ * details. Returns the whole workspace, which now carries the resolved choices.
+ */
+projectRoutes.patch("/:id/styles", async (c) => {
+  const parsed = projectStylesInputSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: "invalid body", detail: parsed.error.issues }, 400);
+
+  const id = c.req.param("id");
+  const project = await getProjectRow(id);
+  if (!project) return c.json({ error: "not found" }, 404);
+
+  const plan = await planProjectChoices(currentUser(c), project, parsed.data);
+  if (!plan.ok) return c.json({ error: "invalid", message: plan.message }, 400);
+
+  await db
+    .update(projects)
+    .set({ ...plan.choices, contentInputs: plan.contentInputs, updatedAt: new Date() })
+    .where(eq(projects.id, id));
+  return c.json(await loadWorkspace(id));
 });
 
 /**

@@ -3,6 +3,8 @@ import {
   WORDS_PER_SECOND,
   angleSetDraftSchema,
   countWords,
+  criteriaFor,
+  describeBeats,
   hookSetDraftSchema,
   packagingDraftSchema,
   reviewDraftSchema,
@@ -42,15 +44,32 @@ function jsonSchemaFor(task: LlmTask): Record<string, unknown> {
 }
 
 function projectBrief(ctx: PipelineContext): string {
-  const { project } = ctx;
+  const { project, styles } = ctx;
   const spec = FORMAT_SPECS[project.durationFormat];
+  const contentType = styles.contentType?.payload ?? null;
+
+  // A content type replaces the one-line structure for the chosen duration with its own
+  // parts, and may ask for extra details the person filled in.
+  const structure = contentType
+    ? `Kind of video: ${styles.contentType?.name}\nStructure: build the video from these parts, in order, giving each roughly its share of the running time:\n${describeBeats(contentType.beats)}`
+    : `Structure: ${spec.structure}`;
+  const extraDetails = (contentType?.inputs ?? [])
+    .map((input) => {
+      const value = project.contentInputs[input.key];
+      return value ? `${input.label}: ${value}` : null;
+    })
+    .filter(Boolean)
+    .join("\n");
+
   return [
     `Topic: ${project.topic}`,
     project.notes ? `Notes: ${project.notes}` : null,
+    extraDetails || null,
+    styles.tone ? `Tone of voice: ${styles.tone.payload.instruction}` : null,
     `Target length: ${spec.seconds}s (${spec.label})`,
     `Narration budget: ${spec.narrationWords[0]}–${spec.narrationWords[1]} words, at ${WORDS_PER_SECOND} words/second`,
     `Scene count: ${spec.scenes[0]}–${spec.scenes[1]}`,
-    `Structure: ${spec.structure}`,
+    structure,
     `Platform: ${project.platform}, aspect ${project.aspectRatio}`,
     `Goal: ${project.goal}`,
     `Language: ${project.language === "id" ? "Bahasa Indonesia" : "English"} — write narration, spoken lines, on-screen text, titles, captions and hashtags in this language`,
@@ -66,6 +85,8 @@ function projectBrief(ctx: PipelineContext): string {
 export function buildCall(task: LlmTask, context: PipelineContext): LlmCall {
   const brief = projectBrief(context);
   const spec = FORMAT_SPECS[context.project.durationFormat];
+  const contentType = context.styles.contentType?.payload ?? null;
+  const skipHook = contentType?.skipHook ?? false;
 
   let system: string;
   let prompt: string;
@@ -97,13 +118,19 @@ Write 4 hooks. For each:
       prompt = `${brief}
 
 Angle: ${context.angle?.text ?? "(none)"}
-Hook line: ${context.hook?.spokenLine ?? "(none)"}
-Opening visual: ${context.hook?.visualIdea ?? "(none)"}
-
+${skipHook ? "" : `Hook line: ${context.hook?.spokenLine ?? "(none)"}\nOpening visual: ${context.hook?.visualIdea ?? "(none)"}\n`}
 Write the full script as ${spec.scenes[0]}–${spec.scenes[1]} scenes.
 LENGTH IS A HARD LIMIT: the narration of ALL scenes added together must total ${spec.narrationWords[0]}–${spec.narrationWords[1]} words (aim for about ${Math.round((spec.narrationWords[0] + spec.narrationWords[1]) / 2)}), which is about ${Math.round(spec.narrationWords[0] / spec.scenes[1])}–${Math.round(spec.narrationWords[1] / spec.scenes[0])} words per scene. Scripts routinely come out too long, so write tight: short sentences, one idea per scene, no filler. Going over is a failure; shorter is better than longer.
 Rules:
-- Scene 1 uses the hook line verbatim as its narration.
+${
+  skipHook
+    ? "- There is no separate hook line: open straight into the story."
+    : "- Scene 1 uses the hook line verbatim as its narration."
+}${
+  contentType
+    ? "\n- Set each scene's beat to the name of the part it belongs to, exactly as written in the structure above, and keep the scenes in the order of the parts."
+    : ""
+}
 - Each scene's narration is spoken text only — no stage directions, no speaker labels.
 - Each visualDesc is a self-contained image prompt, written in English: subject, framing, lighting. Do not describe an art style; a shared style is added to every scene automatically.
 - onScreenText only where it genuinely helps; otherwise null.
@@ -124,8 +151,9 @@ ${(context.scenes ?? [])
 
 Measured by a program (do not recount; these are exact): ${(context.scenes ?? []).reduce((sum, scene) => sum + countWords(scene.narration), 0)} narration words in total against a budget of ${spec.narrationWords[0]}–${spec.narrationWords[1]}, about ${(context.scenes ?? []).reduce((sum, scene) => sum + scene.estSeconds, 0).toFixed(1)} seconds against a ${spec.seconds}s target.
 
-Score each criterion 1–10: hook, pacing, clarity, cta${spec.usesChapters ? "" : ", loopability"}.
-Then give up to 4 suggestions. Each suggestion names a criterion, states the specific problem, and gives the replacement text or the exact cut. Set sceneOrder to the 1-based position of the scene it targets, or null.
+Score each criterion 1–10: ${criteriaFor(contentType, { usesChapters: spec.usesChapters }).join(", ")}.
+The scores object must have exactly one entry per criterion, using these names as its keys. Judge each by its plain meaning for this kind of video.
+Then give up to 4 suggestions. Each suggestion names one of those criteria, states the specific problem, and gives the replacement text or the exact cut. Set sceneOrder to the 1-based position of the scene it targets, or null.
 Leave costEstimateUsd null; the cost is calculated separately.`;
       break;
 
