@@ -54,7 +54,7 @@ voice = ElevenLabs Multilingual v2 at $0.20 per 1,000 credits. A fresh machine s
 
 ## 1. What this is
 
-A single-user tool that turns a topic into a publish-ready vertical video
+A tool for one owner and the people they invite (accounts since 2026-12-08) that turns a topic into a publish-ready vertical video
 (15s → 5min, 1080×1920, **Bahasa Indonesia**) through an 11-step guided flow.
 It is a personal product, not a SaaS. Output lands on short-form platforms.
 
@@ -81,9 +81,12 @@ pnpm --filter @cg/server start          # API + serves built SPA → http://loca
 pnpm --filter @cg/server start:worker    # pg-boss worker (7 queues)
 ```
 
-- Login password comes from `AUTH_PASSWORD` in the repo-root `.env`. Do not
+- Sign in with email and password. The first owner is created on the first start from
+  `OWNER_EMAIL` and `AUTH_PASSWORD` in the repo-root `.env` (default email
+  `owner@localhost.localdomain`); after that the password lives in the database. Do not
   hardcode it in scripts — read it from `.env` at runtime. (Credentials pasted
   into a command line get masked by some harnesses and then silently fail auth.)
+  Recover a lost password with `NEW_PASSWORD=... pnpm user:set-password <email>`.
 - **Postgres is on port 5433** (not 5432). DB `content_generator`, user `rachmanridwan`.
 - `.env` is loaded automatically by `apps/server/src/env.ts` (Node's
   `process.loadEnvFile`, found by walking up to `pnpm-workspace.yaml`). Restart the API and

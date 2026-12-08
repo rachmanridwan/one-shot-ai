@@ -15,6 +15,7 @@ import type {
   ProjectStaleFlag,
   SceneStaleFlag,
   UnitType,
+  UserRole,
   VisualType,
 } from "@cg/shared";
 import {
@@ -47,6 +48,38 @@ const updatedAt = timestamp("updated_at", { withTimezone: true })
   .notNull()
   .defaultNow();
 
+/**
+ * People who can sign in. Everyone spends the owner's API keys, so a user has no
+ * keys of their own; `monthly_limit_usd` caps what they may spend each month
+ * (null means the install default). Users are disabled, never deleted, so the
+ * spend ledger keeps its history.
+ */
+export const users = pgTable("users", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** Stored lowercase. */
+  email: text("email").notNull().unique(),
+  name: text("name").notNull(),
+  /** `scrypt$N$r$p$salt$hash`. */
+  passwordHash: text("password_hash").notNull(),
+  role: text("role").$type<UserRole>().notNull().default("member"),
+  monthlyLimitUsd: doublePrecision("monthly_limit_usd"),
+  disabledAt: timestamp("disabled_at", { withTimezone: true }),
+  lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+  createdAt,
+});
+
+/** One-time sign-up links. Only a hash of the token is stored. */
+export const invites = pgTable("invites", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tokenHash: text("token_hash").notNull().unique(),
+  role: text("role").$type<UserRole>().notNull().default("member"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  usedBy: uuid("used_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt,
+});
+
 export const presets = pgTable("presets", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
@@ -74,6 +107,12 @@ export const projects = pgTable(
     language: text("language").$type<Language>().notNull().default("id"),
     mode: text("mode").$type<ProjectMode>().notNull().default("guided"),
     currentStep: integer("current_step").notNull().default(1),
+    /**
+     * Who owns this project. Nullable in the database only so the migration can add
+     * the column to existing rows; `ensureOwner()` fills it at startup and every
+     * query filters on it, so a project without an owner is simply invisible.
+     */
+    ownerId: uuid("owner_id").references(() => users.id),
     presetId: uuid("preset_id").references(() => presets.id, {
       onDelete: "set null",
     }),
@@ -94,7 +133,10 @@ export const projects = pgTable(
     createdAt,
     updatedAt,
   },
-  (table) => [index("projects_status_idx").on(table.status)],
+  (table) => [
+    index("projects_status_idx").on(table.status),
+    index("projects_owner_idx").on(table.ownerId),
+  ],
 );
 
 export const angles = pgTable(
@@ -245,6 +287,8 @@ export const jobs = pgTable(
     sceneId: uuid("scene_id").references(() => scenes.id, {
       onDelete: "set null",
     }),
+    /** Who started it. Null for system jobs. */
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
     type: text("type").$type<JobType | "system">().notNull(),
     status: text("status").$type<JobStatus>().notNull().default("queued"),
     progress: doublePrecision("progress").notNull().default(0),
@@ -275,6 +319,8 @@ export const usageLogs = pgTable(
     projectId: uuid("project_id").references(() => projects.id, {
       onDelete: "set null",
     }),
+    /** Whose spend this is, so a monthly limit survives deleting the project. */
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
     provider: text("provider").notNull(),
     model: text("model").notNull(),
     units: doublePrecision("units").notNull(),
@@ -282,7 +328,11 @@ export const usageLogs = pgTable(
     costUsd: doublePrecision("cost_usd").notNull().default(0),
     createdAt,
   },
-  (table) => [index("usage_project_idx").on(table.projectId)],
+  (table) => [
+    index("usage_project_idx").on(table.projectId),
+    index("usage_user_month_idx").on(table.userId, table.createdAt),
+    index("usage_created_idx").on(table.createdAt),
+  ],
 );
 
 /**
@@ -309,6 +359,7 @@ export const paidRequests = pgTable(
       onDelete: "cascade",
     }),
     jobId: uuid("job_id").references(() => jobs.id, { onDelete: "set null" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
     provider: text("provider"),
     model: text("model"),
     estimatedUsd: doublePrecision("estimated_usd").notNull().default(0),
@@ -334,6 +385,8 @@ export const settings = pgTable("settings", {
   updatedAt,
 });
 
+export type UserRow = typeof users.$inferSelect;
+export type InviteRow = typeof invites.$inferSelect;
 export type ProjectRow = typeof projects.$inferSelect;
 export type ProjectInsert = typeof projects.$inferInsert;
 export type AngleRow = typeof angles.$inferSelect;

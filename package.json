@@ -18,6 +18,8 @@
     "db:migrate": "pnpm --filter @cg/server db:migrate",
     "db:studio": "pnpm --filter @cg/server db:studio",
     "spend:selftest": "pnpm --filter @cg/server spend:selftest",
+    "accounts:selftest": "pnpm --filter @cg/server accounts:selftest",
+    "user:set-password": "pnpm --filter @cg/server user:set-password",
     "media:selftest": "pnpm --filter @cg/server media:selftest",
     "remotion:browser": "pnpm --filter @cg/server exec remotion browser ensure"
   },

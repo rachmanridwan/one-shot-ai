@@ -41,7 +41,10 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(8787),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
 
+  /** Seeds the first owner account only. After that, passwords live in the database. */
   AUTH_PASSWORD: z.string().min(1, "AUTH_PASSWORD is required"),
+  /** Email of the first owner account, created when there are no users yet. */
+  OWNER_EMAIL: z.string().trim().toLowerCase().email().default("owner@localhost.localdomain"),
   AUTH_SECRET: z.string().min(16, "AUTH_SECRET must be at least 16 chars"),
   SESSION_TTL_HOURS: z.coerce.number().int().positive().default(720),
 

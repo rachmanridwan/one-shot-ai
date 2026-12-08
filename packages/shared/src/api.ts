@@ -1,19 +1,99 @@
 import { z } from "zod";
-import { JOB_TYPES } from "./enums";
+import { JOB_TYPES, USER_ROLES } from "./enums";
 import { jobSchema, projectSchema } from "./entities";
 
 /** Wire contracts shared by the API and the SPA. */
 
 export const loginInputSchema = z.object({
-  password: z.string().min(1),
+  email: z.string().trim().min(1).max(254),
+  password: z.string().min(1).max(1000),
 });
 export type LoginInput = z.infer<typeof loginInputSchema>;
+
+/** Who is signed in. Never includes the password hash. */
+export const authUserSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  name: z.string(),
+  role: z.enum(USER_ROLES),
+});
+export type AuthUser = z.infer<typeof authUserSchema>;
 
 export const sessionSchema = z.object({
   authenticated: z.boolean(),
   expiresAt: z.string().nullable().default(null),
+  user: authUserSchema.nullable().default(null),
 });
 export type Session = z.infer<typeof sessionSchema>;
+
+/** A password has to be long enough to matter; there is no other rule. */
+export const MIN_PASSWORD_LENGTH = 8;
+
+export const acceptInviteInputSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  email: z.string().trim().toLowerCase().email().max(254),
+  password: z.string().min(MIN_PASSWORD_LENGTH).max(1000),
+});
+export type AcceptInviteInput = z.infer<typeof acceptInviteInputSchema>;
+
+export const inviteInfoSchema = z.object({
+  valid: z.boolean(),
+  role: z.enum(USER_ROLES).nullable().default(null),
+  expiresAt: z.string().nullable().default(null),
+});
+export type InviteInfo = z.infer<typeof inviteInfoSchema>;
+
+export const createInviteInputSchema = z.object({
+  role: z.enum(USER_ROLES).default("member"),
+});
+export type CreateInviteInput = z.infer<typeof createInviteInputSchema>;
+
+export const createInviteResponseSchema = z.object({
+  id: z.string(),
+  /** Shown once. Only its hash is stored. */
+  token: z.string(),
+  /** App-relative link, for example /invite/abc. The page adds its own origin. */
+  path: z.string(),
+  role: z.enum(USER_ROLES),
+  expiresAt: z.string(),
+});
+export type CreateInviteResponse = z.infer<typeof createInviteResponseSchema>;
+
+export const userListItemSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  name: z.string(),
+  role: z.enum(USER_ROLES),
+  /** Null means the install default. */
+  monthlyLimitUsd: z.number().nullable(),
+  disabled: z.boolean(),
+  createdAt: z.string(),
+  lastLoginAt: z.string().nullable(),
+  /** Recorded spend this calendar month (UTC), in USD. */
+  spentThisMonthUsd: z.number(),
+});
+export type UserListItem = z.infer<typeof userListItemSchema>;
+
+export const pendingInviteSchema = z.object({
+  id: z.string(),
+  role: z.enum(USER_ROLES),
+  createdAt: z.string(),
+  expiresAt: z.string(),
+});
+export type PendingInvite = z.infer<typeof pendingInviteSchema>;
+
+export const listUsersResponseSchema = z.object({
+  users: z.array(userListItemSchema),
+  invites: z.array(pendingInviteSchema),
+});
+export type ListUsersResponse = z.infer<typeof listUsersResponseSchema>;
+
+export const updateUserInputSchema = z.object({
+  role: z.enum(USER_ROLES).optional(),
+  monthlyLimitUsd: z.number().min(0).max(100000).nullable().optional(),
+  disabled: z.boolean().optional(),
+});
+export type UpdateUserInput = z.infer<typeof updateUserInputSchema>;
 
 /**
  * A project as shown in the list. `progress` is computed from what exists (see

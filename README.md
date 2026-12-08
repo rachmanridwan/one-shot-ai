@@ -4,7 +4,8 @@ Turns a topic into a finished, publish-ready video in one guided flow — script
 visuals, captions and export inside a single project, with AI at each step and approval
 before anything is generated.
 
-Single-user, self-hosted. One project holds one video.
+Self-hosted, with accounts: an owner and any members they invite. Everyone spends the
+owner's API keys. One project holds one video and belongs to the person who made it.
 
 ---
 
@@ -84,7 +85,11 @@ pnpm remotion:browser     # one-time: fetches headless Chromium (~140 MB)
 pnpm dev                  # API :8787, worker, web :5173
 ```
 
-Open <http://localhost:5173> and sign in with `AUTH_PASSWORD` from `.env`.
+Open <http://localhost:5173> and sign in with `OWNER_EMAIL` and `AUTH_PASSWORD` from `.env`.
+These create the first owner account on the first start only; after that the password
+lives in the database. The owner invites other people from the Users page (a one-time
+link, no email is sent). Locked out? Run
+`NEW_PASSWORD=... pnpm user:set-password <email>`.
 
 For a single-origin setup instead of the Vite dev server:
 

@@ -28,6 +28,9 @@ export type Language = (typeof LANGUAGES)[number];
 export const PROJECT_GOALS = ["educate", "entertain", "promote"] as const;
 export type ProjectGoal = (typeof PROJECT_GOALS)[number];
 
+export const USER_ROLES = ["owner", "member"] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
 export const PROJECT_MODES = ["guided", "quick"] as const;
 export type ProjectMode = (typeof PROJECT_MODES)[number];
 
