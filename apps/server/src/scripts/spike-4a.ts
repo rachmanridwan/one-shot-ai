@@ -1,6 +1,7 @@
 import { fal } from "@fal-ai/client";
 import type { Usage } from "@cg/shared";
 import { and, eq } from "drizzle-orm";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { getImageSettings, getVoiceSettings } from "../config";
@@ -47,12 +48,14 @@ const input = JSON.parse(readFileSync(join(SPIKE, "input.json"), "utf8")) as Spi
 const QUEUE = "https://queue.fal.run";
 const SEEDANCE = "bytedance/seedance-2.0/fast/reference-to-video";
 /**
- * Seedance 2.0 Fast on fal: $0.0112 per 1,000 tokens (fal.ai/pricing), which fal's model
- * page states as $0.2419 per second at 720p. 480p is not priced on any page, so this is
- * that same rate scaled by pixels (854x480 against 1280x720). It is an estimate to be
- * checked against the fal usage page.
+ * Seedance 2.0 Fast on fal is billed in tokens: width x height x seconds x 24 / 1024 tokens at
+ * $0.0112 per 1,000 (fal.ai/pricing). Checked against the fal dashboard: the 5.04 s, 496x864
+ * clip was billed $0.567146 and this gives $0.5672. The output size is not exactly the size
+ * asked for (480p 9:16 came back 496x864, 121 frames), so the estimate uses that size.
  */
-const SEEDANCE_480P_USD_PER_SECOND = 0.1076;
+function seedanceUsd(width: number, height: number, seconds: number): number {
+  return Number((((width * height * seconds * 24) / 1024 / 1000) * 0.0112).toFixed(6));
+}
 /** fal's own per-image table for gpt-image-2 at 1024x1536 (fal.ai/models/openai/gpt-image-2). */
 const GPT_IMAGE_USD = { medium: 0.042, high: 0.165 } as const;
 
@@ -270,7 +273,8 @@ async function clip(pictureFile: string): Promise<void> {
   if (!existsSync(imagePath)) throw new Error(`no such picture: ${imagePath}`);
 
   const seconds = 5;
-  const costUsd = Number((seconds * SEEDANCE_480P_USD_PER_SECOND).toFixed(4));
+  // 121 frames at 24 fps, 496x864: what fal returned for 480p 9:16 at 5 seconds.
+  const costUsd = seedanceUsd(496, 864, 121 / 24);
   const imageUrl = await fal.storage.upload(new File([readFileSync(imagePath)], pictureFile, { type: "image/png" }));
   const audioUrl = await fal.storage.upload(new File([readFileSync(join(OUT, audioFile))], audioFile, { type: audioFile.endsWith("wav") ? "audio/wav" : "audio/mpeg" }));
   console.log(`  uploaded ${pictureFile} and ${audioFile}`);
@@ -291,7 +295,62 @@ async function clip(pictureFile: string): Promise<void> {
     return { data: { buffer: await download(url), result }, usage };
   });
   writeFileSync(join(OUT, "clip.mp4"), made.buffer);
-  record({ call: "Seedance 2.0 fast, 5 s, 480p", provider: "fal", model: SEEDANCE, costUsd, seconds: made.result.seconds, requestId: made.result.requestId, file: "clip.mp4", note: `picture ${pictureFile}; price is an estimate (480p is not on fal's price pages)` });
+  record({ call: "Seedance 2.0 fast, 5 s, 480p", provider: "fal", model: SEEDANCE, costUsd, seconds: made.result.seconds, requestId: made.result.requestId, file: "clip.mp4", note: `picture ${pictureFile}; price from fal's token formula, matched to the dashboard` });
+}
+
+/**
+ * Three ways to give the existing clip a more natural voice, tried on the same clip:
+ * two lip-sync models that redraw the mouth to the ElevenLabs line, and ElevenLabs' voice
+ * changer applied to the audio Seedance made (which keeps Seedance's timing).
+ * About $0.28 in all. `voice-padded.wav` is the ElevenLabs line placed where Seedance
+ * starts speaking and padded to the clip length (made with ffmpeg beforehand).
+ */
+async function fix(): Promise<void> {
+  const ctx = await spikeContext();
+  fal.config({ credentials: requireFalKey() });
+  const upload = async (file: string, type: string) => fal.storage.upload(new File([readFileSync(join(OUT, file))], file, { type }));
+  const videoUrl = await upload("clip.mp4", "video/mp4");
+  const audioUrl = await upload("voice-padded.wav", "audio/wav");
+  const clipSeconds = 5.04;
+
+  const models = [
+    { name: "latentsync", endpoint: "fal-ai/latentsync", usd: 0.2, file: "test-D-lipsync-latentsync.mp4" },
+    // fal: $0.7 per minute.
+    { name: "sync-lipsync", endpoint: "fal-ai/sync-lipsync", usd: Number(((0.7 / 60) * clipSeconds).toFixed(4)), file: "test-E-lipsync-sync19.mp4" },
+  ];
+  for (const model of models) {
+    const made = await guardedCall(ctx, "video", `fix-${model.name}`, model.usd + 0.02, async () => {
+      const result = await runQueue(model.endpoint, { video_url: videoUrl, audio_url: audioUrl });
+      const usage: Usage = { provider: "fal", model: model.endpoint, units: clipSeconds, unitType: "seconds", costUsd: model.usd };
+      const url = (result.body.video as { url?: string } | undefined)?.url;
+      if (!url) throw new BilledFailureError("fal returned no video", usage);
+      return { data: { buffer: await download(url), result }, usage };
+    });
+    writeFileSync(join(OUT, model.file), made.buffer);
+    record({ call: `Lip-sync ${model.name}`, provider: "fal", model: model.endpoint, costUsd: model.usd, seconds: made.result.seconds, requestId: made.result.requestId, file: model.file, note: "price from fal's page; check the usage page" });
+  }
+
+  // ElevenLabs voice changer on the audio inside the Seedance clip.
+  const { settings: voice } = await getVoiceSettings();
+  const credits = Math.round((clipSeconds * 1000) / 60);
+  const stsUsd = Number(((credits / 1000) * voice.usdPer1kCredits).toFixed(4));
+  const started = Date.now();
+  const changed = await guardedCall(ctx, "tts", "fix-voice-changer", stsUsd + 0.01, async () => {
+    const form = new FormData();
+    form.append("audio", new Blob([readFileSync(join(OUT, "clip-audio.wav"))], { type: "audio/wav" }), "clip-audio.wav");
+    form.append("model_id", "eleven_multilingual_sts_v2");
+    const response = await fetch(`https://api.elevenlabs.io/v1/voice-changer/${encodeURIComponent(input.voiceId)}?output_format=mp3_44100_128`, {
+      method: "POST",
+      headers: { "xi-api-key": env.ELEVENLABS_API_KEY },
+      body: form,
+    });
+    if (!response.ok) throw new Error(`elevenlabs voice changer ${response.status}: ${(await response.text()).slice(0, 300)}`);
+    const usage: Usage = { provider: "elevenlabs", model: `eleven_multilingual_sts_v2:${input.voiceId}`, units: credits, unitType: "characters", costUsd: stsUsd };
+    return { data: Buffer.from(await response.arrayBuffer()), usage };
+  });
+  writeFileSync(join(OUT, "test-C-voicechanger.mp3"), changed);
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-i", join(OUT, "clip.mp4"), "-i", join(OUT, "test-C-voicechanger.mp3"), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-shortest", join(OUT, "test-C-voicechanger.mp4")]);
+  record({ call: "ElevenLabs voice changer", provider: "elevenlabs", model: "eleven_multilingual_sts_v2", costUsd: stsUsd, seconds: (Date.now() - started) / 1000, file: "test-C-voicechanger.mp4", note: "billed 1,000 characters per minute of audio; check the ElevenLabs usage page" });
 }
 
 try {
@@ -299,6 +358,7 @@ try {
   if (phase === "check") await check();
   else if (phase === "pictures") await pictures();
   else if (phase === "clip" && argument) await clip(argument);
+  else if (phase === "fix") await fix();
   else throw new Error("usage: spike-4a.ts check | pictures | clip <picture file in .spike/out>");
   if (phase !== "check") {
     const ctx = await spikeContext();

@@ -281,10 +281,24 @@ it. Clip workflows (like the PS ones) run end to end after Phase 4b.
 gitignored `.spike/`, nothing about the method is in the repo). Every call went through
 `paidCall`, so it is in the ledger under the project "Spike 4a". Recorded: FLUX dev $0.039,
 GPT Image 2 medium $0.042, GPT Image 2 high $0.165, one ElevenLabs line $0.011, one Seedance 2.0
-fast clip (5 s, 480p) $0.538, total **$0.795**. The Seedance figure is an estimate, because fal
-lists no 480p price: it is the $0.0112 per 1,000 tokens rate scaled by pixels. Compare it with
-the fal usage page and correct `SEEDANCE_480P_USD_PER_SECOND` in the script if it differs. The
-clip came back as 496x864, 24 fps, 5.04 s, with an AAC audio track.
+fast clip (5 s, 480p) **$0.567** (fal dashboard), total **$0.80**. fal bills Seedance in tokens:
+width x height x seconds x 24 / 1024 tokens at $0.0112 per 1,000. That formula reproduces the
+billed $0.567146 to four decimals, so use it for Seedance quotes (the output is 496x864, 121
+frames at 24 fps for "480p 9:16", not 480x854). The clip has an AAC audio track.
+**Owner's verdict so far:** the voice Seedance generates itself does not sound natural in
+Indonesian; the ElevenLabs voice does. Swapping the ElevenLabs line into the clip as it is
+leaves the lips out of sync, because Seedance spreads the line over 5 s in three chunks with
+long pauses (speech at 0.26-1.19, 1.98-2.64 and 3.40-5.04 s) while the ElevenLabs line is 3.5 s.
+
+**Voice follow-up (2026-12-08, $0.276, all in the ledger):** the same clip, three ways. D:
+`fal-ai/latentsync` ($0.20 flat) redraws the mouth to the ElevenLabs line. E:
+`fal-ai/sync-lipsync` 1.9 ($0.7 per minute) does the same. C: the ElevenLabs voice changer
+(`eleven_multilingual_sts_v2`, billed 1,000 characters per minute of audio, about $0.017) on
+Seedance's own audio, which keeps Seedance's timing and pauses. Files `test-C…`, `test-D…`,
+`test-E…` in `.spike/out`. latentsync trimmed its output to 4.48 s. Both lip-sync models take
+`video_url` and `audio_url` and return `video`. Kling lipsync was not tried: it needs at least
+720 px video.
+
 **Still to judge by the owner, because it needs eyes and ears:** the picture model, the PS2 look
 (the clip's room looks softer and more modern than a PS2 game), lip-sync in Indonesian, and
 whether the voice matches the ElevenLabs line.
