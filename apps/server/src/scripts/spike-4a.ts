@@ -29,7 +29,9 @@ import { BilledFailureError, paidCall, spentUsd } from "../spend";
 
 const ROOT = join(import.meta.dirname, "..", "..", "..", "..");
 const SPIKE = join(ROOT, ".spike");
-const OUT = join(SPIKE, "out");
+/** SPIKE_NAME=brand reads .spike/input-brand.json and writes to .spike/out-brand. */
+const NAME = process.env.SPIKE_NAME ? `-${process.env.SPIKE_NAME}` : "";
+const OUT = join(SPIKE, `out${NAME}`);
 mkdirSync(OUT, { recursive: true });
 
 /** The spike refuses to spend past this in total, whatever it is asked to do. */
@@ -42,8 +44,10 @@ interface SpikeInput {
   line: string;
   characterPrompt: string;
   clipPrompt: string;
+  /** Length of the Seedance clip in whole seconds (4 to 15). Defaults to 5. */
+  clipSeconds?: number;
 }
-const input = JSON.parse(readFileSync(join(SPIKE, "input.json"), "utf8")) as SpikeInput;
+const input = JSON.parse(readFileSync(join(SPIKE, `input${NAME}.json`), "utf8")) as SpikeInput;
 
 const QUEUE = "https://queue.fal.run";
 const SEEDANCE = "bytedance/seedance-2.0/fast/reference-to-video";
@@ -272,9 +276,9 @@ async function clip(pictureFile: string): Promise<void> {
   const audioFile = existsSync(join(OUT, "voice-line.mp3")) ? "voice-line.mp3" : "voice-line.wav";
   if (!existsSync(imagePath)) throw new Error(`no such picture: ${imagePath}`);
 
-  const seconds = 5;
-  // 121 frames at 24 fps, 496x864: what fal returned for 480p 9:16 at 5 seconds.
-  const costUsd = seedanceUsd(496, 864, 121 / 24);
+  const seconds = input.clipSeconds ?? 5;
+  // fal returned 496x864 and 24 x seconds + 1 frames for 480p 9:16 (121 frames for 5 seconds).
+  const costUsd = seedanceUsd(496, 864, (24 * seconds + 1) / 24);
   const imageUrl = await fal.storage.upload(new File([readFileSync(imagePath)], pictureFile, { type: "image/png" }));
   const audioUrl = await fal.storage.upload(new File([readFileSync(join(OUT, audioFile))], audioFile, { type: audioFile.endsWith("wav") ? "audio/wav" : "audio/mpeg" }));
   console.log(`  uploaded ${pictureFile} and ${audioFile}`);
@@ -295,7 +299,7 @@ async function clip(pictureFile: string): Promise<void> {
     return { data: { buffer: await download(url), result }, usage };
   });
   writeFileSync(join(OUT, "clip.mp4"), made.buffer);
-  record({ call: "Seedance 2.0 fast, 5 s, 480p", provider: "fal", model: SEEDANCE, costUsd, seconds: made.result.seconds, requestId: made.result.requestId, file: "clip.mp4", note: `picture ${pictureFile}; price from fal's token formula, matched to the dashboard` });
+  record({ call: `Seedance 2.0 fast, ${seconds} s, 480p`, provider: "fal", model: SEEDANCE, costUsd, seconds: made.result.seconds, requestId: made.result.requestId, file: "clip.mp4", note: `picture ${pictureFile}; price from fal's token formula, matched to the dashboard` });
 }
 
 /**
@@ -353,12 +357,87 @@ async function fix(): Promise<void> {
   record({ call: "ElevenLabs voice changer", provider: "elevenlabs", model: "eleven_multilingual_sts_v2", costUsd: stsUsd, seconds: (Date.now() - started) / 1000, file: "test-C-voicechanger.mp4", note: "billed 1,000 characters per minute of audio; check the ElevenLabs usage page" });
 }
 
+/** One picture (GPT Image 2 medium) and the spoken line, for a new test. About $0.06. */
+async function prep(): Promise<void> {
+  const ctx = await spikeContext();
+  const size = { width: 1024, height: 1536 };
+  const usd = GPT_IMAGE_USD.medium;
+  const made = await guardedCall(ctx, "image", `picture-${Date.now()}`, usd + 0.01, async () => {
+    const result = await runQueue("openai/gpt-image-2", { prompt: input.characterPrompt, image_size: size, quality: "medium", num_images: 1, output_format: "png" });
+    const usage: Usage = { provider: "fal", model: "openai/gpt-image-2:medium", units: 1, unitType: "images", costUsd: usd };
+    const url = ((result.body.images as Array<{ url?: string }> | undefined) ?? [])[0]?.url;
+    if (!url) throw new BilledFailureError("fal returned no image", usage);
+    return { data: { buffer: await download(url), result }, usage };
+  });
+  const file = `picture-${runId}.png`;
+  writeFileSync(join(OUT, file), made.buffer);
+  record({ call: "GPT Image 2 medium", provider: "fal", model: "openai/gpt-image-2:medium", costUsd: usd, seconds: made.result.seconds, requestId: made.result.requestId, file });
+
+  if (existsSync(join(OUT, "voice-line.mp3"))) return;
+  const { settings: voice } = await getVoiceSettings();
+  const tts = new ElevenLabsTtsProvider();
+  const request = { text: input.line, language: input.language, voiceId: input.voiceId, config: voice };
+  const started = Date.now();
+  const speech = await guardedCall(ctx, "tts", "voice-line", tts.estimateUsd(request) + 0.005, async () => {
+    const result = await tts.synthesize(request);
+    return { data: result, usage: result.usage };
+  });
+  writeFileSync(join(OUT, "voice-line.mp3"), speech.audio);
+  record({ call: "ElevenLabs line", provider: "elevenlabs", model: speech.usage.model, costUsd: speech.usage.costUsd, seconds: (Date.now() - started) / 1000, file: "voice-line.mp3", note: `${(speech.durationMs / 1000).toFixed(1)} s of audio` });
+}
+
+/**
+ * ElevenLabs voice changer on the audio of a clip, put back on the clip as a new video.
+ * It keeps the source's timing and delivery and swaps the voice. Billed 1,000 characters per
+ * minute of audio. `audioFile` should be the clip's own audio at full quality.
+ */
+async function voiceChange(opts: { videoFile: string; audioFile: string; voiceId: string; label: string; outFile: string; seconds: number; stability?: number; removeNoise?: boolean }): Promise<void> {
+  const ctx = await spikeContext();
+  const { settings: voice } = await getVoiceSettings();
+  const credits = Math.round((opts.seconds * 1000) / 60);
+  const usd = Number(((credits / 1000) * voice.usdPer1kCredits).toFixed(4));
+  const started = Date.now();
+  const audio = await guardedCall(ctx, "tts", `sts-${opts.label}-${Date.now()}`, usd + 0.01, async () => {
+    const form = new FormData();
+    form.append("audio", new Blob([readFileSync(join(OUT, opts.audioFile))], { type: "audio/wav" }), opts.audioFile);
+    form.append("model_id", "eleven_multilingual_sts_v2");
+    if (opts.removeNoise) form.append("remove_background_noise", "true");
+    if (opts.stability !== undefined) form.append("voice_settings", JSON.stringify({ stability: opts.stability, similarity_boost: 0.75 }));
+    const response = await fetch(`https://api.elevenlabs.io/v1/voice-changer/${encodeURIComponent(opts.voiceId)}?output_format=mp3_44100_128`, {
+      method: "POST",
+      headers: { "xi-api-key": env.ELEVENLABS_API_KEY },
+      body: form,
+    });
+    if (!response.ok) throw new Error(`elevenlabs voice changer ${response.status}: ${(await response.text()).slice(0, 300)}`);
+    const usage: Usage = { provider: "elevenlabs", model: `eleven_multilingual_sts_v2:${opts.voiceId}`, units: credits, unitType: "characters", costUsd: usd };
+    return { data: Buffer.from(await response.arrayBuffer()), usage };
+  });
+  const mp3 = opts.outFile.replace(/\.mp4$/, ".mp3");
+  writeFileSync(join(OUT, mp3), audio);
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-i", join(OUT, opts.videoFile), "-i", join(OUT, mp3), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-shortest", join(OUT, opts.outFile)]);
+  record({ call: `Voice changer ${opts.label}`, provider: "elevenlabs", model: "eleven_multilingual_sts_v2", costUsd: usd, seconds: (Date.now() - started) / 1000, file: opts.outFile, note: `voice ${opts.voiceId}${opts.stability !== undefined ? `, stability ${opts.stability}` : ""}${opts.removeNoise ? ", noise removed" : ""}` });
+}
+
+/** Round 1: the voice changer again on the first clip, with the clip's full quality audio. About $0.05. */
+async function round1(): Promise<void> {
+  const base = { videoFile: "clip.mp4", audioFile: "clip-audio-hq.wav", seconds: 5.04, removeNoise: true };
+  await voiceChange({ ...base, voiceId: input.voiceId, label: "F-same-voice", outFile: "test-F-hq-nara.mp4" });
+  await voiceChange({ ...base, voiceId: input.voiceId, label: "G-lower-stability", outFile: "test-G-hq-nara-stability03.mp4", stability: 0.3 });
+  await voiceChange({ ...base, voiceId: "2KPPJrKH5OCdxifqqdZe", label: "H-reza", outFile: "test-H-hq-reza.mp4" });
+}
+
 try {
   const [phase, argument] = process.argv.slice(2);
   if (phase === "check") await check();
   else if (phase === "pictures") await pictures();
   else if (phase === "clip" && argument) await clip(argument);
   else if (phase === "fix") await fix();
+  else if (phase === "prep") await prep();
+  else if (phase === "round1") await round1();
+  else if (phase === "brandvoice") {
+    const seconds = (24 * (input.clipSeconds ?? 5) + 1) / 24;
+    await voiceChange({ videoFile: "clip.mp4", audioFile: "clip-audio-hq.wav", voiceId: input.voiceId, label: "brand", outFile: "clip-voice-changed.mp4", seconds, removeNoise: true });
+  }
   else throw new Error("usage: spike-4a.ts check | pictures | clip <picture file in .spike/out>");
   if (phase !== "check") {
     const ctx = await spikeContext();

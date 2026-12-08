@@ -299,6 +299,20 @@ Seedance's own audio, which keeps Seedance's timing and pauses. Files `test-C…
 `video_url` and `audio_url` and return `video`. Kling lipsync was not tried: it needs at least
 720 px video.
 
+**Owner's verdict on the voice follow-up:** C (voice changer) looks the most natural because
+Seedance's own lip timing is kept, and it is the cheapest, but the sound still felt robotic.
+The voice changer keeps Seedance's delivery, so a stop-start performance stays stop-start.
+One cause was ours: the audio fed to it was a 16 kHz mono extract, and the prompt asked for
+"deliberate pauses". **Round 1** reran it on the clip's own 44.1 kHz audio with background
+noise removal: `test-F` (same voice), `test-G` (stability 0.3), `test-H` (a library voice),
+$0.05 in all. **English test:** the brand speaks English, and the robotic voice was Seedance
+speaking Indonesian, so a second test used a new picture, an English line and a 10 s clip
+(`SPIKE_NAME=brand`, its own project in the ledger): picture $0.042, reference line $0.022,
+Seedance 10 s $1.130, voice changer $0.033. Seedance's English speech came back as five
+phrases with 0.2-0.6 s gaps and one long beat before the last phrase, a far more natural
+pattern than the Indonesian clip's three chunks with 0.8 s gaps. The voice changer is
+billed about 1,000 characters per minute of audio, which matched the estimate.
+
 **Still to judge by the owner, because it needs eyes and ears:** the picture model, the PS2 look
 (the clip's room looks softer and more modern than a PS2 game), lip-sync in Indonesian, and
 whether the voice matches the ElevenLabs line.
