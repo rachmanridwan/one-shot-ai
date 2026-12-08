@@ -18,6 +18,11 @@ export const sessionQuery = {
   staleTime: 30_000,
 };
 
+export const usersQuery = {
+  queryKey: ["users"] as const,
+  queryFn: () => api.listUsers(),
+};
+
 export const projectsQuery = {
   queryKey: ["projects"] as const,
   queryFn: () => api.listProjects(),

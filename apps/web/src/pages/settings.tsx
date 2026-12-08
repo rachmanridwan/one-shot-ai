@@ -20,6 +20,7 @@ import { CostAccuracyCard } from "@/components/cost-accuracy";
 import { Badge } from "@/components/ui/feedback";
 import { Input, Label } from "@/components/ui/field";
 import { api } from "@/lib/api";
+import { sessionQuery } from "@/lib/query";
 
 /**
  * Settings.
@@ -29,17 +30,29 @@ import { api } from "@/lib/api";
  * the browser. The screen only learns whether a key is set.
  */
 export function SettingsPage() {
+  const { data: session } = useQuery(sessionQuery);
+  const isOwner = session?.user?.role === "owner";
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Settings"
         description="Choose who writes, speaks and draws, and tell the app what each costs so the budget guard can protect you. Only API keys stay in .env."
       />
-      <LlmCard />
-      <VoiceCard />
-      <PicturesCard />
-      <BudgetCard />
-      <CostAccuracyCard />
+      {!isOwner ? (
+        <p className="rounded-md border border-border/60 bg-muted px-3 py-2.5 text-xs text-secondary-foreground">
+          These settings are shared by everyone on this install and only the owner can change
+          them. You can see what is currently in use.
+        </p>
+      ) : null}
+      {/* A disabled fieldset turns off every input and button inside it. */}
+      <fieldset disabled={!isOwner} className="min-w-0 space-y-6">
+        <LlmCard />
+        <VoiceCard />
+        <PicturesCard />
+        <BudgetCard />
+      </fieldset>
+      {isOwner ? <CostAccuracyCard /> : null}
     </div>
   );
 }

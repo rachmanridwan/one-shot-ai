@@ -12,10 +12,12 @@ import { queryClient, sessionQuery } from "@/lib/query";
 import { DashboardPage } from "@/pages/dashboard";
 import { DiagnosticsPage } from "@/pages/diagnostics";
 import { LoginPage } from "@/pages/login";
+import { InvitePage } from "@/pages/invite";
 import { NewProjectPage } from "@/pages/new-project";
 import { PreviewPage } from "@/pages/preview";
 import { ProjectPage } from "@/pages/project";
 import { SettingsPage } from "@/pages/settings";
+import { UsersPage } from "@/pages/users";
 
 export interface RouterContext {
   queryClient: QueryClient;
@@ -37,6 +39,22 @@ const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/login",
   component: LoginPage,
+  beforeLoad: async ({ context }) => {
+    const session = await context.queryClient.ensureQueryData(sessionQuery);
+    if (session.authenticated) {
+      throw redirect({ to: "/" });
+    }
+  },
+});
+
+/** Public: the link is the credential. Someone already signed in goes to the app. */
+const inviteRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/invite/$token",
+  component: function InviteRouteComponent() {
+    const { token } = inviteRoute.useParams();
+    return <InvitePage token={token} />;
+  },
   beforeLoad: async ({ context }) => {
     const session = await context.queryClient.ensureQueryData(sessionQuery);
     if (session.authenticated) {
@@ -84,12 +102,32 @@ const diagnosticsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/diagnostics",
   component: DiagnosticsPage,
+  // Infrastructure checks are owner only on the server too.
+  beforeLoad: async ({ context }) => {
+    const session = await context.queryClient.ensureQueryData(sessionQuery);
+    if (session.user?.role !== "owner") {
+      throw redirect({ to: "/" });
+    }
+  },
 });
 
 const settingsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/settings",
   component: SettingsPage,
+});
+
+const usersRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/users",
+  component: UsersPage,
+  // Members have no Users page: send them home instead of showing a failing screen.
+  beforeLoad: async ({ context }) => {
+    const session = await context.queryClient.ensureQueryData(sessionQuery);
+    if (session.user?.role !== "owner") {
+      throw redirect({ to: "/" });
+    }
+  },
 });
 
 const previewRoute = createRoute({
@@ -100,6 +138,7 @@ const previewRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   loginRoute,
+  inviteRoute,
   appRoute.addChildren([
     indexRoute,
     newProjectRoute,
@@ -107,6 +146,7 @@ const routeTree = rootRoute.addChildren([
     diagnosticsRoute,
     previewRoute,
     settingsRoute,
+    usersRoute,
   ]),
 ]);
 

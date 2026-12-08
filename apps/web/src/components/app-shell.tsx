@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   CircleHelp,
@@ -9,18 +9,26 @@ import {
   Plus,
   Search,
   Settings,
+  Users,
 } from "lucide-react";
 import type * as React from "react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { sessionQuery } from "@/lib/query";
 import { cn } from "@/lib/utils";
 
-type PagePath = "/" | "/projects/new" | "/preview" | "/settings" | "/diagnostics";
+type PagePath = "/" | "/projects/new" | "/preview" | "/settings" | "/diagnostics" | "/users";
 
 const NAV_GROUPS: ReadonlyArray<{
   label: string;
-  items: ReadonlyArray<{ to: PagePath; label: string; icon: typeof FolderKanban }>;
+  items: ReadonlyArray<{
+    to: PagePath;
+    label: string;
+    icon: typeof FolderKanban;
+    /** Hidden from members. */
+    ownerOnly?: boolean;
+  }>;
 }> = [
   {
     label: "Studio",
@@ -33,18 +41,20 @@ const NAV_GROUPS: ReadonlyArray<{
     label: "System",
     items: [
       { to: "/settings", label: "Settings", icon: Settings },
-      { to: "/diagnostics", label: "Diagnostics", icon: Activity },
+      { to: "/users", label: "Users", icon: Users, ownerOnly: true },
+      { to: "/diagnostics", label: "Diagnostics", icon: Activity, ownerOnly: true },
     ],
   },
 ];
 
 /** Everything the page search can jump to. */
-const SEARCH_PAGES: ReadonlyArray<{ to: PagePath; label: string }> = [
+const SEARCH_PAGES: ReadonlyArray<{ to: PagePath; label: string; ownerOnly?: boolean }> = [
   { to: "/", label: "Projects" },
   { to: "/projects/new", label: "New project" },
   { to: "/preview", label: "Preview" },
   { to: "/settings", label: "Settings" },
-  { to: "/diagnostics", label: "Diagnostics" },
+  { to: "/users", label: "Users", ownerOnly: true },
+  { to: "/diagnostics", label: "Diagnostics", ownerOnly: true },
 ];
 
 function crumbFor(pathname: string): string {
@@ -53,6 +63,7 @@ function crumbFor(pathname: string): string {
   if (pathname.startsWith("/preview")) return "Preview";
   if (pathname.startsWith("/settings")) return "Settings";
   if (pathname.startsWith("/diagnostics")) return "Diagnostics";
+  if (pathname.startsWith("/users")) return "Users";
   return "Projects";
 }
 
@@ -64,6 +75,16 @@ function isActive(to: PagePath, pathname: string): boolean {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const queryClient = useQueryClient();
+  const { data: session } = useQuery(sessionQuery);
+  const user = session?.user ?? null;
+  const isOwner = user?.role === "owner";
+  const initials =
+    (user?.name ?? "")
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase())
+      .join("") || "?";
 
   const logout = useMutation({
     mutationFn: () => api.logout(),
@@ -98,7 +119,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {NAV_GROUPS.map((group, index) => (
             <nav key={group.label} className={cn(index > 0 && "mt-4")}>
               <p className="eyebrow mx-2 mb-1.5 mt-2">{group.label}</p>
-              {group.items.map((item) => (
+              {group.items
+                .filter((item) => isOwner || !item.ownerOnly)
+                .map((item) => (
                 <Link
                   key={item.to}
                   to={item.to}
@@ -119,14 +142,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div className="flex items-center gap-2 border-t border-border px-3.5 py-2.5">
           <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-[11px] font-semibold text-primary">
-            CG
+            {initials}
           </span>
           <div className="min-w-0 flex-1">
             <strong className="block truncate text-[12.5px] font-medium">
-              Content Generator
+              {user?.name ?? "Signed in"}
             </strong>
-            <small className="block text-[11px] text-muted-foreground">
-              Single-user install
+            <small className="block truncate text-[11px] text-muted-foreground">
+              {user ? `${user.role} · ${user.email}` : ""}
             </small>
           </div>
           <button
@@ -142,7 +165,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex min-h-0 min-w-0 flex-col">
-        <TopBar pathname={pathname} />
+        <TopBar pathname={pathname} isOwner={isOwner} />
         <main className="min-w-0 flex-1 overflow-auto px-6 pb-8 pt-5">
           <div className="mx-auto max-w-[1200px]">{children}</div>
         </main>
@@ -151,7 +174,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function TopBar({ pathname }: { pathname: string }) {
+function TopBar({ pathname, isOwner }: { pathname: string; isOwner: boolean }) {
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -170,7 +193,9 @@ function TopBar({ pathname }: { pathname: string }) {
   }, []);
 
   const needle = query.trim().toLowerCase();
-  const results = SEARCH_PAGES.filter((page) => page.label.toLowerCase().includes(needle));
+  const results = SEARCH_PAGES.filter(
+    (page) => (isOwner || !page.ownerOnly) && page.label.toLowerCase().includes(needle),
+  );
 
   function go(to: PagePath) {
     setQuery("");
@@ -234,14 +259,16 @@ function TopBar({ pathname }: { pathname: string }) {
         ) : null}
       </form>
 
-      <Link
-        to="/diagnostics"
-        title="Diagnostics"
-        aria-label="Help"
-        className="inline-grid size-[30px] place-items-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
-      >
-        <CircleHelp className="size-[17px]" />
-      </Link>
+      {isOwner ? (
+        <Link
+          to="/diagnostics"
+          title="Diagnostics"
+          aria-label="Help"
+          className="inline-grid size-[30px] place-items-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+        >
+          <CircleHelp className="size-[17px]" />
+        </Link>
+      ) : null}
     </header>
   );
 }

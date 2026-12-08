@@ -1,15 +1,19 @@
 import type {
+  AcceptInviteInput,
   BudgetSettings,
   CostAccuracyResponse,
   CostEstimate,
   BudgetSettingsResponse,
+  CreateInviteResponse,
   CreateProjectInput,
   ImageSettings,
   ImageSettingsResponse,
+  InviteInfo,
   Job,
   JobType,
   ListJobsResponse,
   ListProjectsResponse,
+  ListUsersResponse,
   LlmSettings,
   LlmSettingsResponse,
   LlmTask,
@@ -21,6 +25,8 @@ import type {
   UpdatePackagingInput,
   UpdateProjectInput,
   UpdateSceneInput,
+  UpdateUserInput,
+  UserRole,
   VideoProps,
   VoiceListResponse,
   VoiceModelOption,
@@ -36,6 +42,8 @@ export class ApiError extends Error {
     readonly status: number,
     message: string,
     readonly detail?: unknown,
+    /** The server's short error code, such as "confirm" or "email_taken". */
+    readonly code?: string,
   ) {
     super(message);
     this.name = "ApiError";
@@ -54,12 +62,22 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as
-      | { error?: string; detail?: unknown }
+      | { error?: string; message?: string; detail?: unknown }
       | null;
+
+    // A session that ended (or a disabled account) sends everyone back to the
+    // sign-in page, except on the auth calls themselves, which handle their own 401.
+    const onAuthPage = window.location.pathname.startsWith("/login") ||
+      window.location.pathname.startsWith("/invite");
+    if (response.status === 401 && !path.startsWith("/api/auth/") && !onAuthPage) {
+      window.location.assign("/login");
+    }
+
     throw new ApiError(
       response.status,
-      body?.error ?? `request failed (${response.status})`,
+      body?.message ?? body?.error ?? `request failed (${response.status})`,
       body?.detail,
+      body?.error,
     );
   }
 
@@ -69,10 +87,33 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   session: () => request<Session>("/api/auth/session"),
 
-  login: (password: string) =>
+  login: (email: string, password: string) =>
     request<Session>("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ password }),
+      body: JSON.stringify({ email, password }),
+    }),
+
+  inviteInfo: (token: string) =>
+    request<InviteInfo>(`/api/auth/invite/${encodeURIComponent(token)}`),
+
+  acceptInvite: (token: string, input: AcceptInviteInput) =>
+    request<Session>(`/api/auth/invite/${encodeURIComponent(token)}/accept`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+
+  listUsers: () => request<ListUsersResponse>("/api/users"),
+  createInvite: (role: UserRole) =>
+    request<CreateInviteResponse>("/api/users/invites", {
+      method: "POST",
+      body: JSON.stringify({ role }),
+    }),
+  revokeInvite: (id: string) =>
+    request<{ ok: boolean }>(`/api/users/invites/${id}`, { method: "DELETE" }),
+  updateUser: (id: string, patch: UpdateUserInput) =>
+    request<{ ok: boolean }>(`/api/users/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
     }),
 
   logout: () => request<{ ok: boolean }>("/api/auth/logout", { method: "POST" }),
