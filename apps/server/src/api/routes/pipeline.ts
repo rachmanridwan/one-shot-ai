@@ -7,8 +7,8 @@ import {
 import { and, eq } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { db } from "../../db/client";
-import { angles, hooks, packaging, projects, scenes } from "../../db/schema";
-import { advanceStep, loadWorkspace, setStaleFlags } from "../../data/workspace";
+import { angles, hooks, packaging, scenes } from "../../db/schema";
+import { loadWorkspace, markInProgress, setStaleFlags } from "../../data/workspace";
 import { enqueuePaidJob } from "../paid";
 
 /**
@@ -75,7 +75,7 @@ pipelineRoutes.post("/:id/angles/:angleId/select", async (c) => {
   // silently keeping hooks written for a different promise.
   await db.delete(hooks).where(eq(hooks.projectId, projectId));
   await setStaleFlags(projectId, ["review", "packaging"], "add");
-  await advanceStep(projectId, 3);
+  await markInProgress(projectId);
 
   const workspace = await loadWorkspace(projectId);
   return c.json(workspace);
@@ -95,7 +95,7 @@ pipelineRoutes.post("/:id/hooks/:hookId/select", async (c) => {
 
   if (!selected) return c.json({ error: "hook not found" }, 404);
 
-  await advanceStep(projectId, 4);
+  await markInProgress(projectId);
 
   const workspace = await loadWorkspace(projectId);
   return c.json(workspace);
@@ -171,18 +171,4 @@ pipelineRoutes.patch("/:id/packaging", async (c) => {
 
   const workspace = await loadWorkspace(projectId);
   return c.json({ workspace });
-});
-
-// --- Convenience ----------------------------------------------------------
-
-/** Restarts a project at step 1 without deleting it. */
-pipelineRoutes.post("/:id/reset-step", async (c) => {
-  const projectId = c.req.param("id");
-  const [row] = await db
-    .update(projects)
-    .set({ currentStep: 1, staleFlags: [], updatedAt: new Date() })
-    .where(eq(projects.id, projectId))
-    .returning();
-  if (!row) return c.json({ error: "not found" }, 404);
-  return c.json({ ok: true });
 });

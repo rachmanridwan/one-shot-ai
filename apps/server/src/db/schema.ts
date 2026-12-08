@@ -106,7 +106,6 @@ export const projects = pgTable(
     aspectRatio: text("aspect_ratio").$type<AspectRatio>().notNull(),
     language: text("language").$type<Language>().notNull().default("id"),
     mode: text("mode").$type<ProjectMode>().notNull().default("guided"),
-    currentStep: integer("current_step").notNull().default(1),
     /**
      * Who owns this project. Nullable in the database only so the migration can add
      * the column to existing rows; `ensureOwner()` fills it at startup and every

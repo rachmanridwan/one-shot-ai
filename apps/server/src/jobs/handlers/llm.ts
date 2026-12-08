@@ -22,7 +22,7 @@ import {
   scenes,
 } from "../../db/schema";
 import {
-  advanceStep,
+  markInProgress,
   loadPipelineContext,
   setStaleFlags,
 } from "../../data/workspace";
@@ -243,7 +243,7 @@ export const llmHandler: JobHandler = async ({
 
       // A new script invalidates the review and the packaging derived from it.
       await setStaleFlags(projectId, ["review", "packaging"], "add");
-      await advanceStep(projectId, 4);
+      await markInProgress(projectId);
       break;
     }
 
@@ -264,7 +264,7 @@ export const llmHandler: JobHandler = async ({
         .returning();
       items = row ? 1 : 0;
       await setStaleFlags(projectId, ["review"], "remove");
-      await advanceStep(projectId, 5);
+      await markInProgress(projectId);
       break;
     }
 
@@ -293,7 +293,7 @@ export const llmHandler: JobHandler = async ({
         .returning();
       items = row ? 1 : 0;
       await setStaleFlags(projectId, ["packaging"], "remove");
-      await advanceStep(projectId, 6);
+      await markInProgress(projectId);
       break;
     }
   }

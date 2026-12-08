@@ -74,7 +74,6 @@ projectRoutes.post("/", async (c) => {
       aspectRatio: input.aspectRatio ?? spec.defaultAspectRatio,
       language: input.language ?? "id",
       mode: input.mode ?? defaultModeFor(input.durationFormat),
-      currentStep: 1,
       status: "draft",
     })
     .returning();

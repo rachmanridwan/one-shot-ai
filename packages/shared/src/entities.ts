@@ -45,7 +45,6 @@ export const projectSchema = z.object({
   language: z.enum(LANGUAGES).default("id"),
   mode: z.enum(PROJECT_MODES).default("guided"),
   /** 1–11, mirrors the stepper. */
-  currentStep: z.number().int().min(1).max(11).default(1),
   presetId: z.string().nullable().default(null),
   /** Narrator chosen for this project; null = the default voice. */
   voiceId: z.string().nullable().default(null),

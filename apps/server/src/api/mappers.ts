@@ -33,7 +33,6 @@ export function toWireProject(row: ProjectRow): Project {
     aspectRatio: row.aspectRatio,
     language: row.language,
     mode: row.mode,
-    currentStep: row.currentStep,
     presetId: row.presetId,
     voiceId: row.voiceId,
     voiceName: row.voiceName,

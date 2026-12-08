@@ -142,19 +142,15 @@ export async function loadPipelineContext(
 }
 
 /**
- * Moves the stepper forward, never backward.
+ * Marks a project as in progress and touches its update time.
  *
- * Re-generating step 4 must not reset a project that has already reached step 6,
- * so progress is monotonic and only selection routes set a step explicitly.
+ * Progress itself is never stored: the stepper reads it from what exists (see
+ * `computeProjectProgress`), so there is no counter to keep in step.
  */
-export async function advanceStep(projectId: string, step: number): Promise<void> {
+export async function markInProgress(projectId: string): Promise<void> {
   await db
     .update(projects)
-    .set({
-      currentStep: sql`greatest(${projects.currentStep}, ${step})`,
-      status: "in_progress",
-      updatedAt: new Date(),
-    })
+    .set({ status: "in_progress", updatedAt: new Date() })
     .where(eq(projects.id, projectId));
 }
 

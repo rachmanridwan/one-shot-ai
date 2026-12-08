@@ -97,8 +97,8 @@ export type UpdateUserInput = z.infer<typeof updateUserInputSchema>;
 
 /**
  * A project as shown in the list. `progress` is computed from what exists (see
- * `computeProjectProgress`), the same as the workspace stepper, and NOT from the
- * stored `currentStep` counter, which the media steps never advance.
+ * `computeProjectProgress`), the same as the workspace stepper. (A stored step counter
+ * used to exist; the media steps never advanced it, so it was removed.)
  */
 export const projectListItemSchema = projectSchema.extend({
   progress: z.object({
