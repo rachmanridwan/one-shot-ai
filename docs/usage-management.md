@@ -2,7 +2,10 @@
 
 Written 2026-12-04, from a long design discussion. **Status: step A built on 2026-12-08**
 (sections 3 and 5, step A: the per-job cap, the per-video confirmation, the monthly limits,
-prices on buttons and the Spend page). Step B is still a proposal. Section 1 describes the old
+prices on buttons and the Spend page). **Step B was built in part on 2026-12-08:** the pre-flight
+check, Spend page warnings, the cost history per project and the one-click price correction.
+The automatic comparison with each vendor, the savings hints and the 80% and quota-reset alerts
+are still proposals. Section 1 describes the old
 per-video budget that step A replaced. Related plan: `docs/ROADMAP.md` (Phase 1b).
 
 ## 1. What the $0.50 per-video budget is today

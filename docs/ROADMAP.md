@@ -57,7 +57,7 @@ is an estimate.
 | M3 | Leftovers: drop current_step, stale Diagnostics list, mobile nav | none | 0.3 | **done 2026-12-08** |
 | M4 | Style choices as data (this is Phase 2) | M1 | 2–3 | **done 2026-12-08** (44 starter choices; the Emoji caption style was left out) |
 | M5 | User workflows (this is Phase 3) | M4 | 1–2 | **done 2026-12-08** (clips workflows can be stored but not yet attached) |
-| M6 | Usage management step B | M2 | 1 | approved |
+| M6 | Usage management step B | M2 | 1 | **done 2026-12-08** (the parts that can be built without reading vendor invoices; see 1b.6) |
 | M7 | Spike (this is Phase 4a): PS2 look, one Indonesian dialogue line, GPT Image 2 vs FLUX, one Seedance clip (~$1.50) | M2 | 0.5 | approved; **stops for the owner's verdict** |
 | M8 | Generated-clips pipeline (this is Phase 4b) | M5, M7 | 3–5 | only after the owner says go |
 
@@ -175,8 +175,17 @@ limits that stop bugs without stopping people, plus a Spend page.
 - [x] **1b.5 Spend page (step A).** This month against the limit, spend by provider, biggest
       projects, about how many videos are left, and for the owner the live ElevenLabs quota
       and the fal balance. The fal balance appears once `FAL_BILLING_KEY` is set.
-- [ ] **1b.6 Step B.** Pre-flight check, automatic price comparison and one-click
-      correction, savings hints, per-project cost history, alerts.
+- [x] **1b.6 Step B (partly).**
+      **Built:** a pre-flight check (the confirm question also fires when ElevenLabs has fewer
+      characters left than a voice job needs, or the fal balance is below a picture job's
+      price, and "do not ask again" never silences it); Spend page warnings when a provider
+      account cannot cover a typical video of yours; a cost history per project on its
+      overview (one line per job, from the ledger); and an Apply button in Cost accuracy that
+      scales the price in Settings by the factor you found (only for the model currently set,
+      and only costs recorded from then on use it).
+      **Not built:** an automatic comparison with each vendor (no read-only usage endpoint is
+      wired in, so the provider total is still typed in), savings hints at the moment of
+      spending, and alerts for 80% of the monthly limit or an approaching quota reset.
 - [x] **1b.7 Tests.** `spend:selftest` rewritten (65 checks): quote cap, monthly limits per
       person and install under concurrency, saved limits, the alert never refusing, the route
       answers (409 confirm, 409 monthly_limit, quote stored on the job), and that the quote

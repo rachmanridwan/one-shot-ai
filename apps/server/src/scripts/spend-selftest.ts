@@ -627,6 +627,30 @@ async function main(): Promise<void> {
       const spendBody = (await spendRes.json()) as { month: { userLimitUsd: number; installLimitUsd: number | null }; live: unknown };
       check("a member can read their own spend", spendRes.status === 200 && typeof spendBody.month.userLimitUsd === "number");
       check("a member does not see the install total or the provider balances", spendBody.month.installLimitUsd === null && spendBody.live === null);
+
+      // Cost history of one project: one line per job, from the ledger.
+      const historyJobs = await db.execute<{ id: string }>(sql`
+        insert into jobs (type, project_id, user_id)
+        values ('tts', ${routeProject}, ${routeUser}),
+               ('image', ${routeProject}, ${routeUser})
+        returning id
+      `);
+      const [jobA, jobB] = historyJobs.rows.map((row) => row.id);
+      await db.execute(sql`
+        insert into usage_logs (job_id, project_id, user_id, provider, model, units, unit_type, cost_usd, created_at)
+        values (${jobA}, ${routeProject}, ${routeUser}, 'elevenlabs', 'm', 100, 'characters', 0.04, now() - interval '2 hours'),
+               (${jobA}, ${routeProject}, ${routeUser}, 'elevenlabs', 'm', 50, 'characters', 0.02, now() - interval '2 hours'),
+               (${jobB}, ${routeProject}, ${routeUser}, 'fal', 'f', 2, 'megapixels', 0.15, now() - interval '1 hour'),
+               (null, ${routeProject}, ${routeUser}, 'fal', 'f', 1, 'megapixels', 0.01, now())
+      `);
+      const historyRes = await app.request(`/api/projects/${routeProject}/cost-history`, { headers: { cookie } });
+      const history = (await historyRes.json()) as { totalUsd: number; entries: Array<{ jobId: string | null; type: string | null; calls: number; costUsd: number; providers: string[] }> };
+      check("the cost history groups spend by job, newest first", historyRes.status === 200 && history.entries.length === 3 && history.entries[0]?.jobId === jobB && history.entries[1]?.jobId === jobA);
+      check("... with calls, providers and cost per job", history.entries[1]?.calls === 2 && Math.abs((history.entries[1]?.costUsd ?? 0) - 0.06) < 1e-9 && history.entries[1]?.type === "tts" && history.entries[1]?.providers.join() === "elevenlabs");
+      check("... spend whose job is gone is listed last", history.entries[2]?.jobId === null);
+      check("... and the total equals the ledger", Math.abs(history.totalUsd - 0.22) < 1e-9, String(history.totalUsd));
+      const otherCookie = `cg_session=${issueSession(await makeUser("history-other")).token}`;
+      check("another person cannot read it (404)", (await app.request(`/api/projects/${routeProject}/cost-history`, { headers: { cookie: otherCookie } })).status === 404);
     } finally {
       await setLimits({});
       await dropProject(routeProject);

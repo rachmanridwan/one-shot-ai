@@ -33,7 +33,7 @@ import { api, ApiError } from "@/lib/api";
 import { workflowsQuery } from "@/lib/query";
 import { fieldClass } from "@/components/ui/field";
 import { PHASES, STEPS, TOTAL_STEPS, stepsForPhase } from "@/lib/steps";
-import { cn, relativeTime } from "@/lib/utils";
+import { cn, formatUsd, relativeTime } from "@/lib/utils";
 
 /** The furthest step the app can actually run today. */
 const IMPLEMENTED_THROUGH = 11;
@@ -348,6 +348,8 @@ function OverviewPanel({ workspace }: { workspace: Workspace }) {
 
       <WorkflowCard workspace={workspace} />
 
+      <CostHistoryCard projectId={workspace.project.id} />
+
       <Card>
         <CardHeader>
           <CardTitle>Progress</CardTitle>
@@ -362,6 +364,52 @@ function OverviewPanel({ workspace }: { workspace: Workspace }) {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+/** What this video has actually cost so far, one line per job, from the usage ledger. */
+function CostHistoryCard({ projectId }: { projectId: string }) {
+  const history = useQuery({
+    queryKey: ["cost-history", projectId],
+    queryFn: () => api.costHistory(projectId),
+  });
+  const entries = history.data?.entries ?? [];
+  const jobLabel = (type: string | null) =>
+    ({ llm: "Writing", tts: "Voice", image: "Pictures", music: "Music", motion: "Motion" })[type ?? ""] ?? (type ?? "Earlier job");
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>What this has cost</CardTitle>
+      </CardHeader>
+      <CardContent className="px-4 py-1.5">
+        {history.isPending ? (
+          <p className="py-2 text-xs text-muted-foreground">Loading…</p>
+        ) : entries.length === 0 ? (
+          <p className="py-2 text-xs text-muted-foreground">Nothing spent yet.</p>
+        ) : (
+          <>
+            {entries.map((entry) => (
+              <div
+                key={entry.jobId ?? "no-job"}
+                className="flex items-baseline gap-3 border-b border-border/60 py-[7px] text-xs"
+              >
+                <span className="w-24 shrink-0 font-medium">{jobLabel(entry.type)}</span>
+                <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                  {entry.providers.join(", ")} · {entry.calls} {entry.calls === 1 ? "call" : "calls"} ·{" "}
+                  {relativeTime(entry.at)}
+                </span>
+                <span className="font-mono">{formatUsd(entry.costUsd)}</span>
+              </div>
+            ))}
+            <div className="flex items-baseline justify-between py-[7px] text-xs font-semibold">
+              <span>Total</span>
+              <span className="font-mono">{formatUsd(history.data?.totalUsd ?? 0)}</span>
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

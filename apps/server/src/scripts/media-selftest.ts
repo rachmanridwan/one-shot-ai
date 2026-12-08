@@ -7,6 +7,9 @@ import {
   STYLE_PAYLOAD_SCHEMAS,
   assignBeats,
   budgetSettingsSchema,
+  correctedPrice,
+  findBalanceShortfalls,
+  spendWarnings,
   computeProjectProgress,
   criteriaFor,
   criterionLabel,
@@ -303,6 +306,43 @@ check("every writing task gets the workflow", (["angles", "hooks", "script", "re
 check("the user message and schema are unchanged by a workflow", guided.prompt === plain.prompt && JSON.stringify(guided.jsonSchema) === JSON.stringify(plain.jsonSchema));
 check("a longer method makes the call longer, so the price estimate rises", guided.system.length > plain.system.length + wf.instructions.length);
 check("the preamble names the workflow and wraps the text", workflowPreamble(wf).includes("<workflow>\n" + wf.instructions + "\n</workflow>"));
+
+// --- Balance warnings and price correction ---------------------------------------
+
+const quotaOk = (left: number) => ({ status: "ok" as const, data: { usedCharacters: 0, limitCharacters: left, remainingCharacters: left, tier: "starter", resetsAt: null } });
+const falOk = (balanceUsd: number) => ({ status: "ok" as const, data: { balanceUsd, currency: "USD" } });
+const notSetUp = { status: "not_configured" as const };
+
+const shortVoice = findBalanceShortfalls({ type: "tts", voiceCredits: 900.2, quoteUsd: 0.2, elevenlabs: quotaOk(500), fal: null });
+check("voice that needs more characters than are left is flagged with both numbers", shortVoice.length === 1 && shortVoice[0]?.code === "elevenlabs_characters" && shortVoice[0].needed === 901 && shortVoice[0].available === 500 && shortVoice[0].message.includes("500") && shortVoice[0].message.includes("901"));
+check("voice that fits is not flagged", findBalanceShortfalls({ type: "tts", voiceCredits: 400, quoteUsd: 0.2, elevenlabs: quotaOk(500), fal: null }).length === 0);
+check("an unconfigured or unreadable provider gives no warning", findBalanceShortfalls({ type: "tts", voiceCredits: 9999, quoteUsd: 0.2, elevenlabs: notSetUp, fal: null }).length === 0 && findBalanceShortfalls({ type: "tts", voiceCredits: 9999, quoteUsd: 0.2, elevenlabs: { status: "error", message: "x" }, fal: null }).length === 0);
+check("free work (price 0) is never flagged", findBalanceShortfalls({ type: "tts", voiceCredits: 9999, quoteUsd: 0, elevenlabs: quotaOk(1), fal: null }).length === 0);
+const shortPics = findBalanceShortfalls({ type: "image", voiceCredits: 0, quoteUsd: 0.45, elevenlabs: null, fal: falOk(0.3) });
+check("pictures dearer than the fal balance are flagged", shortPics.length === 1 && shortPics[0]?.code === "fal_balance" && shortPics[0].message.includes("$0.30") && shortPics[0].message.includes("$0.45"));
+check("pictures within the fal balance are not flagged", findBalanceShortfalls({ type: "image", voiceCredits: 0, quoteUsd: 0.45, elevenlabs: null, fal: falOk(5) }).length === 0);
+check("other job types are never checked", findBalanceShortfalls({ type: "music", voiceCredits: 0, quoteUsd: 5, elevenlabs: quotaOk(0), fal: falOk(0) }).length === 0);
+
+check("the Spend page warns when voice cannot cover a typical video", spendWarnings({ elevenlabs: quotaOk(1000), fal: null, averageVideoCredits: 2500, averageVideoCostUsd: null }).length === 1);
+check("... and when fal cannot cover one", spendWarnings({ elevenlabs: null, fal: falOk(0.2), averageVideoCredits: null, averageVideoCostUsd: 0.4 }).length === 1);
+check("... but not with plenty left, or with no history to call typical", spendWarnings({ elevenlabs: quotaOk(9000), fal: falOk(5), averageVideoCredits: 2500, averageVideoCostUsd: 0.4 }).length === 0 && spendWarnings({ elevenlabs: quotaOk(1), fal: falOk(0), averageVideoCredits: null, averageVideoCostUsd: null }).length === 0);
+
+const prices = {
+  llm: { provider: "openai" as const, model: "gpt-x", inputUsdPer1M: 1, outputUsdPer1M: 4, maxOutputTokens: 1000, reasoningEffort: "" as const },
+  voice: { provider: "elevenlabs" as const, modelId: "eleven_flash_v2_5", usdPer1kCredits: 0.2, creditFactor: 0.5 },
+  images: { provider: "fal" as const, tier: "draft" as const, draftModel: "fal-ai/flux/schnell", finalModel: "fal-ai/flux/dev", draftUsdPerMegapixel: 0.003, finalUsdPerMegapixel: 0.025 },
+};
+const llmFix = correctedPrice({ capability: "llm", model: "gpt-x" }, 1.5, prices as never);
+check("a writing price correction scales the input and output prices", llmFix.ok && llmFix.section === "llm" && (llmFix.settings as { inputUsdPer1M: number }).inputUsdPer1M === 1.5 && (llmFix.settings as { outputUsdPer1M: number }).outputUsdPer1M === 6);
+const voiceFix = correctedPrice({ capability: "tts", model: "eleven_flash_v2_5" }, 0.5, prices as never);
+check("a voice correction scales the value of 1,000 credits", voiceFix.ok && voiceFix.section === "voice" && (voiceFix.settings as { usdPer1kCredits: number }).usdPer1kCredits === 0.1);
+const draftFix = correctedPrice({ capability: "image", model: "fal-ai/flux/schnell" }, 2, prices as never);
+const finalFix = correctedPrice({ capability: "image", model: "fal-ai/flux/dev" }, 2, prices as never);
+check("a picture correction changes only the tier whose model it is", draftFix.ok && (draftFix.settings as { draftUsdPerMegapixel: number; finalUsdPerMegapixel: number }).draftUsdPerMegapixel === 0.006 && (draftFix.settings as { finalUsdPerMegapixel: number }).finalUsdPerMegapixel === 0.025 && finalFix.ok && (finalFix.settings as { finalUsdPerMegapixel: number }).finalUsdPerMegapixel === 0.05);
+check("a row for a model that is no longer set cannot be applied", !correctedPrice({ capability: "llm", model: "old-model" }, 1.2, prices as never).ok && !correctedPrice({ capability: "image", model: "fal-ai/other" }, 1.2, prices as never).ok);
+check("a nonsense factor or unknown purchase is refused", !correctedPrice({ capability: "llm", model: "gpt-x" }, 0, prices as never).ok && !correctedPrice({ capability: "llm", model: "gpt-x" }, Number.NaN, prices as never).ok && !correctedPrice({ capability: "music", model: "m" }, 1.2, prices as never).ok);
+check("a correction past the allowed maximum is refused, not saved wrong", !correctedPrice({ capability: "tts", model: "eleven_flash_v2_5" }, 1000, prices as never).ok);
+check("a corrected price is rounded to six significant digits", (correctedPrice({ capability: "tts", model: "eleven_flash_v2_5" }, 1 / 3, prices as never) as { settings: { usdPer1kCredits: number } }).settings.usdPer1kCredits === 0.0666667);
 
 // --- Settings layer ------------------------------------------------------
 

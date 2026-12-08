@@ -1,7 +1,8 @@
-import type { SpendResponse } from "@cg/shared";
+import { spendWarnings, type SpendResponse } from "@cg/shared";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { currentUser } from "../../auth";
+import { getVoiceSettings } from "../../config";
 import { monthStatus } from "../../data/spendLimits";
 import { monthStartUtc } from "../../data/users";
 import { db } from "../../db/client";
@@ -55,6 +56,22 @@ spendRoutes.get("/", async (c) => {
       ? Math.floor(month.remainingUsd / averageVideoCostUsd)
       : null;
 
+  const live = isOwner
+    ? { elevenlabs: await fetchElevenLabsQuota(), fal: await fetchFalBalance() }
+    : null;
+
+  // How much narration a typical video of theirs speaks, for the "will voice run out" warning.
+  const chars = await db.execute<{ avg: number | null }>(sql`
+    select avg(total)::double precision as avg from (
+      select sum(length(s.narration)) as total
+      from scenes s join projects p on p.id = s.project_id
+      where p.owner_id = ${user.id}
+      group by p.id
+    ) t where total > 0
+  `);
+  const creditFactor = (await getVoiceSettings()).settings.creditFactor;
+  const averageChars = chars.rows[0]?.avg == null ? null : Number(chars.rows[0].avg);
+
   const body: SpendResponse = {
     month: {
       startsAt: month.startsAt.toISOString(),
@@ -69,9 +86,15 @@ spendRoutes.get("/", async (c) => {
     topProjects: topProjects.rows.map((row) => ({ id: row.id, topic: row.topic, spentUsd: Number(row.spent) })),
     averageVideoCostUsd,
     videosLeft,
-    live: isOwner
-      ? { elevenlabs: await fetchElevenLabsQuota(), fal: await fetchFalBalance() }
-      : null,
+    warnings: live
+      ? spendWarnings({
+          elevenlabs: live.elevenlabs,
+          fal: live.fal,
+          averageVideoCredits: averageChars === null ? null : averageChars * creditFactor,
+          averageVideoCostUsd,
+        })
+      : [],
+    live,
   };
   return c.json(body);
 });

@@ -108,6 +108,17 @@ export function SpendPage() {
         </Card>
       </div>
 
+      {data.warnings.length > 0 ? (
+        <div className="rounded-lg border border-warning/30 bg-warning-soft px-3.5 py-3 text-sm text-warning">
+          <p className="font-semibold">Worth a look before the next video</p>
+          <ul className="mt-1 grid gap-1 text-xs">
+            {data.warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       {data.live ? <ProviderBalances live={data.live} /> : null}
     </div>
   );

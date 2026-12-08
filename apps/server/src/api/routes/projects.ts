@@ -5,10 +5,11 @@ import {
   projectWorkflowInputSchema,
   updateProjectSchema,
   type Project,
+  type ProjectCostHistory,
   type ProjectListItem,
 } from "@cg/shared";
 import { FORMAT_SPECS, defaultModeFor } from "@cg/shared";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { currentUser } from "../../auth";
 import { estimateProduction } from "../../data/costEstimate";
@@ -159,6 +160,45 @@ projectRoutes.patch("/:id/workflow", async (c) => {
  * Expected and worst-case cost of producing this video, from the current price
  * settings and the media that already exists.
  */
+/**
+ * What this video has actually cost so far, one line per job, from the usage ledger.
+ */
+projectRoutes.get("/:id/cost-history", async (c) => {
+  const id = c.req.param("id");
+  const result = await db.execute<{
+    job_id: string | null;
+    type: string | null;
+    at: Date;
+    providers: string[];
+    calls: number;
+    cost: number;
+  }>(sql`
+    select u.job_id, j.type, min(u.created_at) as at,
+           array_agg(distinct u.provider) as providers,
+           count(*)::int as calls,
+           coalesce(sum(u.cost_usd), 0)::double precision as cost
+    from usage_logs u left join jobs j on j.id = u.job_id
+    where u.project_id = ${id}
+    group by u.job_id, j.type
+  `);
+  const entries = result.rows
+    .map((row) => ({
+      jobId: row.job_id,
+      type: row.type,
+      at: new Date(row.at).toISOString(),
+      providers: row.providers,
+      calls: Number(row.calls),
+      costUsd: Number(row.cost),
+    }))
+    // Newest job first; spend with no job (its job was deleted) goes last.
+    .sort((a, b) => (a.jobId === null ? 1 : 0) - (b.jobId === null ? 1 : 0) || b.at.localeCompare(a.at));
+  const body: ProjectCostHistory = {
+    totalUsd: entries.reduce((sum, entry) => sum + entry.costUsd, 0),
+    entries,
+  };
+  return c.json(body);
+});
+
 projectRoutes.get("/:id/cost-estimate", async (c) => {
   const id = c.req.param("id");
   const [row] = await db.select({ id: projects.id }).from(projects).where(eq(projects.id, id)).limit(1);

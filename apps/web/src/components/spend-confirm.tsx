@@ -9,6 +9,10 @@ export interface ConfirmDetail {
   projectSpentUsd: number;
   projectTotalAfterUsd: number;
   alertUsd: number;
+  /** True when this click takes the video past the alert; false when only a balance is short. */
+  pastAlert?: boolean;
+  /** Provider balances too low for this job, in the server's own words. */
+  warnings?: Array<{ message: string }>;
 }
 
 export interface ConfirmAnswer {
@@ -60,6 +64,10 @@ export function SpendConfirmProvider({ children }: { children: React.ReactNode }
     return () => window.removeEventListener("keydown", onKey);
   }, [pending, answer]);
 
+  // An older server answer has no pastAlert: treat it as the alert question.
+  const pastAlert = pending ? pending.detail.pastAlert !== false : false;
+  const warnings = pending?.detail.warnings ?? [];
+
   return (
     <SpendConfirmContext.Provider value={ask}>
       {children}
@@ -79,20 +87,37 @@ export function SpendConfirmProvider({ children }: { children: React.ReactNode }
             <h2 id="spend-confirm-title" className="text-base font-semibold">
               This will cost about {formatUsd(pending.detail.quoteUsd)}
             </h2>
-            <p className="mt-2 text-sm leading-normal text-secondary-foreground">
-              This video has used {formatUsd(pending.detail.projectSpentUsd)} so far. This takes it
-              to <strong>{formatUsd(pending.detail.projectTotalAfterUsd)}</strong>, past your{" "}
-              {formatUsd(pending.detail.alertUsd)} alert. Nothing is wrong; this is only a
-              check before spending.
-            </p>
-            <label className="mt-3 flex items-center gap-2 text-xs text-secondary-foreground">
-              <input
-                type="checkbox"
-                checked={dontAskAgain}
-                onChange={(event) => setDontAskAgain(event.target.checked)}
-              />
-              Do not ask again for this video
-            </label>
+            {pastAlert ? (
+              <p className="mt-2 text-sm leading-normal text-secondary-foreground">
+                This video has used {formatUsd(pending.detail.projectSpentUsd)} so far. This takes it
+                to <strong>{formatUsd(pending.detail.projectTotalAfterUsd)}</strong>, past your{" "}
+                {formatUsd(pending.detail.alertUsd)} alert. Nothing is wrong; this is only a
+                check before spending.
+              </p>
+            ) : null}
+            {warnings.length > 0 ? (
+              <div className="mt-3 rounded-md border border-warning/30 bg-warning-soft px-3 py-2.5 text-xs leading-normal text-warning">
+                <p className="font-semibold">Your provider account may not cover this</p>
+                <ul className="mt-1 grid gap-1">
+                  {warnings.map((warning) => (
+                    <li key={warning.message}>{warning.message}</li>
+                  ))}
+                </ul>
+                <p className="mt-1.5">
+                  If it runs out part way, the job fails and what was already made is kept. You can top up first, or continue.
+                </p>
+              </div>
+            ) : null}
+            {pastAlert ? (
+              <label className="mt-3 flex items-center gap-2 text-xs text-secondary-foreground">
+                <input
+                  type="checkbox"
+                  checked={dontAskAgain}
+                  onChange={(event) => setDontAskAgain(event.target.checked)}
+                />
+                Do not ask again for this video
+              </label>
+            ) : null}
             <div className="mt-4 flex justify-end gap-2">
               <Button variant="outline" onClick={() => answer(false)}>
                 Cancel

@@ -1,9 +1,10 @@
-import type { CostAccuracyRow } from "@cg/shared";
-import { useQuery } from "@tanstack/react-query";
+import { correctedPrice, type CostAccuracyRow, type ImageSettings, type LlmSettings, type VoiceSettings } from "@cg/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/field";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { formatUsd } from "@/lib/utils";
 
 /** Which Settings price to scale, by what was bought. */
@@ -74,11 +75,40 @@ export function CostAccuracyCard() {
 }
 
 function AccuracyRow({ row }: { row: CostAccuracyRow }) {
+  const queryClient = useQueryClient();
   const [typed, setTyped] = useState("");
+  const [applied, setApplied] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const real = Number(typed);
   const hasReal = typed.trim() !== "" && Number.isFinite(real) && real >= 0;
   const factor = hasReal && row.recordedUsd > 0 ? real / row.recordedUsd : null;
   const off = factor !== null && Math.abs(factor - 1) > 0.05;
+
+  // Reads the current prices, scales the one that produced this row, and saves it through
+  // the same Settings endpoints as the Settings cards. Only costs recorded from now on
+  // use the new price; the existing ledger is not rewritten.
+  const apply = useMutation({
+    mutationFn: async () => {
+      if (factor === null) return null;
+      const [llm, voice, images] = await Promise.all([api.llmSettings(), api.voiceSettings(), api.imageSettings()]);
+      const fix = correctedPrice(row, factor, { llm: llm.settings, voice: voice.settings, images: images.settings });
+      if (!fix.ok) throw new Error(fix.reason);
+      if (fix.section === "llm") await api.saveLlmSettings(fix.settings as LlmSettings);
+      else if (fix.section === "voice") await api.saveVoiceSettings(fix.settings as VoiceSettings);
+      else await api.saveImageSettings(fix.settings as ImageSettings);
+      return fix.summary;
+    },
+    onMutate: () => {
+      setProblem(null);
+      setApplied(null);
+    },
+    onSuccess: async (summary) => {
+      setApplied(summary);
+      await queryClient.invalidateQueries({ queryKey: ["settings"] });
+      await queryClient.invalidateQueries({ queryKey: ["cost-accuracy"] });
+    },
+    onError: (cause) => setProblem(cause instanceof ApiError || cause instanceof Error ? cause.message : "Could not apply."),
+  });
 
   return (
     <tr className="border-t border-border/60 align-top">
@@ -109,6 +139,23 @@ function AccuracyRow({ row }: { row: CostAccuracyRow }) {
         ) : hasReal ? (
           <p className="mt-1 text-muted-foreground">Nothing recorded to compare with.</p>
         ) : null}
+        {off && !applied ? (
+          <Button
+            size="sm"
+            variant="outline"
+            className="mt-1.5"
+            disabled={apply.isPending}
+            onClick={() => apply.mutate()}
+          >
+            Apply ×{factor?.toFixed(2)} to the price
+          </Button>
+        ) : null}
+        {applied ? (
+          <p className="mt-1 text-success">
+            Saved. {applied} Costs recorded from now on use it; what is already recorded stays as it was.
+          </p>
+        ) : null}
+        {problem ? <p className="mt-1 text-destructive">{problem}</p> : null}
       </td>
     </tr>
   );

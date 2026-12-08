@@ -4,6 +4,7 @@ import type { Context } from "hono";
 import { currentUser } from "../auth";
 import { getBudgetSettings } from "../config";
 import { quoteJob } from "../data/quote";
+import { preflightWarnings } from "../data/preflight";
 import { monthStatus } from "../data/spendLimits";
 import { getProjectRow } from "../data/workspace";
 import { db } from "../db/client";
@@ -21,13 +22,16 @@ export const MIN_CONFIRM_USD = 0.02;
 const dollars = (value: number) => `$${value.toFixed(value < 0.1 ? 3 : 2)}`;
 
 /**
- * Queues a job that may cost money, after two checks the person can see:
+ * Queues a job that may cost money, after three checks the person can see:
  *
  * - **monthly limit** (cannot be confirmed away): if the job's price is more than what
  *   is left of the month, answer 409 `monthly_limit` with the numbers;
  * - **per-video alert** (can be confirmed): if this click would take the video past the
  *   alert amount, answer 409 `confirm` with the numbers, until the request is repeated
- *   with `?confirm=1`. `&dontAskAgain=1` also stops the question for this video.
+ *   with `?confirm=1`. `&dontAskAgain=1` also stops the question for this video;
+ * - **provider balance** (can be confirmed): if ElevenLabs or fal says it has less left
+ *   than this job needs, the same 409 `confirm` carries the warning. "Do not ask again"
+ *   never silences this one, because a short balance is news, not a habit.
  *
  * The job is stored with its price, which the spend guard holds it to while it runs.
  */
@@ -73,19 +77,31 @@ export async function enqueuePaidJob(
       await db.update(projects).set({ alertDismissed: true }).where(eq(projects.id, project.id));
     }
 
-    if (!confirmed && !project.alertDismissed && quoteUsd >= MIN_CONFIRM_USD) {
+    if (!confirmed) {
       const alertUsd = (await getBudgetSettings()).settings.perVideoAlertUsd;
       const spent = await spentUsd(project.id);
-      if (spent + quoteUsd > alertUsd) {
+      const pastAlert =
+        !project.alertDismissed && quoteUsd >= MIN_CONFIRM_USD && spent + quoteUsd > alertUsd;
+      const warnings = await preflightWarnings(input.projectId, input.type, input.data, quoteUsd).catch(() => []);
+
+      if (pastAlert || warnings.length > 0) {
+        const parts = [
+          pastAlert
+            ? `This costs about ${dollars(quoteUsd)} and takes this video to ${dollars(spent + quoteUsd)}, past your ${dollars(alertUsd)} alert.`
+            : `This costs about ${dollars(quoteUsd)}.`,
+          ...warnings.map((warning) => warning.message),
+        ];
         return c.json(
           {
             error: "confirm",
-            message: `This costs about ${dollars(quoteUsd)} and takes this video to ${dollars(spent + quoteUsd)}, past your ${dollars(alertUsd)} alert.`,
+            message: parts.join(" "),
             detail: {
               quoteUsd,
               projectSpentUsd: spent,
               projectTotalAfterUsd: spent + quoteUsd,
               alertUsd,
+              pastAlert,
+              warnings,
             },
           },
           409,

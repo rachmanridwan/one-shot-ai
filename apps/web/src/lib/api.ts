@@ -8,6 +8,7 @@ import type {
   CreateProjectInput,
   CreateStyleInput,
   CreateWorkflowInput,
+  ProjectCostHistory,
   ImageSettings,
   ImageSettingsResponse,
   InviteInfo,
@@ -347,6 +348,9 @@ export const api = {
       `/api/projects/${projectId}/quote?action=${action}${variants ? `&variants=${variants}` : ""}`,
     ),
   spend: () => request<SpendResponse>("/api/spend"),
+  /** What a video has actually cost so far, one line per job. */
+  costHistory: (projectId: string) =>
+    request<ProjectCostHistory>(`/api/projects/${projectId}/cost-history`),
   costAccuracy: () => request<CostAccuracyResponse>("/api/settings/cost-accuracy"),
 
   budgetSettings: () => request<BudgetSettingsResponse>("/api/settings/budget"),
