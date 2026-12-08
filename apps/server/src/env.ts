@@ -128,6 +128,11 @@ const envSchema = z.object({
 
   IMAGE_PROVIDER: z.enum(["mock", "fal"]).default("mock"),
   FAL_KEY: z.string().default(""),
+  /**
+   * Optional second fal key on the BILLING, READONLY or FULL preset, used only to read
+   * the account balance for the Spend page. The normal API key cannot read it.
+   */
+  FAL_BILLING_KEY: z.string().default(""),
   FAL_MODEL_DRAFT: z.string().default("fal-ai/flux/schnell"),
   FAL_MODEL_FINAL: z.string().default("fal-ai/flux/dev"),
   /** Draft is cheap enough to generate several candidates; final is per pick. */
@@ -158,6 +163,12 @@ const envSchema = z.object({
    * expected envelope: $0.20–0.40 for the MVP path, up to ~$1.10 with motion.
    */
   VIDEO_BUDGET_USD: z.coerce.number().min(0).default(0.5),
+  /** Ask before a click takes one video past this total. Falls back to VIDEO_BUDGET_USD. */
+  VIDEO_ALERT_USD: z.coerce.number().min(0).optional(),
+  /** Default most one person may spend per calendar month (UTC), in USD. */
+  MONTHLY_LIMIT_USD: z.coerce.number().min(0).default(20),
+  /** Most the whole install may spend per calendar month (UTC), in USD. */
+  INSTALL_MONTHLY_LIMIT_USD: z.coerce.number().min(0).default(20),
 });
 
 const parsed = envSchema.safeParse(process.env);

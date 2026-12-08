@@ -14,6 +14,7 @@ import { pipelineRoutes } from "./routes/pipeline";
 import { mediaRoutes } from "./routes/media";
 import { projectRoutes } from "./routes/projects";
 import { settingsRoutes } from "./routes/settings";
+import { spendRoutes } from "./routes/spend";
 import { systemRoutes } from "./routes/system";
 import { userRoutes } from "./routes/users";
 
@@ -48,6 +49,7 @@ export function createApp() {
   secured.route("/projects", mediaRoutes);
   secured.route("/jobs", jobRoutes);
   secured.route("/settings", settingsRoutes);
+  secured.route("/spend", spendRoutes);
   secured.use("/system/*", requireOwner);
   secured.route("/system", systemRoutes);
   secured.use("/users", requireOwner);

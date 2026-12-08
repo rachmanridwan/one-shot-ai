@@ -38,7 +38,7 @@ import { CancelledError, throwIfCancelled, type JobHandler } from "../handler";
 const log = createLogger("job:llm");
 
 /** Extra attempts to bring a script that is clearly off its word budget back in range. */
-const MAX_SCRIPT_REWRITES = 2;
+export const MAX_SCRIPT_REWRITES = 2;
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

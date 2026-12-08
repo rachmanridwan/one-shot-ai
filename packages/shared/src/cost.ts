@@ -8,7 +8,7 @@ import { z } from "zod";
  *   so asking the question late in a project does not double-count.
  * - **Worst case**: the expected cost plus every voice line and every picture
  *   bought one more time. That is the "I regenerate everything once" case, and
- *   it is what the per-video budget has to be able to absorb.
+ *   the point past which the per-video alert would ask for confirmation.
  *
  * Pure arithmetic with no I/O, so it is tested directly. The server gathers the
  * inputs from the real price settings and the project's existing media.
@@ -27,9 +27,10 @@ export const costEstimateSchema = z.object({
   expectedUsd: z.number().min(0),
   /** Expected, plus every voice line and every picture bought once more. */
   worstCaseUsd: z.number().min(0),
-  budgetUsd: z.number().min(0),
-  expectedWithinBudget: z.boolean(),
-  worstCaseWithinBudget: z.boolean(),
+  /** The per-video alert amount: past this, a click asks before it spends. */
+  alertUsd: z.number().min(0),
+  expectedWithinAlert: z.boolean(),
+  worstCaseWithinAlert: z.boolean(),
 });
 export type CostEstimate = z.infer<typeof costEstimateSchema>;
 
@@ -42,7 +43,7 @@ export interface CostEstimateInput {
   imagesToBuyUsd: number;
   imagesFullUsd: number;
   musicToBuyUsd: number;
-  budgetUsd: number;
+  alertUsd: number;
 }
 
 /** Four decimals is below the smallest charge any provider makes. */
@@ -60,9 +61,9 @@ export function summariseEstimate(input: CostEstimateInput): CostEstimate {
     musicUsd: round(input.musicToBuyUsd),
     expectedUsd,
     worstCaseUsd,
-    budgetUsd: input.budgetUsd,
-    expectedWithinBudget: expectedUsd <= input.budgetUsd,
-    worstCaseWithinBudget: worstCaseUsd <= input.budgetUsd,
+    alertUsd: input.alertUsd,
+    expectedWithinAlert: expectedUsd <= input.alertUsd,
+    worstCaseWithinAlert: worstCaseUsd <= input.alertUsd,
   };
 }
 
@@ -89,3 +90,55 @@ export const costAccuracyResponseSchema = z.object({
   rows: z.array(costAccuracyRowSchema),
 });
 export type CostAccuracyResponse = z.infer<typeof costAccuracyResponseSchema>;
+
+// --- Spend page -------------------------------------------------------------------
+
+/** A provider's own number, or why there is none. */
+export type Live<T> =
+  | { status: "ok"; data: T }
+  | { status: "not_configured" }
+  | { status: "error"; message: string };
+
+export interface ElevenLabsQuota {
+  usedCharacters: number;
+  limitCharacters: number;
+  remainingCharacters: number;
+  tier: string;
+  /** When the count resets, ISO. Null when the plan has no reset time. */
+  resetsAt: string | null;
+}
+
+export interface FalBalance {
+  balanceUsd: number;
+  currency: string;
+}
+
+export const spendResponseSchema = z.object({
+  month: z.object({
+    startsAt: z.string(),
+    resetsAt: z.string(),
+    userSpentUsd: z.number(),
+    userLimitUsd: z.number(),
+    /** Only the owner sees what the whole install has spent. */
+    installSpentUsd: z.number().nullable(),
+    installLimitUsd: z.number().nullable(),
+    /** What this person can still spend: the tighter of their limit and the install's. */
+    remainingUsd: z.number(),
+  }),
+  /** This person's spend this month by provider, biggest first. */
+  byProvider: z.array(z.object({ provider: z.string(), spentUsd: z.number() })),
+  /** This person's projects by spend this month. */
+  topProjects: z.array(z.object({ id: z.string(), topic: z.string(), spentUsd: z.number() })),
+  /** Average recorded cost of this person's finished videos; null with no history. */
+  averageVideoCostUsd: z.number().nullable(),
+  /** About how many more average videos fit in what is left this month. */
+  videosLeft: z.number().nullable(),
+  /** Live numbers from the providers. Owner only: they describe the owner's accounts. */
+  live: z
+    .object({
+      elevenlabs: z.custom<Live<ElevenLabsQuota>>(),
+      fal: z.custom<Live<FalBalance>>(),
+    })
+    .nullable(),
+});
+export type SpendResponse = z.infer<typeof spendResponseSchema>;

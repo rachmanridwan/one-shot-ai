@@ -52,8 +52,8 @@ is an estimate.
 | UI | Jexa redesign of the web app (see below) | none | 0.5 | **done 2026-12-04** |
 | 0 | Housekeeping: commit the Settings/fal work, update the handoff, calibrate the fal price | none | 0.5 | **done 2026-12-04** (fal price set to 0.003 from the usage page) |
 | 1 | Cost estimator accuracy | 0 | 1–2 | **done 2026-12-04** (1.1 and 1.4 move to 4b) |
-| M1 | Accounts: login per person, invites, per-user scoping, on the owner's keys | none | 2–3 | approved 2026-12-08, in progress |
-| M2 | Usage management step A (this is Phase 1b): per-job cap, per-video confirmation, monthly limits, Spend page | M1 | 1.5–2 | approved, $20 per user and $20 install |
+| M1 | Accounts: login per person, invites, per-user scoping, on the owner's keys | none | 2–3 | **done 2026-12-08** |
+| M2 | Usage management step A (this is Phase 1b): per-job cap, per-video confirmation, monthly limits, Spend page | M1 | 1.5–2 | **done 2026-12-08** ($20 per user and $20 install) |
 | M3 | Leftovers: drop current_step, stale Diagnostics list, mobile nav | none | 0.3 | approved |
 | M4 | Style choices as data (this is Phase 2) | M1 | 2–3 | approved |
 | M5 | User workflows (this is Phase 3) | M4 | 1–2 | approved |
@@ -155,27 +155,36 @@ the safe side). The saved draft price is now 0.003. The final-tier price (0.025 
 **Still open from this phase:** run the same check for ElevenLabs (and OpenAI) against
 their usage pages.
 
-## Phase 1b: Usage management (proposed, not started)
+## Phase 1b: Usage management (step A done 2026-12-08)
 
 Full findings, numbers and sources: **`docs/usage-management.md`**. In short: the $0.50
 per-video budget also blocks a user who is redoing work on purpose, so it is replaced by
 limits that stop bugs without stopping people, plus a Spend page.
 
-- [ ] **1b.1 Per-job cap.** A job may spend only its own quote plus a small margin. Stops
-      runaway loops; a deliberate click gets a fresh quote.
-- [ ] **1b.2 Per-video alert.** Replace the hard stop with a confirmation ("this takes the
-      video to $0.62, continue?"), with a way to stop asking for that video.
-- [ ] **1b.3 Monthly hard limit** across all projects (suggested $20, warning at 80%).
-- [ ] **1b.4 Prices on paid buttons**, and a confirmation dialog.
-- [ ] **1b.5 Spend page (step A).** Per-provider card: recorded spend this month plus live
-      ElevenLabs quota and fal balance where a key allows it.
+- [x] **1b.1 Per-job cap.** Each job is stored with its quote (`jobs.quote_usd`) and may
+      spend at most the quote × 1.25 + $0.01. Stops runaway loops; a deliberate click gets a
+      fresh quote. A refusal fails the job at once instead of being retried three times.
+- [x] **1b.2 Per-video alert.** A click that would take a video past the alert amount
+      ($0.50 default) is answered 409 `confirm` and the app asks once, with "do not ask
+      again for this video". Nothing is refused, and clicks under $0.02 never ask.
+- [x] **1b.3 Monthly hard limit.** $20 per person (the owner can set one per person on the
+      Users page) and $20 for the whole install, counted from the ledger by date so deleting
+      a project never gives money back. Held under one lock, so simultaneous clicks cannot
+      pass it. **Not built:** the 80% warning, which belongs with the alerts in step B.
+- [x] **1b.4 Prices on paid buttons**, and the confirmation dialog.
+- [x] **1b.5 Spend page (step A).** This month against the limit, spend by provider, biggest
+      projects, about how many videos are left, and for the owner the live ElevenLabs quota
+      and the fal balance. The fal balance appears once `FAL_BILLING_KEY` is set.
 - [ ] **1b.6 Step B.** Pre-flight check, automatic price comparison and one-click
       correction, savings hints, per-project cost history, alerts.
-- [ ] **1b.7 Tests.** Update `spend:selftest`: a job over its quote is refused, the monthly
-      limit holds, a confirmed click passes the alert.
+- [x] **1b.7 Tests.** `spend:selftest` rewritten (65 checks): quote cap, monthly limits per
+      person and install under concurrency, saved limits, the alert never refusing, the route
+      answers (409 confirm, 409 monthly_limit, quote stored on the job), and that the quote
+      matches the estimate. It also now removes its own fake usage rows, which used to stay in
+      the real ledger ($24.92 of them had made the owner look over the monthly limit).
 
-Needs from the owner first: go-ahead, the monthly limit default, a fal Billing-preset key
-(`FAL_BILLING_KEY`) for the live balance. See section 6 of `docs/usage-management.md`.
+Still needs the owner: a fal Billing-preset key (`FAL_BILLING_KEY`) for the live fal balance.
+See section 6 of `docs/usage-management.md`.
 
 ## Phase 2: Style choices as data
 

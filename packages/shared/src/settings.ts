@@ -159,12 +159,23 @@ export type ImageSettingsResponse = z.infer<typeof imageSettingsResponseSchema>;
 
 // --- Budget -----------------------------------------------------------------
 
+/**
+ * Spending limits. Three different jobs, kept apart on purpose:
+ *
+ * - the per-video alert only asks before a click that would take a video past it, and
+ *   never refuses anything;
+ * - the monthly limits are the only thing that refuses deliberate work, per person and
+ *   for the whole install;
+ * - a job may never spend more than its own up-front price, which is what stops a
+ *   runaway loop (that rule has no setting).
+ */
 export const budgetSettingsSchema = z.object({
-  /**
-   * The most one video may cost across every paid call (words, voice, pictures).
-   * A call that would cross it is refused before it is sent.
-   */
-  perVideoUsd: z.number().min(0).max(1000),
+  /** Ask for confirmation before a click that takes one video past this total. */
+  perVideoAlertUsd: z.number().min(0).max(1000),
+  /** Default most one person may spend per calendar month (UTC). */
+  userMonthlyLimitUsd: z.number().min(0).max(100000),
+  /** Most the whole install may spend per calendar month (UTC). */
+  installMonthlyLimitUsd: z.number().min(0).max(100000),
 });
 export type BudgetSettings = z.infer<typeof budgetSettingsSchema>;
 

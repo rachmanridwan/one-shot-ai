@@ -10,6 +10,8 @@ import { desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { currentUser } from "../../auth";
 import { estimateProduction } from "../../data/costEstimate";
+import { quoteJob } from "../../data/quote";
+import { monthStatus } from "../../data/spendLimits";
 import { loadWorkspace } from "../../data/workspace";
 import { db } from "../../db/client";
 import { projects } from "../../db/schema";
@@ -92,6 +94,40 @@ projectRoutes.get("/:id/cost-estimate", async (c) => {
   const [row] = await db.select({ id: projects.id }).from(projects).where(eq(projects.id, id)).limit(1);
   if (!row) return c.json({ error: "not found" }, 404);
   return c.json(await estimateProduction(id));
+});
+
+const QUOTE_ACTIONS = {
+  voice: { type: "tts" },
+  visuals: { type: "image" },
+  music: { type: "music" },
+  motion: { type: "video" },
+  angles: { type: "llm", task: "angles" },
+  hooks: { type: "llm", task: "hooks" },
+  script: { type: "llm", task: "script" },
+  review: { type: "llm", task: "review" },
+  packaging: { type: "llm", task: "packaging" },
+} as const;
+
+/**
+ * What one click would cost, for the price on a button. Same calculation as the quote
+ * the job is held to, so the number on the button is the cap the job runs under.
+ */
+projectRoutes.get("/:id/quote", async (c) => {
+  const action = c.req.query("action") as keyof typeof QUOTE_ACTIONS | undefined;
+  const spec = action ? QUOTE_ACTIONS[action] : undefined;
+  if (!spec) return c.json({ error: "unknown action" }, 400);
+
+  const variants = Number(c.req.query("variants") ?? 0);
+  const data =
+    "task" in spec
+      ? { task: spec.task }
+      : spec.type === "image" && Number.isInteger(variants) && variants > 0
+        ? { variants }
+        : {};
+
+  const quoteUsd = await quoteJob(c.req.param("id"), spec.type, data);
+  const month = await monthStatus(currentUser(c).id);
+  return c.json({ quoteUsd, monthRemainingUsd: month.remainingUsd });
 });
 
 projectRoutes.get("/:id", async (c) => {

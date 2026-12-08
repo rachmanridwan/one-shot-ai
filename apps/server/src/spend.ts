@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import type { PaidCapability, Usage } from "@cg/shared";
 import { sql } from "drizzle-orm";
-import { getBudgetSettings } from "./config";
+import { limitsFor, spentThisMonth } from "./data/spendLimits";
+import { monthStartUtc } from "./data/users";
 import { db } from "./db/client";
 import { env } from "./env";
 import { createLogger } from "./logger";
@@ -23,33 +24,84 @@ const log = createLogger("spend");
  *    so the number the guard reads and the number the UI reports cannot drift.
  */
 
-export class BudgetExceededError extends Error {
-  readonly projectId: string;
-  readonly spentUsd: number;
+/**
+ * A call would take a job past what it was priced at before it started. The price
+ * is quoted up front for each job, so a loop that keeps buying (a bug, a retry storm)
+ * is cut off at its own quote, while a deliberate click gets a fresh quote.
+ */
+export class QuoteExceededError extends Error {
+  readonly jobId: string | null;
+  readonly spentOnJobUsd: number;
   readonly estimatedUsd: number;
-  readonly budgetUsd: number;
+  readonly capUsd: number;
 
   constructor(input: {
-    projectId: string;
-    spentUsd: number;
+    jobId: string | null;
+    spentOnJobUsd: number;
     estimatedUsd: number;
-    budgetUsd: number;
+    capUsd: number;
     capability: PaidCapability;
   }) {
-    const total = input.spentUsd + input.estimatedUsd;
     super(
-      `budget exceeded: ${input.capability} would take this project to ` +
-        `$${total.toFixed(4)} of a $${input.budgetUsd.toFixed(2)} ceiling ` +
-        `($${input.spentUsd.toFixed(4)} already committed). ` +
-        `Raise the per-video budget on the Settings page, or cut the scope.`,
+      `stopped: this job was priced at about $${input.capUsd.toFixed(2)} and has already spent ` +
+        `$${input.spentOnJobUsd.toFixed(4)}, so another ${input.capability} call (about ` +
+        `$${input.estimatedUsd.toFixed(4)}) would go past that. This guard stops a runaway job; ` +
+        `start the step again to get a fresh price.`,
     );
-    this.name = "BudgetExceededError";
-    this.projectId = input.projectId;
-    this.spentUsd = input.spentUsd;
+    this.name = "QuoteExceededError";
+    this.jobId = input.jobId;
+    this.spentOnJobUsd = input.spentOnJobUsd;
     this.estimatedUsd = input.estimatedUsd;
-    this.budgetUsd = input.budgetUsd;
+    this.capUsd = input.capUsd;
   }
 }
+
+/** A call would take a person, or the whole install, past this month's limit. */
+export class MonthlyLimitError extends Error {
+  readonly scope: "user" | "install";
+  readonly spentUsd: number;
+  readonly estimatedUsd: number;
+  readonly limitUsd: number;
+
+  constructor(input: {
+    scope: "user" | "install";
+    spentUsd: number;
+    estimatedUsd: number;
+    limitUsd: number;
+    capability: PaidCapability;
+  }) {
+    const resets = new Date(
+      Date.UTC(monthStartUtc().getUTCFullYear(), monthStartUtc().getUTCMonth() + 1, 1),
+    ).toISOString().slice(0, 10);
+    super(
+      input.scope === "user"
+        ? `monthly limit reached: you have used $${input.spentUsd.toFixed(2)} of your ` +
+            `$${input.limitUsd.toFixed(2)} this month and this ${input.capability} call (about ` +
+            `$${input.estimatedUsd.toFixed(4)}) would pass it. It resets on ${resets}; ask the owner to raise it.`
+        : `monthly limit reached: this install has used $${input.spentUsd.toFixed(2)} of its ` +
+            `$${input.limitUsd.toFixed(2)} this month and this ${input.capability} call (about ` +
+            `$${input.estimatedUsd.toFixed(4)}) would pass it. It resets on ${resets}; the owner can raise it in Settings.`,
+    );
+    this.name = "MonthlyLimitError";
+    this.scope = input.scope;
+    this.spentUsd = input.spentUsd;
+    this.estimatedUsd = input.estimatedUsd;
+    this.limitUsd = input.limitUsd;
+  }
+}
+
+/** True for the two errors that must fail a job at once instead of being retried. */
+export function isSpendRefusal(error: unknown): boolean {
+  return error instanceof QuoteExceededError || error instanceof MonthlyLimitError;
+}
+
+/**
+ * How far over its quote a job may go: a margin for estimates that are a little low,
+ * plus a cent of slack so a very cheap job is not stopped by rounding. A few retried
+ * calls fit; a loop does not.
+ */
+export const JOB_QUOTE_MARGIN = 1.25;
+export const JOB_QUOTE_SLACK_USD = 0.01;
 
 /**
  * A call that the vendor billed but whose result we could not use — a reply cut
@@ -172,23 +224,19 @@ export async function paidCall<T>(input: PaidCallInput<T>): Promise<PaidCallResu
 
   const paid = input.estimatedUsd > 0;
 
-  if (paid && input.projectId) {
-    const budget = (await getBudgetSettings()).settings.perVideoUsd;
-    const reserved = await reserve({
+  if (paid) {
+    const limits = await limitsFor(input.userId);
+    const outcome = await reserve({
       key,
       capability: input.capability,
       projectId: input.projectId,
       userId: input.userId,
       jobId: input.jobId,
       estimatedUsd: input.estimatedUsd,
-      budgetUsd: budget,
+      ...limits,
     });
 
-    if (!reserved) {
-      const [spent, held] = await Promise.all([
-        spentUsd(input.projectId),
-        reservedUsd(input.projectId),
-      ]);
+    if (!outcome.ok) {
       await db.execute(sql`
         insert into paid_requests
           (idempotency_key, capability, project_id, job_id, user_id, estimated_usd, status)
@@ -198,12 +246,21 @@ export async function paidCall<T>(input: PaidCallInput<T>): Promise<PaidCallResu
           set status = 'blocked', estimated_usd = ${input.estimatedUsd},
               updated_at = now()
       `);
-      log.warn(`${input.capability} blocked by budget on project ${input.projectId}`);
-      throw new BudgetExceededError({
-        projectId: input.projectId,
-        spentUsd: spent + held,
+      log.warn(`${input.capability} blocked (${outcome.reason}) for job ${input.jobId ?? "none"}`);
+      if (outcome.reason === "quote") {
+        throw new QuoteExceededError({
+          jobId: input.jobId,
+          spentOnJobUsd: outcome.spentUsd,
+          estimatedUsd: input.estimatedUsd,
+          capUsd: outcome.limitUsd,
+          capability: input.capability,
+        });
+      }
+      throw new MonthlyLimitError({
+        scope: outcome.reason,
+        spentUsd: outcome.spentUsd,
         estimatedUsd: input.estimatedUsd,
-        budgetUsd: budget,
+        limitUsd: outcome.limitUsd,
         capability: input.capability,
       });
     }
@@ -282,59 +339,91 @@ export async function paidCall<T>(input: PaidCallInput<T>): Promise<PaidCallResu
   }
 }
 
+type ReserveOutcome =
+  | { ok: true }
+  | { ok: false; reason: "quote" | "user" | "install"; spentUsd: number; limitUsd: number };
+
 /**
- * Atomically claims budget for one request.
+ * Atomically claims money for one request, or says which guard refused it.
  *
- * Returns false when the claim would cross the ceiling and no row was written.
+ * Three guards, checked in this order inside one transaction:
+ *
+ * 1. the job: what it has spent plus this call must stay within its quote plus a margin,
+ *    which stops a loop (a job without a quote has no such cap);
+ * 2. the person: this month's spend, within their monthly limit;
+ * 3. the install: this month's spend of everyone, within the install limit.
  *
  * The advisory lock is what makes this genuinely atomic. Without it, two workers
  * starting at the same instant each read the pre-insert snapshot and both
- * proceed — measured: 7 of 9 concurrent $0.10 claims passed a $0.50 ceiling.
- * The lock must be taken in its own statement inside an explicit transaction;
- * a leading CTE is not enough, because the planner is free to evaluate the
- * aggregate subplans before the CTE runs. The `idempotency_key <> key` clause
- * keeps a retry from counting its own earlier reservation against itself.
+ * proceed (measured, in the earlier per-project version: 7 of 9 concurrent $0.10
+ * claims passed a $0.50 ceiling). It is one lock for everything, because the install
+ * total spans projects. The lock must be taken in its own statement inside an explicit
+ * transaction, so every later statement sees what the previous holder committed.
+ * `excludeKey` keeps a retry from counting its own earlier reservation against itself.
  */
 async function reserve(input: {
   key: string;
   capability: PaidCapability;
-  projectId: string;
+  projectId: string | null;
   userId: string | null;
   jobId: string | null;
   estimatedUsd: number;
-  budgetUsd: number;
-}): Promise<boolean> {
-  return db.transaction(async (tx) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${input.projectId}::text, 0))`,
-    );
+  userLimitUsd: number;
+  installLimitUsd: number;
+}): Promise<ReserveOutcome> {
+  const EPSILON = 1e-9;
 
-    const result = await tx.execute<{ id: string }>(sql`
-      with committed as (
-        select coalesce(sum(cost_usd), 0)::double precision as usd
-        from usage_logs
-        where project_id = ${input.projectId}
-      ),
-      held as (
-        select coalesce(sum(estimated_usd), 0)::double precision as usd
-        from paid_requests
-        where project_id = ${input.projectId}
-          and status = 'pending'
-          and idempotency_key <> ${input.key}
-      )
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('cg:spend', 0))`);
+
+    // 1. The job's own quote.
+    if (input.jobId) {
+      const quoted = await tx.execute<{ quote_usd: number | null }>(
+        sql`select quote_usd from jobs where id = ${input.jobId}`,
+      );
+      const quote = quoted.rows[0]?.quote_usd;
+      if (quote !== null && quote !== undefined) {
+        const cap = Number(quote) * JOB_QUOTE_MARGIN + JOB_QUOTE_SLACK_USD;
+        const spent = await tx.execute<{ total: number }>(sql`
+          select (
+            (select coalesce(sum(cost_usd), 0) from usage_logs where job_id = ${input.jobId})
+            +
+            (select coalesce(sum(estimated_usd), 0) from paid_requests
+              where job_id = ${input.jobId} and status = 'pending'
+                and idempotency_key <> ${input.key})
+          )::double precision as total
+        `);
+        const onJob = Number(spent.rows[0]?.total ?? 0);
+        if (onJob + input.estimatedUsd > cap + EPSILON) {
+          return { ok: false as const, reason: "quote" as const, spentUsd: onJob, limitUsd: cap };
+        }
+      }
+    }
+
+    // 2. The person's month.
+    if (input.userId) {
+      const userSpent = await spentThisMonth(tx, input.userId, { excludeKey: input.key });
+      if (userSpent + input.estimatedUsd > input.userLimitUsd + EPSILON) {
+        return { ok: false as const, reason: "user" as const, spentUsd: userSpent, limitUsd: input.userLimitUsd };
+      }
+    }
+
+    // 3. The install's month.
+    const installSpent = await spentThisMonth(tx, null, { excludeKey: input.key });
+    if (installSpent + input.estimatedUsd > input.installLimitUsd + EPSILON) {
+      return { ok: false as const, reason: "install" as const, spentUsd: installSpent, limitUsd: input.installLimitUsd };
+    }
+
+    await tx.execute(sql`
       insert into paid_requests
         (idempotency_key, capability, project_id, job_id, user_id, estimated_usd, status)
-      select ${input.key}, ${input.capability}, ${input.projectId}, ${input.jobId},
-             ${input.userId}, ${input.estimatedUsd}, 'pending'
-      where (select usd from committed) + (select usd from held) + ${input.estimatedUsd}
-            <= ${input.budgetUsd}
+      values (${input.key}, ${input.capability}, ${input.projectId}, ${input.jobId},
+              ${input.userId}, ${input.estimatedUsd}, 'pending')
       on conflict (idempotency_key) do update
         set status = 'pending',
             estimated_usd = excluded.estimated_usd,
             updated_at = now()
-      returning id
     `);
-
-    return result.rows.length > 0;
+    return { ok: true as const };
   });
 }

@@ -113,6 +113,8 @@ export const projects = pgTable(
      * query filters on it, so a project without an owner is simply invisible.
      */
     ownerId: uuid("owner_id").references(() => users.id),
+    /** The owner chose not to be asked again before this video passes the alert amount. */
+    alertDismissed: boolean("alert_dismissed").notNull().default(false),
     presetId: uuid("preset_id").references(() => presets.id, {
       onDelete: "set null",
     }),
@@ -289,6 +291,11 @@ export const jobs = pgTable(
     }),
     /** Who started it. Null for system jobs. */
     userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    /**
+     * What the job was priced at before it started. No call in the job may take its
+     * spend past this plus a small margin; null means no cap (jobs from before quotes).
+     */
+    quoteUsd: doublePrecision("quote_usd"),
     type: text("type").$type<JobType | "system">().notNull(),
     status: text("status").$type<JobStatus>().notNull().default("queued"),
     progress: doublePrecision("progress").notNull().default(0),

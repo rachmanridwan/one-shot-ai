@@ -1,0 +1,106 @@
+import type { JobType } from "@cg/shared";
+import { eq } from "drizzle-orm";
+import type { Context } from "hono";
+import { currentUser } from "../auth";
+import { getBudgetSettings } from "../config";
+import { quoteJob } from "../data/quote";
+import { monthStatus } from "../data/spendLimits";
+import { getProjectRow } from "../data/workspace";
+import { db } from "../db/client";
+import { projects } from "../db/schema";
+import { enqueueJob } from "../jobs/enqueue";
+import { toWireJob } from "../jobs/store";
+import { spentUsd } from "../spend";
+
+/**
+ * Below this, a click never asks for confirmation. A writing step costs a fraction
+ * of a cent, and asking before each one would only teach people to click through.
+ */
+export const MIN_CONFIRM_USD = 0.02;
+
+const dollars = (value: number) => `$${value.toFixed(value < 0.1 ? 3 : 2)}`;
+
+/**
+ * Queues a job that may cost money, after two checks the person can see:
+ *
+ * - **monthly limit** (cannot be confirmed away): if the job's price is more than what
+ *   is left of the month, answer 409 `monthly_limit` with the numbers;
+ * - **per-video alert** (can be confirmed): if this click would take the video past the
+ *   alert amount, answer 409 `confirm` with the numbers, until the request is repeated
+ *   with `?confirm=1`. `&dontAskAgain=1` also stops the question for this video.
+ *
+ * The job is stored with its price, which the spend guard holds it to while it runs.
+ */
+export async function enqueuePaidJob(
+  c: Context,
+  input: { type: JobType; projectId: string; data: unknown; maxAttempts: number },
+): Promise<Response> {
+  const project = await getProjectRow(input.projectId);
+  if (!project) return c.json({ error: "not found" }, 404);
+
+  const user = currentUser(c);
+  const quoteUsd = await quoteJob(input.projectId, input.type, input.data);
+
+  if (quoteUsd > 0) {
+    const month = await monthStatus(user.id);
+    if (quoteUsd > month.remainingUsd + 1e-9) {
+      const own = month.userLimitUsd - month.userSpentUsd;
+      const install = month.installLimitUsd - month.installSpentUsd;
+      const scope = own <= install ? "user" : "install";
+      const limit = scope === "user" ? month.userLimitUsd : month.installLimitUsd;
+      return c.json(
+        {
+          error: "monthly_limit",
+          message:
+            `This would cost about ${dollars(quoteUsd)} but ${scope === "user" ? "you have" : "this install has"} ` +
+            `only ${dollars(month.remainingUsd)} left of ${scope === "user" ? "your" : "its"} ` +
+            `${dollars(limit)} monthly limit. It resets on ${month.resetsAt.toISOString().slice(0, 10)}.` +
+            (scope === "user" ? " Ask the owner to raise it." : " The owner can raise it in Settings."),
+          detail: {
+            scope,
+            quoteUsd,
+            remainingUsd: month.remainingUsd,
+            limitUsd: limit,
+            resetsAt: month.resetsAt.toISOString(),
+          },
+        },
+        409,
+      );
+    }
+
+    const confirmed = c.req.query("confirm") === "1";
+    if (confirmed && c.req.query("dontAskAgain") === "1" && !project.alertDismissed) {
+      await db.update(projects).set({ alertDismissed: true }).where(eq(projects.id, project.id));
+    }
+
+    if (!confirmed && !project.alertDismissed && quoteUsd >= MIN_CONFIRM_USD) {
+      const alertUsd = (await getBudgetSettings()).settings.perVideoAlertUsd;
+      const spent = await spentUsd(project.id);
+      if (spent + quoteUsd > alertUsd) {
+        return c.json(
+          {
+            error: "confirm",
+            message: `This costs about ${dollars(quoteUsd)} and takes this video to ${dollars(spent + quoteUsd)}, past your ${dollars(alertUsd)} alert.`,
+            detail: {
+              quoteUsd,
+              projectSpentUsd: spent,
+              projectTotalAfterUsd: spent + quoteUsd,
+              alertUsd,
+            },
+          },
+          409,
+        );
+      }
+    }
+  }
+
+  const job = await enqueueJob({
+    type: input.type,
+    userId: user.id,
+    projectId: input.projectId,
+    data: input.data,
+    quoteUsd,
+    maxAttempts: input.maxAttempts,
+  });
+  return c.json({ job: toWireJob(job) }, 202);
+}

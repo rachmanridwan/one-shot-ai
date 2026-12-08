@@ -1,8 +1,9 @@
 # Usage management: findings and proposal
 
-Written 2026-12-04, from a long design discussion. **Status: proposal, not built.** It
-replaces the hard per-video budget with a friendlier model and adds a Spend page. The
-decisions it needs are at the end. Related plan: `docs/ROADMAP.md` (Phase 1b).
+Written 2026-12-04, from a long design discussion. **Status: step A built on 2026-12-08**
+(sections 3 and 5, step A: the per-job cap, the per-video confirmation, the monthly limits,
+prices on buttons and the Spend page). Step B is still a proposal. Section 1 describes the old
+per-video budget that step A replaced. Related plan: `docs/ROADMAP.md` (Phase 1b).
 
 ## 1. What the $0.50 per-video budget is today
 
@@ -99,9 +100,18 @@ Sources:
 - ElevenLabs subscription: https://elevenlabs.io/docs/api-reference/user/subscription/get
 - OpenAI costs: https://developers.openai.com/api/reference/resources/organization/subresources/audit_logs/methods/get_costs
 
-**These are from one web search each and have not been tried with real keys.** Unverified:
-the exact response shapes, whether fal's `current_balance` is in USD, and the permissions
-the fal Billing preset actually grants (read it before creating the key).
+**Verified on 2026-12-08** against the providers' own API reference pages, and the
+ElevenLabs call against the real account:
+
+- **ElevenLabs** works with the existing key and returned real data (876 of 40,000
+  characters used, tier "starter", resets 3 Jan). The docs do not say whether the reset
+  timestamp is seconds or milliseconds, so the app accepts either.
+- **fal**: `GET https://api.fal.ai/v1/account/billing?expand=credits` with
+  `Authorization: Key <key>`. The balance is `credits.current_balance` with
+  `credits.currency` (example: "USD"). It needs the `billing:usage:read` permission, which
+  the **BILLING, READONLY and FULL** key presets include. The balance is only returned with
+  `expand=credits`. **Not yet tried with a real key**, because no `FAL_BILLING_KEY` is set.
+- **OpenAI**: still only our own recorded spend (an admin key is needed for its costs API).
 
 Also relevant: fal locks the account and rejects requests when the balance falls below its
 lock threshold, so a picture batch can die partway. A pre-flight balance check prevents

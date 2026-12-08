@@ -36,6 +36,13 @@
       "when": 1796703737819,
       "tag": "0004_windy_zombie",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796704477976,
+      "tag": "0005_square_caretaker",
+      "breakpoints": true
     }
   ]
 }

@@ -36,7 +36,7 @@ export function CostEstimateBlock({ projectId }: { projectId: string }) {
         <span className="text-[11px] text-muted-foreground">
           worst case{" "}
           <span className="font-mono text-foreground">{formatUsd(data.worstCaseUsd)}</span>{" "}
-          · budget <span className="font-mono text-foreground">{formatUsd(data.budgetUsd)}</span>
+          · alert <span className="font-mono text-foreground">{formatUsd(data.alertUsd)}</span>
         </span>
       </div>
 
@@ -48,17 +48,17 @@ export function CostEstimateBlock({ projectId }: { projectId: string }) {
         . Worst case buys every voice line and every picture once more.
       </p>
 
-      {!data.expectedWithinBudget ? (
-        <p className="flex items-start gap-1.5 text-[11px] text-destructive">
-          <AlertTriangle className="mt-px size-3.5 shrink-0" />
-          The expected cost is over the per-video budget. Voice or pictures will be refused
-          partway. Raise the budget in Settings first.
-        </p>
-      ) : !data.worstCaseWithinBudget ? (
+      {!data.expectedWithinAlert ? (
         <p className="flex items-start gap-1.5 text-[11px] text-warning">
           <AlertTriangle className="mt-px size-3.5 shrink-0" />
-          This fits the budget, but regenerating everything once would not. A purchase that
-          would cross the budget is refused; raise it in Settings if you expect to redo work.
+          The expected cost is past your per-video alert, so a paid step will ask you to
+          confirm before it spends. Nothing is refused.
+        </p>
+      ) : !data.worstCaseWithinAlert ? (
+        <p className="flex items-start gap-1.5 text-[11px] text-muted-foreground">
+          <AlertTriangle className="mt-px size-3.5 shrink-0" />
+          This stays under the alert, but regenerating everything once would pass it. You
+          would be asked to confirm that click; nothing is refused.
         </p>
       ) : null}
     </div>

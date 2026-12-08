@@ -141,7 +141,7 @@ export function toVoiceModelOption(raw: RawModel): VoiceModelOption | null {
   };
 }
 
-async function elevenFetch(path: string): Promise<unknown> {
+export async function elevenFetch(path: string): Promise<unknown> {
   if (!env.ELEVENLABS_API_KEY) throw new Error("ELEVENLABS_API_KEY is empty.");
   const response = await fetch(`https://api.elevenlabs.io${path}`, {
     headers: { "xi-api-key": env.ELEVENLABS_API_KEY },

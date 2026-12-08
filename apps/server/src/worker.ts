@@ -20,6 +20,7 @@ import {
   setJobProgress,
 } from "./jobs/store";
 import { createLogger } from "./logger";
+import { isSpendRefusal } from "./spend";
 
 const log = createLogger("worker");
 
@@ -74,6 +75,13 @@ async function runOne(
 
     const message = error instanceof Error ? error.message : String(error);
     log.error(`${queue} job ${dbJobId} failed: ${message}`);
+
+    // A spending limit does not clear by waiting, so retrying would only repeat the
+    // refusal (and the backoff) three times. Fail the job now, with the reason.
+    if (isSpendRefusal(error)) {
+      await failJob(dbJobId, message);
+      return { id: job.id, status: "deadletter", output: { error: message } };
+    }
 
     const row = await getJob(dbJobId);
     const attemptsExhausted = !row || row.attempt >= row.maxAttempts;

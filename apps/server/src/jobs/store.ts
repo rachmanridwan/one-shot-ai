@@ -15,6 +15,8 @@ export interface CreateJobRowInput {
   type: JobType | "system";
   projectId?: string | null;
   userId?: string | null;
+  /** What the job was priced at before it started. Null means no cap. */
+  quoteUsd?: number | null;
   sceneId?: string | null;
   input?: unknown;
   maxAttempts?: number;
@@ -25,6 +27,7 @@ export async function createJobRow(input: CreateJobRowInput): Promise<JobRow> {
     type: input.type,
     projectId: input.projectId ?? null,
     userId: input.userId ?? null,
+    quoteUsd: input.quoteUsd ?? null,
     sceneId: input.sceneId ?? null,
     input: input.input ?? null,
     maxAttempts: input.maxAttempts ?? 3,

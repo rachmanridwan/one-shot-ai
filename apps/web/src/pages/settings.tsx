@@ -668,7 +668,7 @@ function PicturesCard() {
 
               <Field
                 label="Draft price (USD per megapixel)"
-                help="From fal's pricing page for the draft model. fal does not say whether it rounds up, so a slightly higher number than listed is the safe choice."
+                help="From fal's pricing page for the draft model. Checked against fal's usage page on 2026-12-04: it does not round up (it billed 2.00 megapixels per 1072×1920 picture)."
               >
                 <Input
                   type="number"
@@ -728,15 +728,26 @@ function PicturesCard() {
 function BudgetCard() {
   const queryClient = useQueryClient();
   const current = useQuery({ queryKey: ["settings", "budget"], queryFn: () => api.budgetSettings() });
-  const [amount, setAmount] = useState<string | null>(null);
+  const [values, setValues] = useState<{ alert: string; user: string; install: string } | null>(null);
   const [justSaved, setJustSaved] = useState(false);
 
   useEffect(() => {
-    if (current.data && amount === null) setAmount(String(current.data.settings.perVideoUsd));
-  }, [current.data, amount]);
+    if (current.data && values === null) {
+      const { perVideoAlertUsd, userMonthlyLimitUsd, installMonthlyLimitUsd } = current.data.settings;
+      setValues({
+        alert: String(perVideoAlertUsd),
+        user: String(userMonthlyLimitUsd),
+        install: String(installMonthlyLimitUsd),
+      });
+    }
+  }, [current.data, values]);
 
-  const parsed = budgetSettingsSchema.safeParse({ perVideoUsd: Number(amount ?? "") });
-  const formError = parsed.success ? null : "Enter a dollar amount of 0 or more";
+  const parsed = budgetSettingsSchema.safeParse({
+    perVideoAlertUsd: Number(values?.alert ?? ""),
+    userMonthlyLimitUsd: Number(values?.user ?? ""),
+    installMonthlyLimitUsd: Number(values?.install ?? ""),
+  });
+  const formError = parsed.success ? null : "Enter dollar amounts of 0 or more (up to 100000)";
 
   const save = useMutation({
     mutationFn: () => {
@@ -746,43 +757,53 @@ function BudgetCard() {
     onSuccess: async () => {
       setJustSaved(true);
       await queryClient.invalidateQueries({ queryKey: ["settings", "budget"] });
+      await queryClient.invalidateQueries({ queryKey: ["spend"] });
     },
   });
+
+  const set = (key: "alert" | "user" | "install") => (event: React.ChangeEvent<HTMLInputElement>) => {
+    setJustSaved(false);
+    setValues((previous) => (previous ? { ...previous, [key]: event.target.value } : previous));
+  };
 
   return (
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle>Budget</CardTitle>
+          <CardTitle>Spending limits</CardTitle>
           {current.data ? (
             <Badge tone="muted">{current.data.saved ? "saved here" : "from .env"}</Badge>
           ) : null}
         </div>
         <CardDescription>
-          The most one video may cost in total (writing, voice and pictures). A request that
-          would cross it is refused before it is sent, so a mistake cannot run up a bill.
+          Nothing here stops you from redoing work on purpose, except the monthly limits.
+          Every job is also held to the price shown on its button, which stops a runaway
+          loop; that has no setting.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {amount === null ? (
+        {values === null ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : (
           <>
-            <div className="max-w-xs">
+            <div className="grid gap-4 sm:grid-cols-3">
               <Field
-                label="Per-video limit (USD)"
-                help="A typical video costs a few cents to about a quarter with real pictures and voice. Leave room above that for retries and regenerating."
+                label="Ask before a video passes (USD)"
+                help="When a click would take one video past this total, you are asked to confirm first. Nothing is refused."
               >
-                <Input
-                  type="number"
-                  min={0}
-                  step="0.05"
-                  value={amount}
-                  onChange={(event) => {
-                    setJustSaved(false);
-                    setAmount(event.target.value);
-                  }}
-                />
+                <Input type="number" min={0} step="0.05" value={values.alert} onChange={set("alert")} />
+              </Field>
+              <Field
+                label="Monthly limit per person (USD)"
+                help="The most one person may spend in a calendar month (UTC). The owner can give a person their own limit on the Users page."
+              >
+                <Input type="number" min={0} step="1" value={values.user} onChange={set("user")} />
+              </Field>
+              <Field
+                label="Monthly limit for the install (USD)"
+                help="Everyone together. Your provider balances are the outer wall behind it."
+              >
+                <Input type="number" min={0} step="1" value={values.install} onChange={set("install")} />
               </Field>
             </div>
             <SaveRow

@@ -6,12 +6,10 @@ import {
 } from "@cg/shared";
 import { and, eq } from "drizzle-orm";
 import { Hono, type Context } from "hono";
-import { currentUser } from "../../auth";
 import { db } from "../../db/client";
 import { angles, hooks, packaging, projects, scenes } from "../../db/schema";
-import { advanceStep, getProjectRow, loadWorkspace, setStaleFlags } from "../../data/workspace";
-import { enqueueJob } from "../../jobs/enqueue";
-import { toWireJob } from "../../jobs/store";
+import { advanceStep, loadWorkspace, setStaleFlags } from "../../data/workspace";
+import { enqueuePaidJob } from "../paid";
 
 /**
  * Steps 2–6.
@@ -37,18 +35,7 @@ async function enqueueGeneration(
   const projectId = c.req.param("id");
   if (!projectId) return c.json({ error: "missing project id" }, 400);
 
-  const project = await getProjectRow(projectId);
-  if (!project) return c.json({ error: "not found" }, 404);
-
-  const job = await enqueueJob({
-    type: "llm",
-    userId: currentUser(c).id,
-    projectId,
-    data: { task },
-    maxAttempts: 3,
-  });
-
-  return c.json({ job: toWireJob(job) }, 202);
+  return enqueuePaidJob(c, { type: "llm", projectId, data: { task }, maxAttempts: 3 });
 }
 
 pipelineRoutes.get("/:id/workspace", async (c) => {

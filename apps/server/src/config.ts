@@ -69,7 +69,11 @@ export function envImageSettings(): ImageSettings {
 }
 
 export function envBudgetSettings(): BudgetSettings {
-  return { perVideoUsd: env.VIDEO_BUDGET_USD };
+  return {
+    perVideoAlertUsd: env.VIDEO_ALERT_USD ?? env.VIDEO_BUDGET_USD,
+    userMonthlyLimitUsd: env.MONTHLY_LIMIT_USD,
+    installMonthlyLimitUsd: env.INSTALL_MONTHLY_LIMIT_USD,
+  };
 }
 
 // --- Merging (pure, tested) -----------------------------------------------
@@ -144,7 +148,9 @@ export async function getBudgetSettings(): Promise<{ settings: BudgetSettings; s
 
 export async function saveBudgetSettings(value: BudgetSettings): Promise<void> {
   await writeSetting(SETTINGS_KEY.budget, budgetSettingsSchema.parse(value));
-  log.info(`per-video budget saved: ${value.perVideoUsd}`);
+  log.info(
+    `limits saved: alert $${value.perVideoAlertUsd}, per person $${value.userMonthlyLimitUsd}/month, install $${value.installMonthlyLimitUsd}/month`,
+  );
 }
 
 /** USD for one character of narration under these settings. */

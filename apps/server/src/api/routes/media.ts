@@ -16,6 +16,7 @@ import { env } from "../../env";
 import { selectAsset, setMusicVolume } from "../../data/assets";
 import { getProjectRow, loadWorkspace } from "../../data/workspace";
 import { enqueueJob } from "../../jobs/enqueue";
+import { enqueuePaidJob } from "../paid";
 import { toWireJob } from "../../jobs/store";
 import { buildVideoProps } from "../../render/buildVideoProps";
 
@@ -36,18 +37,7 @@ async function enqueueMedia(
 ): Promise<Response> {
   const projectId = c.req.param("id");
   if (!projectId) return c.json({ error: "missing project id" }, 400);
-
-  const project = await getProjectRow(projectId);
-  if (!project) return c.json({ error: "not found" }, 404);
-
-  const job = await enqueueJob({
-    type,
-    userId: currentUser(c).id,
-    projectId,
-    data,
-    maxAttempts: 3,
-  });
-  return c.json({ job: toWireJob(job) }, 202);
+  return enqueuePaidJob(c, { type, projectId, data, maxAttempts: 3 });
 }
 
 // --- Preview / render -----------------------------------------------------

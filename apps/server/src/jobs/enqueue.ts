@@ -29,6 +29,8 @@ export interface EnqueueInput {
    * limit counts. Pass null only for infrastructure jobs that cost nothing.
    */
   userId: string | null;
+  /** The job's price, quoted before it was queued. The spend guard holds it to this. */
+  quoteUsd?: number | null;
   projectId?: string | null;
   sceneId?: string | null
   data?: unknown;
@@ -48,6 +50,7 @@ export async function enqueueJob(input: EnqueueInput): Promise<JobRow> {
     type: input.type,
     projectId: input.projectId ?? null,
     userId: input.userId,
+    quoteUsd: input.quoteUsd ?? null,
     sceneId: input.sceneId ?? null,
     input: input.data ?? null,
     maxAttempts: input.maxAttempts,
