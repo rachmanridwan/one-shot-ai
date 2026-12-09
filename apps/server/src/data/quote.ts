@@ -1,4 +1,6 @@
 import {
+  STYLE_PREVIEW_SUBJECT,
+  stylePreviewJobInputSchema,
   clipsJobInputSchema,
   llmJobInputSchema,
   motionJobInputSchema,
@@ -25,8 +27,18 @@ import { loadPipelineContext, loadWorkspace } from "./workspace";
  *
  * Returns 0 for free work (a render, or any mock provider).
  */
-export async function quoteJob(projectId: string, type: JobType, data: unknown): Promise<number> {
+export async function quoteJob(projectId: string | null, type: JobType, data: unknown): Promise<number> {
   if (type === "render") return 0;
+
+  // Sample pictures for visual styles belong to no project: one picture each, the same price
+  // as any picture at the current settings.
+  if (type === "image" && data && typeof data === "object" && "stylePreview" in data) {
+    const { stylePreview } = stylePreviewJobInputSchema.parse(data);
+    const pricing = await loadPricing();
+    const one = pricing.pictures({ narration: "", visualDesc: STYLE_PREVIEW_SUBJECT }, "9:16", 0, 1);
+    return one * (stylePreview.styleIds?.length ?? 0);
+  }
+  if (!projectId) throw new Error("this kind of job needs a project");
 
   if (type === "llm") {
     const { task } = llmJobInputSchema.parse(data);

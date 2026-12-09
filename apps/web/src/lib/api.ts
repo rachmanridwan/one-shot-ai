@@ -272,6 +272,14 @@ export const api = {
     }),
   duplicateStyle: (id: string) =>
     request<{ option: StyleOption }>(`/api/styles/${id}/duplicate`, { method: "POST" }),
+  /** What sample pictures for visual styles would cost: the ones with none, or exactly the ids given. */
+  stylePreviewQuote: (ids?: string[]) =>
+    request<{ count: number; quoteUsd: number }>(`/api/styles/previews/quote${ids && ids.length > 0 ? `?ids=${ids.join(",")}` : ""}`),
+  generateStylePreviews: (styleIds?: string[], confirm?: ConfirmOptions) =>
+    request<{ job: Job }>(`/api/styles/previews/generate${confirmQuery(confirm)}`, {
+      method: "POST",
+      body: JSON.stringify(styleIds ? { styleIds } : {}),
+    }),
   archiveStyle: (id: string) => request<{ ok: boolean }>(`/api/styles/${id}`, { method: "DELETE" }),
 
   // --- Workflows (written methods people upload) ---------------------------

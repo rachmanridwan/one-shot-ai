@@ -415,7 +415,12 @@ these rows, so existing projects keep their look.
 **Built (M4).** The old `presets` table and `projects.preset_id` are kept only so the
 carry-over could run once; drop them in a later migration. One look changed slightly:
 Neon tech captions were 0.05 of the frame height and are now 0.048, the shared default.
-The step 7 panel edits all five choices of a project. A content type with `skipHook`
+The Styles page has one tab per kind, with a preview on every card: looks and captions are one
+frame of the real composition, and each visual style also has a sample picture (the same
+neutral scene drawn in that style, made once through the picture settings, about $0.006 each at
+the draft price, and made again per style). Caption cards sit over one of those pictures. A
+sample picture is a paid job that belongs to no project, so it is quoted and asks before it
+spends. The step 7 panel edits all five choices of a project. A content type with `skipHook`
 marks step 3 as skipped. Choices made by the owner are shared with everyone; a
 member's are private to them.
 

@@ -82,10 +82,11 @@ export const demoVideoPropsWide: VideoProps = videoPropsSchema.parse({
  * A one-scene sample for previewing a look: the first demo scene with the given theme and
  * caption style. Used by the Styles page to show what a style does.
  */
-export function styleSampleProps(theme: Partial<VideoProps["theme"]>): VideoProps {
+export function styleSampleProps(theme: Partial<VideoProps["theme"]>, imageUrl: string | null = null): VideoProps {
   return videoPropsSchema.parse({
     ...demoVideoProps,
-    scenes: demoVideoProps.scenes.slice(0, 1),
+    // With a picture, the scene shows it behind the text, as a real scene would.
+    scenes: demoVideoProps.scenes.slice(0, 1).map((scene) => ({ ...scene, visualUrl: imageUrl })),
     theme: { ...demoVideoProps.theme, ...theme },
   });
 }

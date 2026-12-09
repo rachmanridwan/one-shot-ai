@@ -16,16 +16,17 @@ import {
   type VisualStylePayload,
 } from "@cg/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, Copy, Loader2, Pencil, Plus, X } from "lucide-react";
-import { useState } from "react";
+import { Archive, Copy, ImagePlus, Loader2, Pencil, Plus, RefreshCw, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { BeatsPreview, LookPreview, MoodPreview, TonePreview } from "@/components/style-previews";
 import { Input, Label, Textarea, fieldClass } from "@/components/ui/field";
+import { TERMINAL, useJobRunner } from "@/components/use-job";
 import { api, ApiError } from "@/lib/api";
 import { stylesQuery } from "@/lib/query";
-import { cn } from "@/lib/utils";
+import { cn, formatUsd } from "@/lib/utils";
 
 /**
  * Every style choice a video can use, in one screen: content types, visual styles,
@@ -84,9 +85,29 @@ export function StylesPage() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const queryClient = useQueryClient();
   const options = data?.options ?? [];
   const list = options.filter((option) => option.kind === kind);
   const label = STYLE_KIND_LABELS[kind];
+
+  // Sample pictures: one paid job for the styles that have none, or for one style to redo.
+  // The job belongs to no project, so the runner is given none.
+  const runner = useJobRunner("");
+  const missing = options.filter((option) => option.kind === "visual_style" && option.canEdit && !option.previewUrl);
+  const missingPrice = useQuery({
+    queryKey: ["style-preview-quote", missing.map((option) => option.id).join(",")],
+    queryFn: () => api.stylePreviewQuote(),
+    enabled: missing.length > 0,
+    staleTime: 3_000,
+  });
+  const status = runner.job?.status;
+  useEffect(() => {
+    if (!status || !TERMINAL.has(status)) return;
+    void queryClient.invalidateQueries({ queryKey: ["styles"] });
+    void queryClient.invalidateQueries({ queryKey: ["style-preview-quote"] });
+  }, [status, queryClient]);
+  // A caption is easiest to judge over a real picture, so caption cards use one that exists.
+  const samplePicture = options.find((option) => option.kind === "visual_style" && option.previewUrl)?.previewUrl ?? null;
 
   function chooseTab(next: StyleKind) {
     setKind(next);
@@ -142,6 +163,29 @@ export function StylesPage() {
       </div>
       <p className="text-xs text-muted-foreground">{label.hint}</p>
 
+      {kind === "visual_style" && (missing.length > 0 || runner.running) ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-3.5 py-3">
+          <p className="text-xs text-secondary-foreground">
+            {runner.running
+              ? "Making sample pictures. Each one is the same scene drawn in that style."
+              : `${missing.length} of these styles ${missing.length === 1 ? "has" : "have"} no sample picture yet. Each one draws the same scene in that style, so you can compare them.`}
+          </p>
+          <Button
+            size="sm"
+            disabled={runner.running || missing.length === 0}
+            onClick={() => void runner.run((confirm) => api.generateStylePreviews(undefined, confirm))}
+          >
+            {runner.running ? <Loader2 className="animate-spin" /> : <ImagePlus />}
+            {runner.running ? "Making pictures…" : `Make ${missing.length} ${missing.length === 1 ? "picture" : "pictures"}`}
+            {!runner.running && missingPrice.data && missingPrice.data.quoteUsd > 0 ? (
+              <span className="font-mono text-[11px] opacity-80">· {formatUsd(missingPrice.data.quoteUsd)}</span>
+            ) : null}
+          </Button>
+        </div>
+      ) : null}
+      {runner.error ? <p className="text-xs text-destructive">{runner.error}</p> : null}
+      {runner.job?.status === "failed" ? <p className="text-xs text-destructive">{runner.job.error}</p> : null}
+
       {error ? (
         <p className="rounded-lg border border-destructive/20 bg-destructive/8 px-3.5 py-3 text-sm text-destructive">{error}</p>
       ) : null}
@@ -162,7 +206,15 @@ export function StylesPage() {
         )}
       >
         {list.map((option) => (
-          <StyleCard key={option.id} option={option} onEdit={setDraft} onError={setError} />
+          <StyleCard
+            key={option.id}
+            option={option}
+            samplePicture={samplePicture}
+            busy={runner.running}
+            onRemake={() => void runner.run((confirm) => api.generateStylePreviews([option.id], confirm))}
+            onEdit={setDraft}
+            onError={setError}
+          />
         ))}
       </div>
 
@@ -176,16 +228,16 @@ export function StylesPage() {
 }
 
 /** What to show for a style: its look drawn by the real renderer, or its contents drawn small. */
-function StylePreview({ option }: { option: StyleOption }) {
+function StylePreview({ option, samplePicture }: { option: StyleOption; samplePicture: string | null }) {
   const payload = (option.payload ?? {}) as Record<string, unknown>;
   switch (option.kind) {
     case "visual_style": {
       const parsed = STYLE_PAYLOAD_SCHEMAS.visual_style.safeParse(payload);
-      return <LookPreview theme={parsed.success ? parsed.data.theme : undefined} />;
+      return <LookPreview theme={parsed.success ? parsed.data.theme : undefined} imageUrl={option.previewUrl} />;
     }
     case "caption_style": {
       const parsed = STYLE_PAYLOAD_SCHEMAS.caption_style.safeParse(payload);
-      return <LookPreview caption={parsed.success ? parsed.data : undefined} />;
+      return <LookPreview caption={parsed.success ? parsed.data : undefined} imageUrl={samplePicture} />;
     }
     case "content_type": {
       const parsed = STYLE_PAYLOAD_SCHEMAS.content_type.safeParse(payload);
@@ -200,10 +252,16 @@ function StylePreview({ option }: { option: StyleOption }) {
 
 function StyleCard({
   option,
+  samplePicture,
+  busy: jobBusy,
+  onRemake,
   onEdit,
   onError,
 }: {
   option: StyleOption;
+  samplePicture: string | null;
+  busy: boolean;
+  onRemake: () => void;
   onEdit: (draft: Draft) => void;
   onError: (message: string | null) => void;
 }) {
@@ -230,11 +288,11 @@ function StyleCard({
     <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-card">
       {portrait ? (
         <div className="bg-secondary p-2">
-          <StylePreview option={option} />
+          <StylePreview option={option} samplePicture={samplePicture} />
         </div>
       ) : (
         <div className="min-h-[104px] border-b border-border/60 bg-muted p-3">
-          <StylePreview option={option} />
+          <StylePreview option={option} samplePicture={samplePicture} />
         </div>
       )}
       <div className="flex flex-1 flex-col gap-1.5 p-3">
@@ -257,6 +315,15 @@ function StyleCard({
               }
             >
               <Pencil />
+            </IconAction>
+          ) : null}
+          {option.kind === "visual_style" && option.canEdit ? (
+            <IconAction
+              label={option.previewUrl ? `Make the sample picture of ${option.name} again` : `Make a sample picture for ${option.name}`}
+              disabled={busy || jobBusy}
+              onClick={onRemake}
+            >
+              {option.previewUrl ? <RefreshCw /> : <ImagePlus />}
             </IconAction>
           ) : null}
           <IconAction label={`Copy ${option.name}`} disabled={busy} onClick={() => duplicate.mutate()}>

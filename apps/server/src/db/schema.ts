@@ -102,6 +102,8 @@ export const styleOptions = pgTable(
     /** Came with the app as starter data. Still fully editable. */
     isSeed: boolean("is_seed").notNull().default(false),
     ownerId: uuid("owner_id").references(() => users.id, { onDelete: "set null" }),
+    /** A sample picture made in this style (visual styles only): a storage key. */
+    previewKey: text("preview_key"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt,
     updatedAt,

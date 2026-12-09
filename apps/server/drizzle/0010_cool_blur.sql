@@ -1,0 +1,1 @@
+ALTER TABLE "style_options" ADD COLUMN "preview_key" text;

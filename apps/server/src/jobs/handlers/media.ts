@@ -18,6 +18,7 @@ import {
 } from "../../db/schema";
 import { getImageSettings, getVoiceSettings } from "../../config";
 import { clipsHandler, referenceHandler } from "./clips";
+import { stylePreviewHandler } from "./style-previews";
 import { addAsset, selectAsset } from "../../data/assets";
 import { resolveProjectStyles } from "../../data/styles";
 import { getProjectRow, setStaleFlags } from "../../data/workspace";
@@ -189,6 +190,10 @@ export const visualsHandler: JobHandler = async ({
   data,
   reportProgress,
 }: HandlerContext) => {
+  // A sample picture for a visual style belongs to no project.
+  if (data && typeof data === "object" && "stylePreview" in data) {
+    return stylePreviewHandler({ dbJobId, projectId, userId, data, reportProgress } as HandlerContext);
+  }
   if (!projectId) throw new Error("visuals jobs require a projectId");
   // A reference picture for a clips project goes through the same queue.
   if (data && typeof data === "object" && "reference" in data) {

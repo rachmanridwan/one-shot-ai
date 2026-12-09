@@ -14,6 +14,7 @@ import {
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "../db/client";
 import { projects, styleOptions, type ProjectRow, type StyleOptionRow } from "../db/schema";
+import { storage } from "../storage";
 import { createLogger } from "../logger";
 import { LEGACY_PRESETS, STYLE_SEEDS } from "./seed/style-options";
 
@@ -85,8 +86,9 @@ export function canEditStyle(user: AuthUser, row: Pick<StyleOptionRow, "ownerId"
   return row.ownerId === null ? user.role === "owner" : row.ownerId === user.id;
 }
 
-export function toWireStyleOption(row: StyleOptionRow, user: AuthUser): StyleOption {
+export async function toWireStyleOption(row: StyleOptionRow, user: AuthUser): Promise<StyleOption> {
   return {
+    previewUrl: row.previewKey ? await storage.url(row.previewKey) : null,
     id: row.id,
     kind: row.kind,
     name: row.name,
@@ -110,7 +112,21 @@ export async function listStyleOptions(user: AuthUser, kind?: StyleKind): Promis
     .from(styleOptions)
     .where(kind ? and(visibleTo(user), eq(styleOptions.kind, kind)) : visibleTo(user))
     .orderBy(asc(styleOptions.kind), asc(styleOptions.createdAt), asc(styleOptions.name));
-  return rows.map((row) => toWireStyleOption(row, user));
+  return Promise.all(rows.map((row) => toWireStyleOption(row, user)));
+}
+
+/**
+ * The visual styles this person may give a sample picture: only ones they may change. With no
+ * ids, the ones that have no picture yet; with ids, exactly those (to make a picture again).
+ */
+export async function stylePreviewTargets(user: AuthUser, ids?: string[]): Promise<StyleOptionRow[]> {
+  const rows = await db
+    .select()
+    .from(styleOptions)
+    .where(and(visibleTo(user), eq(styleOptions.kind, "visual_style")))
+    .orderBy(asc(styleOptions.createdAt), asc(styleOptions.name));
+  const mine = rows.filter((row) => canEditStyle(user, row));
+  return ids ? mine.filter((row) => ids.includes(row.id)) : mine.filter((row) => !row.previewKey);
 }
 
 /** A choice this person can see and use (not archived), or undefined. */

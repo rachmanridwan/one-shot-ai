@@ -163,12 +163,28 @@ export const styleOptionSchema = z.object({
   shared: z.boolean(),
   /** Made by the person looking at it. */
   mine: z.boolean(),
+  /** A sample picture in this style (visual styles only), as a signed URL; null until it is made. */
+  previewUrl: z.string().nullable().default(null),
   /** This person may edit or archive it. */
   canEdit: z.boolean(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
 export type StyleOption = z.infer<typeof styleOptionSchema>;
+
+/** The one subject every style's sample picture shows, so the styles compare fairly. */
+export const STYLE_PREVIEW_SUBJECT =
+  "A young woman holding a warm cup of coffee beside a window in the early morning, calm and quiet, a few simple objects around her";
+
+/** Sample pictures for visual styles. No ids means every style the person can change that has none. */
+export const generateStylePreviewsInputSchema = z.object({
+  styleIds: z.array(z.string()).max(50).optional(),
+});
+export type GenerateStylePreviewsInput = z.infer<typeof generateStylePreviewsInputSchema>;
+
+export const stylePreviewJobInputSchema = z.object({
+  stylePreview: z.object({ styleIds: z.array(z.string()).nullable().optional() }),
+});
 
 export const listStylesResponseSchema = z.object({ options: z.array(styleOptionSchema) });
 export type ListStylesResponse = z.infer<typeof listStylesResponseSchema>;

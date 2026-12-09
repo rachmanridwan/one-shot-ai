@@ -13,14 +13,16 @@ import {
 import { eq, inArray, sql } from "drizzle-orm";
 import { createApp } from "../api/app";
 import { issueSession } from "../auth";
-import { readSetting, writeSetting, getClipSettings } from "../config";
+import { getImageSettings, readSetting, writeSetting, getClipSettings } from "../config";
 import { estimateProduction } from "../data/costEstimate";
 import { quoteJob } from "../data/quote";
 import { loadWorkspace } from "../data/workspace";
 import { closeDb, db } from "../db/client";
-import { assets, jobs, projects, users } from "../db/schema";
+import { assets, jobs, projects, styleOptions, users } from "../db/schema";
 import { clipsHandler, referenceHandler } from "../jobs/handlers/clips";
 import { llmHandler } from "../jobs/handlers/llm";
+import { stylePreviewHandler } from "../jobs/handlers/style-previews";
+import { listStyleOptions, stylePreviewTargets } from "../data/styles";
 import { voiceHandler } from "../jobs/handlers/media";
 import type { HandlerContext } from "../jobs/handler";
 import { createJobRow } from "../jobs/store";
@@ -70,20 +72,24 @@ const previous = {
   llm: await readSetting("llm"),
   voice: await readSetting("voice"),
   clips: await readSetting("clips"),
+  images: await readSetting("images"),
 };
-const restore = async (key: "llm" | "voice" | "clips", value: unknown) => {
+const restore = async (key: "llm" | "voice" | "clips" | "images", value: unknown) => {
   if (value === null || value === undefined) await db.execute(sql`delete from settings where key = ${key}`);
   else await writeSetting(key, value);
 };
 
 let userId = "";
 let projectId = "";
+let createdStyleId = "";
 try {
   const base = (await getClipSettings()).settings;
   const mockClips: ClipSettings = { ...base, provider: "mock" };
   await writeSetting("llm", { provider: "mock", model: "mock-deterministic-v1", inputUsdPer1M: 0, outputUsdPer1M: 0, maxOutputTokens: 4000, reasoningEffort: "" });
   await writeSetting("voice", { provider: "mock", modelId: "eleven_multilingual_v2", usdPer1kCredits: 0.2, creditFactor: 1 });
   await writeSetting("clips", mockClips);
+  const baseImages = (await getImageSettings()).settings;
+  await writeSetting("images", { ...baseImages, provider: "mock" });
 
   const [user] = await db
     .insert(users)
@@ -193,10 +199,63 @@ try {
   const estimate = await estimateProduction(projectId);
   check("the production estimate counts the clips still to buy", estimate.clipsUsd > 0 && estimate.expectedUsd >= estimate.clipsUsd, JSON.stringify(estimate));
   check("... and the worst case is above the expected cost", estimate.worstCaseUsd > estimate.expectedUsd);
+
+  // --- Sample pictures for visual styles -----------------------------------------------
+  console.log("style previews");
+  const member = { id: userId, email: `${tag}@example.test`, name: "clips selftest", role: "member" as const };
+  const [ownStyle] = await db
+    .insert(styleOptions)
+    .values({
+      kind: "visual_style",
+      name: `${tag} look`,
+      payload: { imageStyle: "flat paper cut-out look, soft pastel colours", theme: { fontFamily: "Inter", background: "#101820", foreground: "#ffffff", accent: "#ff8800" } },
+      ownerId: userId,
+    })
+    .returning();
+  if (!ownStyle) throw new Error("no test style");
+  createdStyleId = ownStyle.id;
+
+  check("a member's own visual style with no picture is a target", (await stylePreviewTargets(member)).some((row) => row.id === ownStyle.id));
+  check("... and a shared one, which they may not change, is not", !(await stylePreviewTargets(member)).some((row) => row.ownerId === null));
+
+  await stylePreviewHandler(await ctx({ stylePreview: { styleIds: [ownStyle.id] } }));
+  const [made] = await db.select().from(styleOptions).where(eq(styleOptions.id, ownStyle.id));
+  check("the picture is made, saved and recorded on the style", Boolean(made?.previewKey) && (await storage.exists(made!.previewKey!)));
+  const listed = (await listStyleOptions(member, "visual_style")).find((option) => option.id === ownStyle.id);
+  check("the style list gives a link to the picture", typeof listed?.previewUrl === "string" && listed.previewUrl.length > 0);
+  check("a style with a picture is no longer a target unless asked for by id", !(await stylePreviewTargets(member)).some((row) => row.id === ownStyle.id) && (await stylePreviewTargets(member, [ownStyle.id])).length === 1);
+
+  const firstKey = made!.previewKey!;
+  await stylePreviewHandler(await ctx({ stylePreview: { styleIds: [ownStyle.id] } }));
+  const [again] = await db.select().from(styleOptions).where(eq(styleOptions.id, ownStyle.id));
+  check("making it again replaces the picture and removes the old file", again?.previewKey !== firstKey && !(await storage.exists(firstKey)) && (await storage.exists(again!.previewKey!)));
+
+  const sharedStyle = (await db.select().from(styleOptions).where(eq(styleOptions.kind, "visual_style"))).find((row) => row.ownerId === null);
+  let previewRefused = false;
+  try { await stylePreviewHandler(await ctx({ stylePreview: { styleIds: [sharedStyle!.id] } })); } catch (error) { previewRefused = /no visual styles/i.test(String(error)); }
+  const [sharedAfter] = await db.select().from(styleOptions).where(eq(styleOptions.id, sharedStyle!.id));
+  check("a member cannot make a picture for a shared style, and it is left untouched", previewRefused && sharedAfter?.previewKey === sharedStyle?.previewKey);
+
+  const noUserAsked = await app.request("/api/styles/previews/generate", { method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ styleIds: [sharedStyle!.id] }) });
+  check("asking for a shared style by id through the API is refused", noUserAsked.status === 400);
+
+  await writeSetting("images", { ...baseImages, provider: "fal" });
+  const twoPictures = await quoteJob(null, "image", { stylePreview: { styleIds: [ownStyle.id, ownStyle.id] } });
+  const onePicture = await quoteJob(null, "image", { stylePreview: { styleIds: [ownStyle.id] } });
+  check("sample pictures are quoted one picture each at the current price", onePicture > 0 && Math.abs(twoPictures - 2 * onePicture) < 1e-9, `${onePicture} ${twoPictures}`);
+  check("a quote for pictures that belong to no project needs no project", (await quoteJob(null, "image", { stylePreview: { styleIds: [] } })) === 0);
 } finally {
   await restore("llm", previous.llm);
   await restore("voice", previous.voice);
   await restore("clips", previous.clips);
+  await restore("images", previous.images);
+
+  if (createdStyleId) {
+    const [row] = await db.select().from(styleOptions).where(eq(styleOptions.id, createdStyleId));
+    if (row?.previewKey) await storage.delete(row.previewKey).catch(() => undefined);
+    await db.execute(sql`delete from usage_logs where user_id = ${userId} and project_id is null`);
+    await db.delete(styleOptions).where(eq(styleOptions.id, createdStyleId));
+  }
 
   if (projectId) {
     const rows = await db.select({ key: assets.storageKey }).from(assets).where(eq(assets.projectId, projectId));

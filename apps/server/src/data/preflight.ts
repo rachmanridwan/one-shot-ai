@@ -16,7 +16,7 @@ import { loadWorkspace } from "./workspace";
  * Only voice and pictures are checked; they are the two prepaid or capped accounts.
  */
 export async function preflightWarnings(
-  projectId: string,
+  projectId: string | null,
   type: JobType,
   data: unknown,
   quoteUsd: number,
@@ -33,6 +33,7 @@ export async function preflightWarnings(
     });
   }
 
+  if (!projectId) return [];
   const workspace = await loadWorkspace(projectId);
   if (!workspace) return [];
   const input = voiceJobInputSchema.parse(data ?? {});

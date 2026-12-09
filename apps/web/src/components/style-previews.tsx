@@ -21,27 +21,33 @@ import { cn } from "@/lib/utils";
 export function LookPreview({
   theme = DEFAULT_VISUAL_STYLE.theme,
   caption = DEFAULT_CAPTION_STYLE,
+  imageUrl = null,
   className,
 }: {
   theme?: VisualStylePayload["theme"];
   caption?: CaptionStylePayload;
+  /** A real picture to show behind the text, such as a style's own sample picture. */
+  imageUrl?: string | null;
   className?: string;
 }) {
   const props = useMemo(() => {
     const scale = Number.isFinite(caption.scale) ? Math.min(0.12, Math.max(0.02, caption.scale)) : DEFAULT_CAPTION_STYLE.scale;
     try {
-      return styleSampleProps({
-        fontFamily: theme.fontFamily.trim() || "Inter",
-        background: theme.background,
-        foreground: theme.foreground,
-        accent: theme.accent,
-        captionStyle: caption.style,
-        captionScale: scale,
-      });
+      return styleSampleProps(
+        {
+          fontFamily: theme.fontFamily.trim() || "Inter",
+          background: theme.background,
+          foreground: theme.foreground,
+          accent: theme.accent,
+          captionStyle: caption.style,
+          captionScale: scale,
+        },
+        imageUrl,
+      );
     } catch {
       return null;
     }
-  }, [theme.fontFamily, theme.background, theme.foreground, theme.accent, caption.style, caption.scale]);
+  }, [theme.fontFamily, theme.background, theme.foreground, theme.accent, caption.style, caption.scale, imageUrl]);
 
   return (
     <div className={cn("overflow-hidden rounded-md bg-black", className)}>

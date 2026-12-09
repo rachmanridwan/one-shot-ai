@@ -37,10 +37,12 @@ const dollars = (value: number) => `$${value.toFixed(value < 0.1 ? 3 : 2)}`;
  */
 export async function enqueuePaidJob(
   c: Context,
-  input: { type: JobType; projectId: string; data: unknown; maxAttempts: number },
+  input: { type: JobType; projectId: string | null; data: unknown; maxAttempts: number },
 ): Promise<Response> {
-  const project = await getProjectRow(input.projectId);
-  if (!project) return c.json({ error: "not found" }, 404);
+  // Most paid work belongs to a project. A few things (sample pictures for a style) do not:
+  // they have no per-video budget, so they simply ask before spending.
+  const project = input.projectId ? await getProjectRow(input.projectId) : null;
+  if (input.projectId && !project) return c.json({ error: "not found" }, 404);
 
   const user = currentUser(c);
   const quoteUsd = await quoteJob(input.projectId, input.type, input.data);
@@ -73,18 +75,21 @@ export async function enqueuePaidJob(
     }
 
     const confirmed = c.req.query("confirm") === "1";
-    if (confirmed && c.req.query("dontAskAgain") === "1" && !project.alertDismissed) {
+    if (project && confirmed && c.req.query("dontAskAgain") === "1" && !project.alertDismissed) {
       await db.update(projects).set({ alertDismissed: true }).where(eq(projects.id, project.id));
     }
 
     if (!confirmed) {
       const alertUsd = (await getBudgetSettings()).settings.perVideoAlertUsd;
-      const spent = await spentUsd(project.id);
-      const pastAlert =
-        !project.alertDismissed && quoteUsd >= MIN_CONFIRM_USD && spent + quoteUsd > alertUsd;
+      const spent = project ? await spentUsd(project.id) : 0;
+      const pastAlert = project
+        ? !project.alertDismissed && quoteUsd >= MIN_CONFIRM_USD && spent + quoteUsd > alertUsd
+        : false;
+      // Work with no project has no budget to pass, so a real price is simply confirmed once.
+      const askAnyway = !project && quoteUsd >= MIN_CONFIRM_USD;
       const warnings = await preflightWarnings(input.projectId, input.type, input.data, quoteUsd).catch(() => []);
 
-      if (pastAlert || warnings.length > 0) {
+      if (pastAlert || askAnyway || warnings.length > 0) {
         const parts = [
           pastAlert
             ? `This costs about ${dollars(quoteUsd)} and takes this video to ${dollars(spent + quoteUsd)}, past your ${dollars(alertUsd)} alert.`
