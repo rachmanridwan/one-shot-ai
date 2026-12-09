@@ -8,6 +8,8 @@ import {
   assignBeats,
   budgetSettingsSchema,
   correctedPrice,
+  excerptOf,
+  projectListDetails,
   findBalanceShortfalls,
   spendWarnings,
   computeProjectProgress,
@@ -343,6 +345,30 @@ check("a row for a model that is no longer set cannot be applied", !correctedPri
 check("a nonsense factor or unknown purchase is refused", !correctedPrice({ capability: "llm", model: "gpt-x" }, 0, prices as never).ok && !correctedPrice({ capability: "llm", model: "gpt-x" }, Number.NaN, prices as never).ok && !correctedPrice({ capability: "music", model: "m" }, 1.2, prices as never).ok);
 check("a correction past the allowed maximum is refused, not saved wrong", !correctedPrice({ capability: "tts", model: "eleven_flash_v2_5" }, 1000, prices as never).ok);
 check("a corrected price is rounded to six significant digits", (correctedPrice({ capability: "tts", model: "eleven_flash_v2_5" }, 1 / 3, prices as never) as { settings: { usdPer1kCredits: number } }).settings.usdPer1kCredits === 0.0666667);
+
+// --- Projects list: what tells projects apart -------------------------------------
+
+const listAsset = (over: Record<string, unknown>) => ({ id: "a", projectId: "p", sceneId: null, kind: "image", storageKey: "k", source: "ai", version: 1, isSelected: true, meta: {}, durationMs: null, width: null, height: null, provider: null, model: null, url: "https://x/a.png", createdAt: "2026-12-01T00:00:00.000Z", ...over });
+const listScene = (id: string, order: number, narration: string) => ({ id, order, narration });
+const listProgress = { steps: [{ step: 1, id: "topic", state: "done", detail: null }, { step: 2, id: "angle", state: "todo", detail: null }], completed: 1, next: 2 };
+const listFor = (pipeline: string, over: Record<string, unknown>) => projectListDetails({ project: { pipeline, dialogue: "" }, scenes: [], assets: [], angles: [], ...over } as never, listProgress as never);
+
+check("an excerpt is whitespace-tidied and cut with an ellipsis", excerptOf("  one   two \n three ") === "one two three" && excerptOf("x".repeat(300)).length === 140 && excerptOf("x".repeat(300)).endsWith("…"));
+const opening = listFor("narrated", {
+  scenes: [listScene("s2", 1, "Second line."), listScene("s1", 0, "Opening line.")],
+  assets: [listAsset({ id: "i2", sceneId: "s2", url: "https://x/second.png" }), listAsset({ id: "i1", sceneId: "s1", url: "https://x/first.png" })],
+});
+check("a narrated project shows the opening scene's picture and its opening line", opening.thumbnailUrl === "https://x/first.png" && opening.excerpt === "Opening line.");
+check("without the opening scene's picture, any chosen picture will do", listFor("narrated", { scenes: [listScene("s1", 0, "a")], assets: [listAsset({ sceneId: "s9", url: "https://x/other.png" })] }).thumbnailUrl === "https://x/other.png");
+check("a picture that was not chosen is never the thumbnail", listFor("narrated", { scenes: [listScene("s1", 0, "a")], assets: [listAsset({ sceneId: "s1", isSelected: false })] }).thumbnailUrl === null);
+check("a project with nothing yet has no picture and no opening line", (() => { const d = listFor("narrated", {}); return d.thumbnailUrl === null && d.excerpt === "" && d.sceneCount === 0; })());
+check("before a script, the chosen angle stands in for the opening line", listFor("narrated", { angles: [{ text: "Why coffee waits", isSelected: true }] }).excerpt === "Why coffee waits");
+const clipsList = listFor("clips", {
+  project: { pipeline: "clips", dialogue: "Waktu nggak ada. Ya udah." },
+  assets: [listAsset({ id: "r2", kind: "reference", url: "https://x/prop.png", createdAt: "2026-12-02T00:00:00.000Z" }), listAsset({ id: "r1", kind: "reference", url: "https://x/character.png", createdAt: "2026-12-01T00:00:00.000Z" })],
+});
+check("a clips project shows its main character and its words", clipsList.thumbnailUrl === "https://x/character.png" && clipsList.excerpt === "Waktu nggak ada. Ya udah.");
+check("the step states follow the project's own steps", clipsList.stepStates.join() === "done,todo");
 
 // --- Settings layer ------------------------------------------------------
 

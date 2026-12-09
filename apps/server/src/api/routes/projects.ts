@@ -1,6 +1,7 @@
 import {
   computeProjectProgress,
   createProjectSchema,
+  projectListDetails,
   projectStylesInputSchema,
   projectWorkflowInputSchema,
   updateProjectSchema,
@@ -32,6 +33,20 @@ projectRoutes.get("/", async (c) => {
     .orderBy(desc(projects.updatedAt))
     .limit(100);
 
+  // What each project has cost so far, in one query for the whole list.
+  const spentRows =
+    rows.length === 0
+      ? []
+      : (
+          await db.execute<{ project_id: string; spent: number }>(sql`
+            select project_id, sum(cost_usd)::double precision as spent
+            from usage_logs
+            where project_id in (${sql.join(rows.map((row) => sql`${row.id}`), sql`, `)})
+            group by project_id
+          `)
+        ).rows;
+  const spentBy = new Map(spentRows.map((row) => [row.project_id, Number(row.spent)]));
+
   // Progress is computed from what exists, exactly as the workspace stepper does,
   // so the list can never disagree with the project page. Batched so a long list
   // does not open hundreds of queries at once.
@@ -41,6 +56,7 @@ projectRoutes.get("/", async (c) => {
       rows.slice(start, start + 8).map(async (row): Promise<ProjectListItem> => {
         const workspace = await loadWorkspace(row.id);
         const progress = workspace ? computeProjectProgress(workspace) : null;
+        const details = workspace && progress ? projectListDetails(workspace, progress) : null;
         return {
           ...toWireProject(row),
           progress: {
@@ -48,6 +64,11 @@ projectRoutes.get("/", async (c) => {
             total: progress?.steps.length ?? 11,
             nextStep: progress?.next ?? 1,
           },
+          thumbnailUrl: details?.thumbnailUrl ?? null,
+          excerpt: details?.excerpt ?? "",
+          sceneCount: details?.sceneCount ?? 0,
+          spentUsd: spentBy.get(row.id) ?? 0,
+          stepStates: details?.stepStates ?? [],
         };
       }),
     );

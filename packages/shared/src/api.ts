@@ -107,6 +107,14 @@ export const projectListItemSchema = projectSchema.extend({
     /** The first step that is not fully done. */
     nextStep: z.number().int().min(1),
   }),
+  /** What tells one project from another on the Projects page (see projectList.ts). */
+  thumbnailUrl: z.string().nullable().default(null),
+  excerpt: z.string().default(""),
+  sceneCount: z.number().int().min(0).default(0),
+  /** What this project has cost so far, from the usage ledger. */
+  spentUsd: z.number().min(0).default(0),
+  /** One state per step, for the segmented progress. */
+  stepStates: z.array(z.enum(["done", "partial", "stale", "todo"])).default([]),
 });
 export type ProjectListItem = z.infer<typeof projectListItemSchema>;
 
