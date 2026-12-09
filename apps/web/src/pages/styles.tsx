@@ -12,15 +12,16 @@ import {
   type ContentTypePayload,
   type StyleKind,
   type StyleOption,
+  type TonePayload,
   type VisualStylePayload,
 } from "@cg/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Loader2, Pencil, Plus, Archive, X } from "lucide-react";
+import { Archive, Copy, Loader2, Pencil, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { PageHeader } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/feedback";
+import { BeatsPreview, LookPreview, MoodPreview, TonePreview } from "@/components/style-previews";
 import { Input, Label, Textarea, fieldClass } from "@/components/ui/field";
 import { api, ApiError } from "@/lib/api";
 import { stylesQuery } from "@/lib/query";
@@ -64,101 +65,140 @@ function blankPayload(kind: StyleKind): unknown {
   }
 }
 
+const TAB_KEY = "cg:styles-tab";
+const readTab = (): StyleKind => {
+  try {
+    const stored = localStorage.getItem(TAB_KEY);
+    return (STYLE_KINDS as readonly string[]).includes(stored ?? "") ? (stored as StyleKind) : "content_type";
+  } catch {
+    return "content_type";
+  }
+};
+
+/** Looks and captions are shown as a portrait frame, so their cards are narrower and there are more per row. */
+const PORTRAIT: ReadonlySet<StyleKind> = new Set(["visual_style", "caption_style"]);
+
 export function StylesPage() {
   const { data, isPending, isError } = useQuery(stylesQuery);
+  const [kind, setKind] = useState<StyleKind>(readTab);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const options = data?.options ?? [];
+  const list = options.filter((option) => option.kind === kind);
+  const label = STYLE_KIND_LABELS[kind];
+
+  function chooseTab(next: StyleKind) {
+    setKind(next);
+    setDraft(null);
+    setError(null);
+    try {
+      localStorage.setItem(TAB_KEY, next);
+    } catch {
+      // Remembering the tab is a convenience; the page works without it.
+    }
+  }
 
   return (
     <div className="space-y-4">
       <PageHeader
         title="Styles"
-        description="The choices a project can use: what kind of video it is, how it looks, how it sounds and how it is captioned. Edit the starter set or add your own."
+        description="The choices a project can use. Pick a kind, and see each one before you use it."
+        actions={
+          <Button
+            onClick={() => {
+              setError(null);
+              setDraft({ id: null, kind, name: "", description: "", payload: blankPayload(kind) });
+            }}
+          >
+            <Plus />
+            Add {label.singular.toLowerCase()}
+          </Button>
+        }
       />
 
+      <div role="tablist" aria-label="Kinds of style" className="flex flex-wrap gap-1.5">
+        {STYLE_KINDS.map((value) => {
+          const count = options.filter((option) => option.kind === value).length;
+          const active = value === kind;
+          return (
+            <button
+              key={value}
+              role="tab"
+              type="button"
+              aria-selected={active}
+              onClick={() => chooseTab(value)}
+              className={cn(
+                "min-h-8 rounded-md border px-3 py-1 text-[12.5px] font-medium transition-[transform,background-color,color,border-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97]",
+                active
+                  ? "border-primary bg-primary-soft text-primary"
+                  : "border-input bg-card text-secondary-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+              )}
+            >
+              {STYLE_KIND_LABELS[value].plural} <span className="font-mono text-[11px] opacity-70">{count}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-xs text-muted-foreground">{label.hint}</p>
+
       {error ? (
-        <p className="rounded-lg border border-destructive/20 bg-destructive/8 px-3.5 py-3 text-sm text-destructive">
-          {error}
-        </p>
+        <p className="rounded-lg border border-destructive/20 bg-destructive/8 px-3.5 py-3 text-sm text-destructive">{error}</p>
       ) : null}
-      {isError ? (
-        <p className="text-sm text-destructive">Could not load the styles.</p>
-      ) : null}
+      {isError ? <p className="text-sm text-destructive">Could not load the styles.</p> : null}
 
       {draft ? (
-        <StyleEditor
-          key={draft.id ?? `new-${draft.kind}`}
-          draft={draft}
-          onClose={() => setDraft(null)}
-          onError={setError}
-        />
+        <StyleEditor key={draft.id ?? `new-${draft.kind}`} draft={draft} onClose={() => setDraft(null)} onError={setError} />
       ) : null}
 
       {isPending ? <p className="text-muted-foreground">Loading…</p> : null}
 
-      {STYLE_KINDS.map((kind) => {
-        const label = STYLE_KIND_LABELS[kind];
-        const list = options.filter((option) => option.kind === kind);
-        return (
-          <Card key={kind}>
-            <CardHeader className="flex-row items-start justify-between gap-3">
-              <div>
-                <CardTitle>{label.plural}</CardTitle>
-                <CardDescription>{label.hint}</CardDescription>
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setError(null);
-                  setDraft({ id: null, kind, name: "", description: "", payload: blankPayload(kind) });
-                }}
-              >
-                <Plus />
-                Add
-              </Button>
-            </CardHeader>
-            <CardContent className="p-0">
-              {list.length === 0 && !isPending ? (
-                <p className="px-4 pb-4 text-sm text-muted-foreground">
-                  None yet. Projects use the plain default for this choice.
-                </p>
-              ) : (
-                list.map((option) => (
-                  <OptionRow key={option.id} option={option} onEdit={setDraft} onError={setError} />
-                ))
-              )}
-            </CardContent>
-          </Card>
-        );
-      })}
+      <div
+        className={cn(
+          "grid gap-4",
+          PORTRAIT.has(kind)
+            ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6"
+            : "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
+        )}
+      >
+        {list.map((option) => (
+          <StyleCard key={option.id} option={option} onEdit={setDraft} onError={setError} />
+        ))}
+      </div>
+
+      {list.length === 0 && !isPending ? (
+        <p className="py-8 text-center text-sm text-muted-foreground">
+          None yet. Projects use the plain default for this choice.
+        </p>
+      ) : null}
     </div>
   );
 }
 
-function summarise(option: StyleOption): string {
+/** What to show for a style: its look drawn by the real renderer, or its contents drawn small. */
+function StylePreview({ option }: { option: StyleOption }) {
   const payload = (option.payload ?? {}) as Record<string, unknown>;
   switch (option.kind) {
-    case "content_type": {
-      const beats = Array.isArray(payload.beats) ? (payload.beats as Beat[]) : [];
-      return beats.map((beat) => beat.name).join(" → ");
-    }
     case "visual_style": {
-      const theme = (payload.theme ?? {}) as Record<string, string>;
-      return `${theme.fontFamily ?? ""}`;
+      const parsed = STYLE_PAYLOAD_SCHEMAS.visual_style.safeParse(payload);
+      return <LookPreview theme={parsed.success ? parsed.data.theme : undefined} />;
+    }
+    case "caption_style": {
+      const parsed = STYLE_PAYLOAD_SCHEMAS.caption_style.safeParse(payload);
+      return <LookPreview caption={parsed.success ? parsed.data : undefined} />;
+    }
+    case "content_type": {
+      const parsed = STYLE_PAYLOAD_SCHEMAS.content_type.safeParse(payload);
+      return parsed.success ? <BeatsPreview payload={parsed.data} /> : null;
     }
     case "tone":
-      return String(payload.instruction ?? "");
-    case "caption_style":
-      return String(payload.style ?? "");
+      return <TonePreview instruction={String((payload as Partial<TonePayload>).instruction ?? "")} />;
     case "music_mood":
-      return String(payload.mood ?? "");
+      return <MoodPreview mood={String(payload.mood ?? "")} />;
   }
 }
 
-function OptionRow({
+function StyleCard({
   option,
   onEdit,
   onError,
@@ -183,77 +223,86 @@ function OptionRow({
     onSuccess: refresh,
     onError: fail,
   });
-
-  const theme =
-    option.kind === "visual_style"
-      ? ((option.payload as VisualStylePayload | undefined)?.theme ?? null)
-      : null;
   const busy = duplicate.isPending || archive.isPending;
+  const portrait = PORTRAIT.has(option.kind);
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border/60 px-4 py-3 last:border-b-0">
-      {theme ? (
-        <div
-          className="flex h-8 w-10 shrink-0 flex-col justify-between overflow-hidden rounded-md border border-border p-1"
-          style={{ background: theme.background }}
-          aria-hidden
-        >
-          <span className="h-0.5 w-3/5 rounded-full" style={{ background: theme.foreground }} />
-          <span className="h-1 w-full rounded-full" style={{ background: theme.accent }} />
+    <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-card">
+      {portrait ? (
+        <div className="bg-secondary p-2">
+          <StylePreview option={option} />
         </div>
-      ) : null}
-      <div className="min-w-0 flex-1 basis-56">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <strong className="truncate font-semibold">{option.name}</strong>
-          {option.isSeed ? <Badge tone="muted">starter</Badge> : null}
-          {option.mine ? <Badge tone="primary">mine</Badge> : null}
-          {option.shared && !option.mine ? <Badge tone="muted">shared</Badge> : null}
+      ) : (
+        <div className="min-h-[104px] border-b border-border/60 bg-muted p-3">
+          <StylePreview option={option} />
         </div>
-        <div className="truncate text-xs text-muted-foreground">
-          {option.description || summarise(option)}
+      )}
+      <div className="flex flex-1 flex-col gap-1.5 p-3">
+        <div className="min-w-0">
+          <strong className="line-clamp-1 text-sm font-semibold">{option.name}</strong>
+          <div className="mt-0.5 flex flex-wrap gap-1 text-[11px] text-muted-foreground">
+            {option.isSeed ? <span>starter</span> : null}
+            {option.mine ? <span className="font-medium text-primary">· mine</span> : null}
+            {option.shared && !option.mine && !option.isSeed ? <span>· shared</span> : null}
+          </div>
         </div>
-      </div>
-      <div className="flex items-center gap-1.5">
-        {option.canEdit ? (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy}
-            onClick={() =>
-              onEdit({
-                id: option.id,
-                kind: option.kind,
-                name: option.name,
-                description: option.description,
-                payload: option.payload,
-              })
-            }
-          >
-            <Pencil />
-            Edit
-          </Button>
-        ) : null}
-        <Button size="sm" variant="ghost" disabled={busy} onClick={() => duplicate.mutate()}>
-          {duplicate.isPending ? <Loader2 className="animate-spin" /> : <Copy />}
-          Copy
-        </Button>
-        {option.canEdit ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy}
-            onClick={() => {
-              if (window.confirm(`Archive "${option.name}"? Projects that use it keep working, and it leaves the lists.`)) {
-                archive.mutate();
+        {option.description ? <p className="line-clamp-2 text-xs leading-snug text-muted-foreground">{option.description}</p> : null}
+        <div className="mt-auto flex items-center gap-0.5 pt-1">
+          {option.canEdit ? (
+            <IconAction
+              label={`Edit ${option.name}`}
+              disabled={busy}
+              onClick={() =>
+                onEdit({ id: option.id, kind: option.kind, name: option.name, description: option.description, payload: option.payload })
               }
-            }}
-          >
-            {archive.isPending ? <Loader2 className="animate-spin" /> : <Archive />}
-            Archive
-          </Button>
-        ) : null}
+            >
+              <Pencil />
+            </IconAction>
+          ) : null}
+          <IconAction label={`Copy ${option.name}`} disabled={busy} onClick={() => duplicate.mutate()}>
+            {duplicate.isPending ? <Loader2 className="animate-spin" /> : <Copy />}
+          </IconAction>
+          {option.canEdit ? (
+            <IconAction
+              label={`Archive ${option.name}`}
+              disabled={busy}
+              onClick={() => {
+                if (window.confirm(`Archive "${option.name}"? Projects that use it keep working, and it leaves the lists.`)) {
+                  archive.mutate();
+                }
+              }}
+            >
+              {archive.isPending ? <Loader2 className="animate-spin" /> : <Archive />}
+            </IconAction>
+          ) : null}
+        </div>
       </div>
     </div>
+  );
+}
+
+function IconAction({
+  label,
+  onClick,
+  disabled,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="grid size-7 place-items-center rounded-md text-muted-foreground transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.94] disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-accent [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
+    >
+      {children}
+    </button>
   );
 }
 
@@ -354,7 +403,14 @@ function StyleEditor({
           <ContentTypeFields value={draft.payload as ContentTypePayload} onChange={setPayload} />
         ) : null}
         {draft.kind === "visual_style" ? (
-          <VisualStyleFields value={draft.payload as VisualStylePayload} onChange={setPayload} />
+          <div className="flex flex-wrap gap-4">
+            <div className="w-32 shrink-0">
+              <LookPreview theme={(draft.payload as VisualStylePayload).theme} />
+            </div>
+            <div className="min-w-[16rem] flex-1">
+              <VisualStyleFields value={draft.payload as VisualStylePayload} onChange={setPayload} />
+            </div>
+          </div>
         ) : null}
         {draft.kind === "tone" ? (
           <div className="space-y-1.5">
@@ -368,7 +424,14 @@ function StyleEditor({
           </div>
         ) : null}
         {draft.kind === "caption_style" ? (
-          <CaptionFields value={draft.payload as CaptionStylePayload} onChange={setPayload} />
+          <div className="flex flex-wrap gap-4">
+            <div className="w-32 shrink-0">
+              <LookPreview caption={draft.payload as CaptionStylePayload} />
+            </div>
+            <div className="min-w-[16rem] flex-1">
+              <CaptionFields value={draft.payload as CaptionStylePayload} onChange={setPayload} />
+            </div>
+          </div>
         ) : null}
         {draft.kind === "music_mood" ? (
           <div className="space-y-1.5">

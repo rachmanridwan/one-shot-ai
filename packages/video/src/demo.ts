@@ -77,3 +77,15 @@ export const demoVideoPropsWide: VideoProps = videoPropsSchema.parse({
   ...demoVideoProps,
   format: { width: 1920, height: 1080, fps: 30 },
 });
+
+/**
+ * A one-scene sample for previewing a look: the first demo scene with the given theme and
+ * caption style. Used by the Styles page to show what a style does.
+ */
+export function styleSampleProps(theme: Partial<VideoProps["theme"]>): VideoProps {
+  return videoPropsSchema.parse({
+    ...demoVideoProps,
+    scenes: demoVideoProps.scenes.slice(0, 1),
+    theme: { ...demoVideoProps.theme, ...theme },
+  });
+}
