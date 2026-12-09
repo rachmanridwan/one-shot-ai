@@ -14,7 +14,6 @@ import { DiagnosticsPage } from "@/pages/diagnostics";
 import { LoginPage } from "@/pages/login";
 import { InvitePage } from "@/pages/invite";
 import { NewProjectPage } from "@/pages/new-project";
-import { PreviewPage } from "@/pages/preview";
 import { ProjectPage } from "@/pages/project";
 import { SettingsPage } from "@/pages/settings";
 import { SpendPage } from "@/pages/spend";
@@ -151,12 +150,6 @@ const usersRoute = createRoute({
   },
 });
 
-const previewRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: "/preview",
-  component: PreviewPage,
-});
-
 const routeTree = rootRoute.addChildren([
   loginRoute,
   inviteRoute,
@@ -165,7 +158,6 @@ const routeTree = rootRoute.addChildren([
     newProjectRoute,
     projectRoute,
     diagnosticsRoute,
-    previewRoute,
     settingsRoute,
     spendRoute,
     stylesRoute,

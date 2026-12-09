@@ -677,6 +677,7 @@ export function RenderPanel({
   workspace: Workspace;
 }) {
   const runner = useJobRunner(projectId);
+  const [safeArea, setSafeArea] = useState(false);
   const props = useQuery({
     queryKey: ["video-props", projectId],
     queryFn: () => api.videoProps(projectId),
@@ -741,8 +742,27 @@ export function RenderPanel({
         <Card className="overflow-hidden">
           <div className="grid place-items-center bg-black/90 p-3">
             <div className="w-full" style={{ maxWidth: "min(100%, 300px)" }}>
-              <VideoPlayer inputProps={props.data.videoProps} loop />
+              <VideoPlayer inputProps={{ ...props.data.videoProps, showSafeArea: safeArea }} loop />
             </div>
+          </div>
+          <div className="flex items-center justify-between gap-3 border-t border-border/60 px-3 py-2">
+            <span className="text-[11px] text-muted-foreground">
+              Safe area shows where platform buttons and captions can cover the picture. It is not part of the export.
+            </span>
+            {/* Pressable things should feel like they heard you: a small press, no hover on touch. */}
+            <button
+              type="button"
+              aria-pressed={safeArea}
+              onClick={() => setSafeArea((on) => !on)}
+              className={cn(
+                "shrink-0 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-[transform,background-color,color,border-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97]",
+                safeArea
+                  ? "border-primary bg-primary-soft text-primary"
+                  : "border-border text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-accent [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+              )}
+            >
+              Safe area {safeArea ? "on" : "off"}
+            </button>
           </div>
         </Card>
       ) : null}

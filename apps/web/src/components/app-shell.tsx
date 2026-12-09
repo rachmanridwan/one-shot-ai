@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   CircleHelp,
-  Clapperboard,
   FolderKanban,
   LogOut,
   Menu,
@@ -26,7 +25,6 @@ import { cn } from "@/lib/utils";
 type PagePath =
   | "/"
   | "/projects/new"
-  | "/preview"
   | "/settings"
   | "/diagnostics"
   | "/users"
@@ -48,7 +46,6 @@ const NAV_GROUPS: ReadonlyArray<{
     label: "Studio",
     items: [
       { to: "/", label: "Projects", icon: FolderKanban },
-      { to: "/preview", label: "Preview", icon: Clapperboard },
       { to: "/styles", label: "Styles", icon: Palette },
       { to: "/workflows", label: "Workflows", icon: Workflow },
       { to: "/spend", label: "Spend", icon: Wallet },
@@ -68,7 +65,6 @@ const NAV_GROUPS: ReadonlyArray<{
 const SEARCH_PAGES: ReadonlyArray<{ to: PagePath; label: string; ownerOnly?: boolean }> = [
   { to: "/", label: "Projects" },
   { to: "/projects/new", label: "New project" },
-  { to: "/preview", label: "Preview" },
   { to: "/styles", label: "Styles" },
   { to: "/workflows", label: "Workflows" },
   { to: "/spend", label: "Spend" },
@@ -80,7 +76,6 @@ const SEARCH_PAGES: ReadonlyArray<{ to: PagePath; label: string; ownerOnly?: boo
 function crumbFor(pathname: string): string {
   if (pathname === "/projects/new") return "New project";
   if (pathname.startsWith("/projects/")) return "Project";
-  if (pathname.startsWith("/preview")) return "Preview";
   if (pathname.startsWith("/settings")) return "Settings";
   if (pathname.startsWith("/diagnostics")) return "Diagnostics";
   if (pathname.startsWith("/users")) return "Users";
