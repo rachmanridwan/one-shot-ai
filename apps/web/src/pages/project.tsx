@@ -82,7 +82,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
     <>
       <PageHeader
         title={data.project.topic}
-        description={`${spec.label} · ${platformLabel(data.project.platform)} · ${data.project.aspectRatio} · ${data.project.mode} mode`}
+        description={`${data.project.pipeline === "clips" ? "Generated clips" : spec.label} · ${platformLabel(data.project.platform)} · ${data.project.aspectRatio} · ${data.project.mode} mode`}
         actions={
           <>
             <Badge tone="primary" className="h-7 px-2.5">
@@ -344,7 +344,7 @@ function OverviewPanel({ workspace }: { workspace: Workspace }) {
         </CardHeader>
         <CardContent className="px-4 py-1.5">
           <Row label="Topic" value={project.topic} />
-          {project.notes ? <Row label="Notes" value={project.notes} /> : null}
+          {project.notes ? <Row label="Notes" value={project.notes} multiline /> : null}
           {project.pipeline === "clips" ? (
             <Row label="Dialogue" value={project.dialogue || "Not written yet"} />
           ) : (
@@ -405,7 +405,13 @@ function CostHistoryCard({ projectId }: { projectId: string }) {
   });
   const entries = history.data?.entries ?? [];
   const jobLabel = (type: string | null) =>
-    ({ llm: "Writing", tts: "Voice", image: "Pictures", music: "Music", motion: "Motion" })[type ?? ""] ?? (type ?? "Earlier job");
+    ({ llm: "Writing", tts: "Voice", image: "Pictures", music: "Music", video: "Clips", motion: "Motion" })[type ?? ""] ?? (type ?? "Earlier job");
+  // "openai/gpt-image-2:medium" reads as "gpt-image-2 medium"; a voice id after the colon is dropped.
+  const modelLabel = (model: string) => {
+    const [base = model, variant] = model.split(":");
+    const name = base.replace(/^(openai|fal-ai|bytedance)\//, "").replace(/\/reference-to-video$/, "");
+    return variant && !/^[A-Za-z0-9]{18,}$/.test(variant) ? `${name} ${variant}` : name;
+  };
 
   return (
     <Card>
@@ -426,7 +432,8 @@ function CostHistoryCard({ projectId }: { projectId: string }) {
               >
                 <span className="w-24 shrink-0 font-medium">{jobLabel(entry.type)}</span>
                 <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                  {entry.providers.join(", ")} · {entry.calls} {entry.calls === 1 ? "call" : "calls"} ·{" "}
+                  {(entry.models.length > 0 ? entry.models.map(modelLabel) : entry.providers).join(", ")} ·{" "}
+                  {entry.calls} {entry.calls === 1 ? "call" : "calls"} ·{" "}
                   {relativeTime(entry.at)}
                 </span>
                 <span className="font-mono">{formatUsd(entry.costUsd)}</span>
@@ -499,11 +506,11 @@ function Stat({ label, value }: { label: string; value: string | number }) {
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value, multiline = false }: { label: string; value: string; multiline?: boolean }) {
   return (
     <div className="flex gap-3 border-b border-border/60 py-[7px] last:border-b-0">
       <div className="w-[140px] shrink-0 text-xs text-muted-foreground">{label}</div>
-      <div className="min-w-0 flex-1 text-sm">{value}</div>
+      <div className={cn("min-w-0 flex-1 text-sm", multiline && "whitespace-pre-line leading-relaxed")}>{value}</div>
     </div>
   );
 }

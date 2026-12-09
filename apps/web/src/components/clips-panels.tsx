@@ -23,7 +23,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/feedback";
 import { Input, Label, Textarea, fieldClass } from "@/components/ui/field";
 import { api } from "@/lib/api";
-import { cn, formatUsd } from "@/lib/utils";
+import { cn, formatUsd, relativeTime } from "@/lib/utils";
 
 /** Panels for the clips pipeline: the clip plan, reference pictures and the clips. */
 
@@ -295,26 +295,39 @@ export function ReferencesPanel({ projectId, workspace }: { projectId: string; w
         <EmptyHint>No reference pictures yet.</EmptyHint>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {references.map((asset, index) => (
+          {references.map((asset, index) => {
+            const number = references.filter((item) => item.isSelected).indexOf(asset) + 1;
+            return (
             <Card key={asset.id} className="overflow-hidden">
               {asset.url ? (
-                <img src={asset.url} alt={`Reference ${index + 1}`} className="aspect-[2/3] w-full bg-muted object-cover" />
+                <img src={asset.url} alt={`Reference ${index + 1}`} className={cn("aspect-[2/3] w-full bg-muted object-cover object-top", !asset.isSelected && "opacity-60")} />
               ) : null}
               <CardContent className="space-y-1.5 p-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <Badge tone="primary">
-                    @Image{index + 1} · {roleLabel(asset.meta.role)}
-                  </Badge>
+                  {asset.isSelected ? (
+                    <Badge tone="primary">
+                      @Image{number} · {roleLabel(asset.meta.role)}
+                    </Badge>
+                  ) : (
+                    <Badge tone="muted">compared, not used</Badge>
+                  )}
                   <Button size="icon" variant="ghost" aria-label={`Remove reference ${index + 1}`} onClick={() => void remove(asset.id)}>
                     <Trash2 />
                   </Button>
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  {asset.source === "upload" ? "uploaded" : asset.provider === "mock" ? "placeholder (free mode)" : "made here"}
+                  {typeof asset.meta.label === "string"
+                    ? asset.meta.label
+                    : asset.source === "upload"
+                      ? "uploaded"
+                      : asset.provider === "mock"
+                        ? "placeholder (free mode)"
+                        : "made here"}
                 </p>
               </CardContent>
             </Card>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
@@ -489,8 +502,58 @@ function ClipCard({
         {clipUrl ? (
           <video src={clipUrl} controls playsInline preload="metadata" className="mx-auto max-h-[28rem] rounded-md bg-black" />
         ) : null}
+        <ClipVersions projectId={projectId} sceneId={scene.id} workspace={workspace} />
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * Every version of a clip, newest first. Making a clip again, or trying a fix, adds a version
+ * instead of replacing the last one, so any of them can be put back in use.
+ */
+function ClipVersions({ projectId, sceneId, workspace }: { projectId: string; sceneId: string; workspace: Workspace }) {
+  const queryClient = useQueryClient();
+  const [pending, setPending] = useState<string | null>(null);
+  const versions = workspace.assets
+    .filter((asset) => asset.kind === "video" && asset.sceneId === sceneId)
+    .sort((a, b) => b.version - a.version);
+  if (versions.length < 2) return null;
+
+  async function use(assetId: string) {
+    setPending(assetId);
+    try {
+      queryClient.setQueryData(["workspace", projectId], await api.selectAsset(projectId, assetId));
+      void queryClient.invalidateQueries({ queryKey: ["video-props", projectId] });
+    } finally {
+      setPending(null);
+    }
+  }
+
+  return (
+    <details className="rounded-md border border-border/60 bg-muted px-3 py-2 text-xs">
+      <summary className="cursor-pointer select-none font-medium text-secondary-foreground">
+        {versions.length} versions of this clip
+      </summary>
+      <ul className="mt-2 grid gap-1.5">
+        {versions.map((asset) => (
+          <li key={asset.id} className="flex items-center gap-2">
+            <span className="w-7 shrink-0 font-mono text-muted-foreground">v{asset.version}</span>
+            <span className="min-w-0 flex-1 text-secondary-foreground">
+              {typeof asset.meta.label === "string" ? asset.meta.label : `${asset.provider ?? "clip"} ${relativeTime(asset.createdAt)}`}
+            </span>
+            {asset.isSelected ? (
+              <Badge tone="success">in use</Badge>
+            ) : (
+              <Button size="sm" variant="outline" disabled={pending !== null} onClick={() => void use(asset.id)}>
+                {pending === asset.id ? <Loader2 className="animate-spin" /> : null}
+                Use this
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 

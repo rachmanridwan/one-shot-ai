@@ -256,6 +256,8 @@ export const projectCostHistorySchema = z.object({
       type: z.string().nullable(),
       at: z.string(),
       providers: z.array(z.string()),
+      /** The models used, such as "openai/gpt-image-2:medium". */
+      models: z.array(z.string()).default([]),
       calls: z.number().int(),
       costUsd: z.number(),
     }),

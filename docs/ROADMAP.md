@@ -285,6 +285,14 @@ fast clip (5 s, 480p) **$0.567** (fal dashboard), total **$0.80**. fal bills See
 width x height x seconds x 24 / 1024 tokens at $0.0112 per 1,000. That formula reproduces the
 billed $0.567146 to four decimals, so use it for Seedance quotes (the output is 496x864, 121
 frames at 24 fps for "480p 9:16", not 480x854). The clip has an AAC audio track.
+**The three spike projects are kept in the app** as finished clips projects (Spike 4a, Spike 4a -
+FIWB comeback test, Spike 4a - PS2 Fuck it we ball), so the process can be read later: each has its
+words, prompt, workflow, reference picture(s), voice line and clip, a process note on the overview,
+one cost-history line per paid call, and every tested variant as a version of the clip (the first
+project keeps nine, plus the two pictures it compared). The PS2 SOP was added to Workflows as an
+ordinary clips workflow. They were filled by a one-off script that is not in the repo, because it
+embeds personal test material; the raw files are still in `.spike/`.
+
 **Owner's verdict so far:** the voice Seedance generates itself does not sound natural in
 Indonesian; the ElevenLabs voice does. Swapping the ElevenLabs line into the clip as it is
 leaves the lips out of sync, because Seedance spreads the line over 5 s in three chunks with

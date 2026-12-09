@@ -198,11 +198,13 @@ projectRoutes.get("/:id/cost-history", async (c) => {
     type: string | null;
     at: Date;
     providers: string[];
+    models: string[];
     calls: number;
     cost: number;
   }>(sql`
     select u.job_id, j.type, min(u.created_at) as at,
            array_agg(distinct u.provider) as providers,
+           array_agg(distinct u.model) as models,
            count(*)::int as calls,
            coalesce(sum(u.cost_usd), 0)::double precision as cost
     from usage_logs u left join jobs j on j.id = u.job_id
@@ -215,6 +217,7 @@ projectRoutes.get("/:id/cost-history", async (c) => {
       type: row.type,
       at: new Date(row.at).toISOString(),
       providers: row.providers,
+      models: row.models,
       calls: Number(row.calls),
       costUsd: Number(row.cost),
     }))
