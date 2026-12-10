@@ -11,5 +11,11 @@ export {
   totalDurationInSeconds,
   type SceneOffset,
 } from "./timing";
+export {
+  DUCK_LEVEL,
+  duckFactor,
+  speechRanges,
+  type FrameRange,
+} from "./ducking";
 export { demoVideoProps, demoVideoPropsWide, styleSampleProps } from "./demo";
 export { fontStack } from "./theme";

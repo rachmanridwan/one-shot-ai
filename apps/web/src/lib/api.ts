@@ -11,6 +11,8 @@ import type {
   ClipSettings,
   ClipSettingsResponse,
   ReferenceRole,
+  RenderEntry,
+  RenderOptions,
   ProjectCostHistory,
   ImageSettings,
   ImageSettingsResponse,
@@ -336,11 +338,13 @@ export const api = {
   videoProps: (id: string) =>
     request<{ videoProps: VideoProps }>(`/api/projects/${id}/video-props`),
 
-  renderProject: (id: string) =>
+  renderProject: (id: string, options: RenderOptions = { quality: "standard", music: true }) =>
     request<{ job: Job }>(`/api/projects/${id}/render`, {
       method: "POST",
-      body: JSON.stringify({}),
+      body: JSON.stringify(options),
     }),
+
+  renders: (id: string) => request<{ renders: RenderEntry[] }>(`/api/projects/${id}/renders`),
 
   deleteProject: (id: string) =>
     request<{ ok: boolean }>(`/api/projects/${id}`, { method: "DELETE" }),

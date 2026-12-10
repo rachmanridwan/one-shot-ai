@@ -97,3 +97,50 @@ export const renderProjectInputSchema = z.object({
   projectId: z.string().min(1),
 });
 export type RenderProjectInput = z.infer<typeof renderProjectInputSchema>;
+
+// --- Export choices and history ---------------------------------------------
+
+export const RENDER_QUALITIES = ["standard", "high"] as const;
+export type RenderQuality = (typeof RENDER_QUALITIES)[number];
+
+/** What each export quality asks the encoder for. */
+export const RENDER_QUALITY_SETTINGS: Record<RenderQuality, { crf: number; audioBitrate: `${number}k` }> = {
+  standard: { crf: 23, audioBitrate: "128k" },
+  high: { crf: 18, audioBitrate: "192k" },
+};
+
+/** The loudness every export is levelled to, in LUFS (the level short-video apps expect). */
+export const EXPORT_TARGET_LUFS = -14;
+
+/** The choices made when pressing Export. */
+export const renderOptionsSchema = z.object({
+  quality: z.enum(RENDER_QUALITIES).default("standard"),
+  /** Leave the music bed out, for adding a sound in the posting app. */
+  music: z.boolean().default(true),
+});
+export type RenderOptions = z.infer<typeof renderOptionsSchema>;
+
+/** How loud the export was before and after levelling. */
+export const renderLoudnessSchema = z.object({
+  normalized: z.boolean(),
+  inputLufs: z.number().nullable(),
+  outputLufs: z.number().nullable(),
+  /** Why levelling was skipped, when it was. */
+  reason: z.string().nullable().default(null),
+});
+export type RenderLoudness = z.infer<typeof renderLoudnessSchema>;
+
+/** One finished export, as listed on the export step. The link is made fresh on every request. */
+export const renderEntrySchema = z.object({
+  jobId: z.string(),
+  finishedAt: z.string(),
+  url: z.string(),
+  bytes: z.number(),
+  durationInSeconds: z.number(),
+  width: z.number(),
+  height: z.number(),
+  quality: z.enum(RENDER_QUALITIES),
+  music: z.boolean(),
+  loudness: renderLoudnessSchema.nullable().default(null),
+});
+export type RenderEntry = z.infer<typeof renderEntrySchema>;

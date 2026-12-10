@@ -162,22 +162,6 @@ export function SceneView({ scene, theme, index, total }: SceneViewProps) {
       ) : null}
 
       <Captions scene={scene} theme={theme} frameHeight={height} />
-
-      {/* Scene counter, useful while editing and harmless on export */}
-      <div
-        style={{
-          position: "absolute",
-          top: height * 0.05,
-          right: width * 0.06,
-          fontSize: kickerSize,
-          fontWeight: 700,
-          letterSpacing: "0.08em",
-          color: theme.foreground,
-          opacity: 0.55,
-        }}
-      >
-        {String(index).padStart(2, "0")} / {String(total).padStart(2, "0")}
-      </div>
     </AbsoluteFill>
   );
 }

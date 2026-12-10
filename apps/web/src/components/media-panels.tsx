@@ -3,6 +3,8 @@ import {
   WORDS_PER_SECOND,
   measureWordsPerSecond,
   type Asset,
+  type RenderEntry,
+  type RenderQuality,
   type Scene,
   type Workspace,
 } from "@cg/shared";
@@ -28,7 +30,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge, Progress, Separator } from "@/components/ui/feedback";
 import { api } from "@/lib/api";
 import { stylesQuery } from "@/lib/query";
-import { cn, formatUsd } from "@/lib/utils";
+import { cn, formatBytes, formatUsd, relativeTime } from "@/lib/utils";
 
 /** Panels for steps 7–11: style, voice, visuals, music, export. */
 
@@ -669,6 +671,57 @@ export function MusicPanel({
 
 // --- Step 11 --------------------------------------------------------------
 
+/** One choice among a few, pressed like the safe-area toggle: a small press, no hover on touch. */
+function OptionPill({
+  active,
+  onClick,
+  disabled,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  disabled?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        "rounded-md border px-2.5 py-1 text-[11px] font-medium transition-[transform,background-color,color,border-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] disabled:opacity-50",
+        active
+          ? "border-primary bg-primary-soft text-primary"
+          : "border-border text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-accent [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function loudnessNote(loudness: RenderEntry["loudness"]): string | null {
+  if (!loudness) return null;
+  if (loudness.normalized) {
+    return loudness.inputLufs !== null && loudness.outputLufs !== null
+      ? `Sound levelled from ${loudness.inputLufs} to ${loudness.outputLufs} LUFS`
+      : "Sound levelled";
+  }
+  return `Sound not levelled: ${loudness.reason ?? "unknown reason"}`;
+}
+
+function ExportDetails({ entry }: { entry: RenderEntry }) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      <Badge tone="success">{entry.durationInSeconds.toFixed(1)}s</Badge>
+      <Badge tone="muted">{formatBytes(entry.bytes)}</Badge>
+      <Badge tone="muted">{entry.quality === "high" ? "high quality" : "standard"}</Badge>
+      <Badge tone="muted">{entry.music ? "with music" : "no music"}</Badge>
+    </div>
+  );
+}
+
 export function RenderPanel({
   projectId,
   workspace,
@@ -678,17 +731,22 @@ export function RenderPanel({
 }) {
   const runner = useJobRunner(projectId);
   const [safeArea, setSafeArea] = useState(false);
+  const [quality, setQuality] = useState<RenderQuality>("standard");
+  const [withMusic, setWithMusic] = useState(true);
   const props = useQuery({
     queryKey: ["video-props", projectId],
     queryFn: () => api.videoProps(projectId),
     retry: false,
   });
+  const exports = useQuery({
+    queryKey: ["renders", projectId],
+    queryFn: () => api.renders(projectId),
+  });
 
   const voiced = workspace.scenes.filter((scene) => scene.actualSeconds).length;
-  const output = runner.job?.output as
-    | { url?: string; bytes?: number; durationInSeconds?: number }
-    | null;
-  const videoUrl = runner.job?.status === "completed" ? (output?.url ?? null) : null;
+  const hasMusic = Boolean(props.data?.videoProps.musicUrl);
+  const entries = exports.data?.renders ?? [];
+  const [latest, ...earlier] = entries;
 
   return (
     <div className="space-y-4">
@@ -710,12 +768,40 @@ export function RenderPanel({
             <Button
               size="sm"
               disabled={runner.running || !props.data}
-              onClick={() => void runner.run(() => api.renderProject(projectId))}
+              onClick={() => void runner.run(() => api.renderProject(projectId, { quality, music: withMusic }))}
             >
               {runner.running ? <Loader2 className="animate-spin" /> : <Play />}
               {runner.running ? "Rendering…" : "Render MP4"}
             </Button>
           </div>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] text-muted-foreground">Quality</span>
+              <OptionPill active={quality === "standard"} onClick={() => setQuality("standard")} disabled={runner.running}>
+                Standard
+              </OptionPill>
+              <OptionPill active={quality === "high"} onClick={() => setQuality("high")} disabled={runner.running}>
+                High
+              </OptionPill>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] text-muted-foreground">Music</span>
+              <OptionPill active={withMusic} onClick={() => setWithMusic(true)} disabled={runner.running || !hasMusic}>
+                Include
+              </OptionPill>
+              <OptionPill active={!withMusic || !hasMusic} onClick={() => setWithMusic(false)} disabled={runner.running || !hasMusic}>
+                Leave out
+              </OptionPill>
+            </div>
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            {hasMusic
+              ? "Leave the music out to add a trending sound in the posting app. "
+              : "No music bed is chosen for this video. "}
+            The sound is levelled to -14 LUFS, the loudness short-video apps expect, so the export can
+            be a little louder or quieter than the preview.
+          </p>
 
           {runner.running || runner.job?.status === "failed" ? (
             <div className="space-y-1.5">
@@ -749,49 +835,66 @@ export function RenderPanel({
             <span className="text-[11px] text-muted-foreground">
               Safe area shows where platform buttons and captions can cover the picture. It is not part of the export.
             </span>
-            {/* Pressable things should feel like they heard you: a small press, no hover on touch. */}
-            <button
-              type="button"
-              aria-pressed={safeArea}
-              onClick={() => setSafeArea((on) => !on)}
-              className={cn(
-                "shrink-0 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-[transform,background-color,color,border-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97]",
-                safeArea
-                  ? "border-primary bg-primary-soft text-primary"
-                  : "border-border text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-accent [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
-              )}
-            >
+            <OptionPill active={safeArea} onClick={() => setSafeArea((on) => !on)}>
               Safe area {safeArea ? "on" : "off"}
-            </button>
+            </OptionPill>
           </div>
         </Card>
       ) : null}
 
-      {videoUrl ? (
+      {latest ? (
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Export</CardTitle>
+            <CardTitle className="text-sm">Latest export</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             <video
-              src={videoUrl}
+              key={latest.jobId}
+              src={latest.url}
               controls
               className="max-h-[520px] w-auto rounded-lg border border-border bg-black"
             />
-            <div className="flex flex-wrap gap-1.5">
-              <Badge tone="success">{(output?.durationInSeconds ?? 0).toFixed(1)}s</Badge>
-              <Badge tone="muted">
-                {(((output?.bytes ?? 0) / 1024 / 1024) || 0).toFixed(1)} MB
-              </Badge>
+            <ExportDetails entry={latest} />
+            {loudnessNote(latest.loudness) ? (
+              <p className="text-[11px] text-muted-foreground">{loudnessNote(latest.loudness)}</p>
+            ) : null}
+            <div className="flex items-center gap-3 text-[11px]">
+              <span className="text-muted-foreground">{relativeTime(latest.finishedAt)}</span>
               <a
-                href={videoUrl}
+                href={latest.url}
                 target="_blank"
                 rel="noreferrer"
-                className="text-[11px] text-primary underline underline-offset-2"
+                className="text-primary underline underline-offset-2"
               >
                 open
               </a>
             </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {earlier.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">Earlier exports</CardTitle>
+          </CardHeader>
+          <CardContent className="divide-y divide-border/60">
+            {earlier.map((entry) => (
+              <div key={entry.jobId} className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
+                <div className="space-y-1">
+                  <ExportDetails entry={entry} />
+                  <span className="text-[11px] text-muted-foreground">{relativeTime(entry.finishedAt)}</span>
+                </div>
+                <a
+                  href={entry.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[11px] text-primary underline underline-offset-2"
+                >
+                  open
+                </a>
+              </div>
+            ))}
           </CardContent>
         </Card>
       ) : null}

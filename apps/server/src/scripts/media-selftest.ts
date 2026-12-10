@@ -43,6 +43,8 @@ import { LEGACY_PRESETS, STYLE_SEEDS } from "../data/seed/style-options";
 import { seedFor } from "../providers/fal";
 import { extensionForMime, contentTypeFor } from "../storage/types";
 import { parseByteRange } from "../storage/range";
+import { parseLoudnormJson } from "../media/loudness";
+import { DUCK_LEVEL, duckFactor, speechRanges } from "../../../../packages/video/src/ducking";
 
 /**
  * Self-test for the media plumbing that real providers will stress: file types,
@@ -473,6 +475,64 @@ const flash = toVoiceModelOption({ model_id: "eleven_flash_v2_5", name: "Flash",
 check("a model that speaks Indonesian is flagged", flash?.supportsIndonesian === true && flash.creditFactor === 0.5 && flash.languageCount === 2);
 check("a model that cannot do text to speech is dropped", toVoiceModelOption({ model_id: "sts", can_do_text_to_speech: false }) === null);
 check("a model without Indonesian is flagged as such", toVoiceModelOption({ model_id: "old", can_do_text_to_speech: true, languages: [{ language_id: "en", name: "English" }] })?.supportsIndonesian === false);
+
+// --- Music ducking and loudness ----------------------------------------------
+
+const duckScene = (id: string, seconds: number, extra: Record<string, unknown>) => ({
+  id,
+  durationInSeconds: seconds,
+  narration: "",
+  onScreenText: null,
+  visualUrl: null,
+  audioUrl: null,
+  clipUrl: null,
+  clipHasAudio: false,
+  words: [] as Array<{ word: string; startMs: number; endMs: number }>,
+  motion: "none" as const,
+  ...extra,
+});
+const duckFormat = { width: 1080, height: 1920, fps: 30 };
+const duckVoiced = duckScene("a", 10, {
+  audioUrl: "x",
+  words: [
+    { word: "satu", startMs: 1000, endMs: 1400 },
+    { word: "dua", startMs: 1600, endMs: 2000 },
+    { word: "tiga", startMs: 6000, endMs: 6400 },
+  ],
+});
+const ranges = speechRanges({ scenes: [duckVoiced], format: duckFormat });
+check("words close together share one speech range", ranges.length === 2, JSON.stringify(ranges));
+check("a speech range covers its words, in frames", ranges[0]?.[0] === 30 && ranges[0]?.[1] === 60, JSON.stringify(ranges[0]));
+check("far from speech the music is at full level", duckFactor(0, ranges, 30) === 1 && duckFactor(120, ranges, 30) === 1);
+check("under speech the music is ducked", Math.abs(duckFactor(45, ranges, 30) - DUCK_LEVEL) < 1e-9);
+check("the music eases down before speech and back up after it", duckFactor(28, ranges, 30) < 1 && duckFactor(28, ranges, 30) > DUCK_LEVEL && duckFactor(70, ranges, 30) > DUCK_LEVEL && duckFactor(70, ranges, 30) < 1);
+let stays = true;
+for (let frame = 0; frame < 300; frame += 1) {
+  const value = duckFactor(frame, ranges, 30);
+  if (value < DUCK_LEVEL - 1e-9 || value > 1 + 1e-9) stays = false;
+}
+check("the music level always stays between the ducked and the full level", stays);
+check("a silent scene never ducks the music", speechRanges({ scenes: [duckScene("s", 5, {})], format: duckFormat }).length === 0);
+check("a duckVoiced scene without word timings ducks for its whole length", JSON.stringify(speechRanges({ scenes: [duckScene("v", 4, { audioUrl: "x" })], format: duckFormat })) === "[[0,120]]");
+const talking = speechRanges({ scenes: [duckScene("t1", 4, { clipUrl: "c", clipHasAudio: true }), duckScene("t2", 4, { clipUrl: "c", clipHasAudio: true })], format: duckFormat });
+check("back-to-back talking clips make one range", JSON.stringify(talking) === "[[0,240]]", JSON.stringify(talking));
+check("a clip with no sound of its own does not duck the music", speechRanges({ scenes: [duckScene("m", 4, { clipUrl: "c" })], format: duckFormat }).length === 0);
+
+const sampleLog = `[Parsed_loudnorm_0 @ 0000] 
+{
+	"input_i" : "-21.34",
+	"input_tp" : "-3.10",
+	"input_lra" : "6.20",
+	"input_thresh" : "-31.80",
+	"output_i" : "-14.05",
+	"target_offset" : "0.05"
+}
+`;
+const parsed = parseLoudnormJson(sampleLog);
+check("loudnorm output is read", parsed?.inputI === -21.34 && parsed.inputTp === -3.1 && parsed.targetOffset === 0.05 && parsed.outputI === -14.05, JSON.stringify(parsed));
+check("a silent video is reported as unmeasurable", parseLoudnormJson(sampleLog.replace("-21.34", "-inf")) === null);
+check("a log with no loudness block is reported as unmeasurable", parseLoudnormJson("Output file does not contain any stream") === null);
+check("broken JSON in the log is reported as unmeasurable", parseLoudnormJson("{ not json }") === null);
 
 console.log(failures === 0 ? "media: all checks passed" : `media: ${failures} failed`);
 process.exit(failures === 0 ? 0 : 1);

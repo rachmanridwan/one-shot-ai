@@ -2,18 +2,22 @@ import {
   REFERENCE_ROLES,
   clipsJobInputSchema,
   referenceJobInputSchema,
+  renderEntrySchema,
+  renderLoudnessSchema,
+  renderOptionsSchema,
   motionJobInputSchema,
   musicJobInputSchema,
   visualsJobInputSchema,
   voiceJobInputSchema,
   type JobType,
+  type RenderEntry,
 } from "@cg/shared";
-import { eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { currentUser } from "../../auth";
 import { db } from "../../db/client";
-import { projects } from "../../db/schema";
+import { jobs, projects } from "../../db/schema";
 import { env } from "../../env";
 import { selectAsset, setMusicVolume } from "../../data/assets";
 import { removeReference, saveReference } from "../../data/references";
@@ -22,6 +26,7 @@ import { enqueueJob } from "../../jobs/enqueue";
 import { enqueuePaidJob } from "../paid";
 import { toWireJob } from "../../jobs/store";
 import { buildVideoProps } from "../../render/buildVideoProps";
+import { storage } from "../../storage";
 
 /**
  * Steps 7–11.
@@ -59,6 +64,8 @@ mediaRoutes.get("/:id/video-props", async (c) => {
 
 mediaRoutes.post("/:id/render", async (c) => {
   const projectId = c.req.param("id");
+  const options = renderOptionsSchema.safeParse((await c.req.json().catch(() => ({}))) ?? {});
+  if (!options.success) return c.json({ error: "invalid body" }, 400);
   const project = await getProjectRow(projectId);
   if (!project) return c.json({ error: "not found" }, 404);
 
@@ -89,11 +96,45 @@ mediaRoutes.post("/:id/render", async (c) => {
     type: "render",
     userId: currentUser(c).id,
     projectId,
-    data: { projectId },
+    data: { projectId, options: options.data },
     maxAttempts: 2,
   });
 
   return c.json({ job: toWireJob(job) }, 202);
+});
+
+/**
+ * Finished exports of a project, newest first. The download link is signed again on every
+ * request, because the one stored in the job expired long ago.
+ */
+mediaRoutes.get("/:id/renders", async (c) => {
+  const rows = await db
+    .select()
+    .from(jobs)
+    .where(and(eq(jobs.projectId, c.req.param("id")), eq(jobs.type, "render"), eq(jobs.status, "completed")))
+    .orderBy(desc(jobs.finishedAt))
+    .limit(20);
+
+  const renders: RenderEntry[] = [];
+  for (const row of rows) {
+    const output = (row.output ?? {}) as Record<string, unknown>;
+    if (typeof output.storageKey !== "string") continue;
+    const parsed = renderEntrySchema.safeParse({
+      jobId: row.id,
+      finishedAt: (row.finishedAt ?? row.createdAt).toISOString(),
+      url: await storage.url(output.storageKey),
+      bytes: Number(output.bytes) || 0,
+      durationInSeconds: Number(output.durationInSeconds) || 0,
+      width: Number(output.width) || 0,
+      height: Number(output.height) || 0,
+      // Exports made before these choices existed were standard quality, with music, not levelled.
+      quality: output.quality === "high" ? "high" : "standard",
+      music: output.music !== false,
+      loudness: renderLoudnessSchema.safeParse(output.loudness).data ?? null,
+    });
+    if (parsed.success) renders.push(parsed.data);
+  }
+  return c.json({ renders });
 });
 
 // --- Generation -----------------------------------------------------------

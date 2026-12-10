@@ -461,7 +461,7 @@ so the live app on `main` is untouched until the release in Phase 7.
 | Phase | What | Status |
 |---|---|---|
 | 0 | Branch, own database and storage, `main` pushed and tagged `v0.1.0` | **done** |
-| 1 | Export fixes: scene counter, ducking, loudness, export choices, export history | todo |
+| 1 | Export fixes: scene counter, ducking, loudness, export choices, export history | **done 2026-12-10** |
 | 2 | Script versions that protect paid media | todo |
 | 3 | Edit data and one resolver for preview and MP4 | todo |
 | 4 | Timeline screen | todo |

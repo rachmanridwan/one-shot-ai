@@ -341,7 +341,8 @@ export function ScriptPanel({
   const pos = (value: number) =>
     `${Math.min(100, Math.max(0, (value / scaleMax) * 100))}%`;
 
-  if (!hook) {
+  // A content type that opens straight into its story has no hook step, so none is needed.
+  if (!hook && !workspace.styles.contentType?.payload.skipHook) {
     return <EmptyHint>Choose a hook in step 3 first.</EmptyHint>;
   }
 

@@ -1,10 +1,17 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { COMPOSITION_ID, videoPropsSchema } from "@cg/shared";
+import {
+  COMPOSITION_ID,
+  RENDER_QUALITY_SETTINGS,
+  renderOptionsSchema,
+  videoPropsSchema,
+  type RenderLoudness,
+} from "@cg/shared";
 import { renderMedia, selectComposition } from "@remotion/renderer";
 import { z } from "zod";
 import { createLogger } from "../../logger";
+import { normaliseLoudness } from "../../media/loudness";
 import { storage, storageKeys } from "../../storage";
 import { ensureBrowserOnce, getServeUrl } from "../../render/bundle";
 import { buildVideoProps } from "../../render/buildVideoProps";
@@ -21,6 +28,8 @@ const renderInputSchema = z
     videoProps: videoPropsSchema.optional(),
     /** Or: build the input from the project's stored scenes and assets. */
     projectId: z.string().min(1).optional(),
+    /** Export choices: quality, and whether the music bed is included. */
+    options: renderOptionsSchema.optional(),
   })
   .refine((value) => Boolean(value.videoProps) || Boolean(value.projectId), {
     message: "either videoProps or projectId is required",
@@ -45,11 +54,16 @@ export const renderHandler: JobHandler = async ({
   // Rendering is local (it costs time, not money), so only a pre-check here.
   await throwIfCancelled(dbJobId);
 
-  const videoProps =
+  const options = renderOptionsSchema.parse(input.options ?? {});
+  const quality = RENDER_QUALITY_SETTINGS[options.quality];
+
+  const built =
     input.videoProps ??
     // Links built here are used by Chromium for the whole render, which can take
     // a long time on a 3-5 minute video; the 1-hour default could expire mid-render.
     (await buildVideoProps(targetProjectId ?? "", { urlTtlSeconds: RENDER_URL_TTL_SECONDS }));
+  // "Without music" is for adding a sound in the posting app.
+  const videoProps = options.music ? built : { ...built, musicUrl: null };
 
   await ensureBrowserOnce();
   await reportProgress(5);
@@ -67,7 +81,8 @@ export const renderHandler: JobHandler = async ({
   await reportProgress(20);
 
   const workDir = await mkdtemp(join(tmpdir(), "cg-render-"));
-  const outputLocation = join(workDir, `${dbJobId}.mp4`);
+  const renderedLocation = join(workDir, `${dbJobId}.raw.mp4`);
+  const levelledLocation = join(workDir, `${dbJobId}.mp4`);
   const startedAt = Date.now();
 
   let lastReported = 0;
@@ -78,11 +93,11 @@ export const renderHandler: JobHandler = async ({
       composition,
       serveUrl,
       codec: "h264",
-      outputLocation,
+      outputLocation: renderedLocation,
       inputProps,
       imageFormat: "jpeg",
-      crf: 23,
-      audioBitrate: "128k",
+      crf: quality.crf,
+      audioBitrate: quality.audioBitrate,
       onProgress: ({ progress }) => {
         const percent = 20 + Math.round(progress * 70);
         const now = Date.now();
@@ -95,10 +110,22 @@ export const renderHandler: JobHandler = async ({
       },
     });
 
-    await reportProgress(92);
+    await reportProgress(90);
+
+    // Level the sound to the loudness the platforms expect. Falls back to the file as rendered.
+    const loudness: RenderLoudness = await normaliseLoudness(renderedLocation, levelledLocation, {
+      audioBitrate: quality.audioBitrate,
+    });
+    const finalLocation = loudness.normalized ? levelledLocation : renderedLocation;
+    log.info(
+      loudness.normalized
+        ? `levelled ${loudness.inputLufs} to ${loudness.outputLufs} LUFS`
+        : `not levelled: ${loudness.reason}`,
+    );
+    await reportProgress(95);
 
     const key = storageKeys.render(projectId ?? "unassigned", dbJobId);
-    const stored = await storage.putFile(key, outputLocation, {
+    const stored = await storage.putFile(key, finalLocation, {
       contentType: "video/mp4",
     });
     const url = await storage.url(key);
@@ -113,6 +140,9 @@ export const renderHandler: JobHandler = async ({
       width: composition.width,
       height: composition.height,
       renderMs: Date.now() - startedAt,
+      quality: options.quality,
+      music: options.music && Boolean(videoProps.musicUrl),
+      loudness,
     };
 
     log.info(

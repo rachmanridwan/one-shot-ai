@@ -31,6 +31,7 @@ export function useJobRunner(projectId: string) {
     void queryClient.invalidateQueries({ queryKey: ["workspace", projectId] });
     void queryClient.invalidateQueries({ queryKey: ["projects"] });
     void queryClient.invalidateQueries({ queryKey: ["video-props", projectId] });
+    void queryClient.invalidateQueries({ queryKey: ["renders", projectId] });
     // What the next click costs depends on what now exists.
     void queryClient.invalidateQueries({ queryKey: ["quote", projectId] });
     void queryClient.invalidateQueries({ queryKey: ["cost-estimate", projectId] });

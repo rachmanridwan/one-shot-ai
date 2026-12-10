@@ -1,5 +1,7 @@
 import type { VideoProps } from "@cg/shared";
+import { useMemo } from "react";
 import { AbsoluteFill, Audio, Sequence } from "remotion";
+import { duckFactor, speechRanges } from "./ducking";
 import { useThemeFont } from "./font";
 import { SceneView } from "./SceneView";
 import { fontStack } from "./theme";
@@ -19,6 +21,7 @@ export function VideoComposition(props: VideoProps) {
   useThemeFont(theme.fontFamily, theme.fontUrl);
 
   const offsets = sceneOffsets(props);
+  const ranges = useMemo(() => speechRanges({ scenes, format }), [scenes, format]);
   const sceneById = new Map(scenes.map((scene) => [scene.id, scene]));
 
   return (
@@ -54,7 +57,14 @@ export function VideoComposition(props: VideoProps) {
       })}
 
       {musicUrl ? (
-        <Audio src={musicUrl} volume={musicVolume} loop />
+        <Audio
+          src={musicUrl}
+          // The mix level where nobody speaks, lowered under speech. "extend" keeps the
+          // curve running across loops of a short bed; the default would restart it.
+          volume={(frame) => musicVolume * duckFactor(frame, ranges, format.fps)}
+          loopVolumeCurveBehavior="extend"
+          loop
+        />
       ) : null}
 
       {showSafeArea ? (
