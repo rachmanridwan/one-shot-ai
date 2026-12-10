@@ -33,6 +33,7 @@ import { api, ApiError } from "@/lib/api";
 import { workflowsQuery } from "@/lib/query";
 import { fieldClass } from "@/components/ui/field";
 import { PHASES, stepsFor, stepsForPhase, type StepDefinition } from "@/lib/steps";
+import { VersionBar } from "@/components/version-bar";
 import { ClipPlanPanel, ClipsPanel, ReferencesPanel, VoiceLineNote } from "@/components/clips-panels";
 import { cn, formatUsd, relativeTime } from "@/lib/utils";
 
@@ -116,6 +117,10 @@ export function ProjectPage({ projectId }: { projectId: string }) {
             </h2>
           </div>
 
+          {/* The versions belong to the script, so they are shown where the script is made or used. */}
+          {["script", "clipplan", "export"].includes(activeDefinition?.id ?? "") ? (
+            <VersionBar projectId={projectId} workspace={data} />
+          ) : null}
           <StepBody stepId={activeDefinition?.id ?? "topic"} projectId={projectId} workspace={data} />
 
           <div className="mt-4 flex items-center justify-between">

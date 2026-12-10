@@ -14,6 +14,7 @@ import type {
   ProjectStatus,
   ProjectStaleFlag,
   SceneStaleFlag,
+  ScriptVersionSource,
   StyleKind,
   UnitType,
   UserRole,
@@ -23,6 +24,7 @@ import type {
   WorkflowPipeline,
 } from "@cg/shared";
 import {
+  type AnyPgColumn,
   boolean,
   doublePrecision,
   index,
@@ -31,6 +33,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -187,6 +190,11 @@ export const projects = pgTable(
     workflowId: uuid("workflow_id").references(() => workflows.id, { onDelete: "set null" }),
     pipeline: text("pipeline").$type<WorkflowPipeline>().notNull().default("narrated"),
     status: text("status").$type<ProjectStatus>().notNull().default("draft"),
+    /**
+     * The script version being worked on. Scenes and their media belong to a version, and
+     * everything the app shows or spends on reads only this one. Null until a script exists.
+     */
+    activeVersionId: uuid("active_version_id").references((): AnyPgColumn => scriptVersions.id, { onDelete: "set null" }),
     /** Music bed level, 0–1. Ducking is applied at render time. */
     musicVolume: doublePrecision("music_volume").notNull().default(0.12),
     /**
@@ -257,6 +265,33 @@ export const chapters = pgTable(
   (table) => [index("chapters_project_idx").on(table.projectId)],
 );
 
+/**
+ * A version of a project script or clip plan. Making a new script adds a version and leaves the
+ * old ones (their scenes and paid media) in place, so nothing the person paid for is deleted.
+ * `edit` is reserved for the timeline edits of that version.
+ */
+export const scriptVersions = pgTable(
+  "script_versions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    /** 1, 2, 3 … within the project. */
+    number: integer("number").notNull(),
+    label: text("label").notNull().default(""),
+    source: text("source").$type<ScriptVersionSource>().notNull(),
+    edit: jsonb("edit"),
+    editRevision: integer("edit_revision").notNull().default(0),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [
+    unique("script_versions_project_number").on(table.projectId, table.number),
+    index("script_versions_project_idx").on(table.projectId),
+  ],
+);
+
 export const scenes = pgTable(
   "scenes",
   {
@@ -264,6 +299,10 @@ export const scenes = pgTable(
     projectId: uuid("project_id")
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
+    /** The script version this scene belongs to. */
+    versionId: uuid("version_id")
+      .notNull()
+      .references(() => scriptVersions.id, { onDelete: "cascade" }),
     chapterId: uuid("chapter_id").references(() => chapters.id, {
       onDelete: "set null",
     }),
@@ -288,6 +327,7 @@ export const scenes = pgTable(
   },
   (table) => [
     index("scenes_project_order_idx").on(table.projectId, table.order),
+    index("scenes_version_idx").on(table.versionId),
     index("scenes_chapter_idx").on(table.chapterId),
   ],
 );
@@ -473,6 +513,7 @@ export type ProjectRow = typeof projects.$inferSelect;
 export type ProjectInsert = typeof projects.$inferInsert;
 export type AngleRow = typeof angles.$inferSelect;
 export type HookRow = typeof hooks.$inferSelect;
+export type ScriptVersionRow = typeof scriptVersions.$inferSelect;
 export type SceneRow = typeof scenes.$inferSelect;
 export type SceneInsert = typeof scenes.$inferInsert;
 export type ReviewRow = typeof reviews.$inferSelect;

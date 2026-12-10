@@ -90,6 +90,10 @@ export const CAPTION_STYLES = ["karaoke", "plain", "bold", "pop", "minimal", "of
 export type CaptionStyle = (typeof CAPTION_STYLES)[number];
 
 /** Staleness on a single scene's generated media. */
+/** How a script version came to be: written by the AI, or copied from another one. */
+export const SCRIPT_VERSION_SOURCES = ["script", "clip_plan", "duplicate"] as const;
+export type ScriptVersionSource = (typeof SCRIPT_VERSION_SOURCES)[number];
+
 export const SCENE_STALE_FLAGS = ["voice", "visual", "captions"] as const;
 export type SceneStaleFlag = (typeof SCENE_STALE_FLAGS)[number];
 

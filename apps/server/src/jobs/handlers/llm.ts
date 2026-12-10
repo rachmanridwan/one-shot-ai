@@ -33,6 +33,7 @@ import {
   setStaleFlags,
 } from "../../data/workspace";
 import { getLlmSettings } from "../../config";
+import { createVersion } from "../../data/versions";
 import { estimateProductionUsd } from "../../data/costEstimate";
 import { createLogger } from "../../logger";
 import { resolveProjectStyles } from "../../data/styles";
@@ -245,12 +246,16 @@ export const llmHandler: JobHandler = async ({
         ? result.data.scenes.map((scene, index) => matchBeat(scene.beat, contentType.beats) ?? placed[index] ?? null)
         : [];
 
-      await db.delete(scenes).where(eq(scenes.projectId, projectId));
-      const rows = await db
+      // A new script is a new version: the old one keeps its scenes and every paid picture, voice
+      // and clip, and the person can go back to it.
+      const rows = await db.transaction(async (tx) => {
+        const version = await createVersion(tx, { projectId, source: "script" });
+        return tx
         .insert(scenes)
         .values(
           result.data.scenes.map((scene, index) => ({
             projectId,
+            versionId: version.id,
             order: index,
             narration: scene.narration,
             visualDesc: scene.visualDesc,
@@ -262,6 +267,7 @@ export const llmHandler: JobHandler = async ({
           })),
         )
         .returning();
+      });
       items = rows.length;
 
       // A new script invalidates the review and the packaging derived from it.
@@ -313,8 +319,9 @@ export const llmHandler: JobHandler = async ({
       });
       usage = result.usage;
       const maxSeconds = context.clips?.maxSeconds ?? 15;
-      await db.delete(scenes).where(eq(scenes.projectId, projectId));
-      const rows = await db
+      const rows = await db.transaction(async (tx) => {
+        const version = await createVersion(tx, { projectId, source: "clip_plan" });
+        return tx
         .insert(scenes)
         .values(
           result.data.clips.map((clip, index) => {
@@ -322,6 +329,7 @@ export const llmHandler: JobHandler = async ({
             const seconds = clipSecondsForDialogue(clip.dialogue, context.project.language, maxSeconds);
             return {
               projectId,
+              versionId: version.id,
               order: index,
               narration: clip.dialogue,
               visualDesc: "",
@@ -333,6 +341,7 @@ export const llmHandler: JobHandler = async ({
           }),
         )
         .returning();
+      });
       items = rows.length;
       await markInProgress(projectId);
       break;

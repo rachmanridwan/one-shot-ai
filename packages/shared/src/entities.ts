@@ -15,6 +15,7 @@ import {
   PROJECT_STATUSES,
   PROJECT_STALE_FLAGS,
   SCENE_STALE_FLAGS,
+  SCRIPT_VERSION_SOURCES,
   UNIT_TYPES,
   VISUAL_TYPES,
 } from "./enums";
@@ -160,6 +161,21 @@ export const chapterSchema = z.object({
 export type Chapter = z.infer<typeof chapterSchema>;
 
 // --- Scene (the central record) -------------------------------------------
+
+/**
+ * One version of a project script (or clip plan). Regenerating writes a new version and keeps
+ * the old one, scenes and paid media included, so nothing the person paid for is ever thrown away.
+ */
+export const scriptVersionSchema = z.object({
+  id,
+  number: z.number().int().min(1),
+  label: z.string().default(""),
+  source: z.enum(SCRIPT_VERSION_SOURCES),
+  sceneCount: z.number().int().min(0),
+  isActive: z.boolean(),
+  createdAt: iso,
+});
+export type ScriptVersion = z.infer<typeof scriptVersionSchema>;
 
 export const sceneSchema = z.object({
   id,

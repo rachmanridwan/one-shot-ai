@@ -88,7 +88,7 @@ export function ClipPlanPanel({ projectId, workspace }: { projectId: string; wor
       </Card>
 
       <GenerateBar
-        label="Splits your words into clips and writes a video prompt for each. Planning again replaces the clips below."
+        label="Splits your words into clips and writes a video prompt for each. Planning again adds a new version and keeps this one."
         running={runner.running}
         job={runner.job}
         error={runner.error}

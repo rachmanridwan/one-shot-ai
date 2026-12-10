@@ -16,6 +16,7 @@ import { assets as assetsTable, scenes } from "../../db/schema";
 import { getClipSettings } from "../../config";
 import { addAsset } from "../../data/assets";
 import { saveReference } from "../../data/references";
+import { loadJobScenes } from "../../data/versions";
 import { getProjectRow } from "../../data/workspace";
 import { createLogger } from "../../logger";
 import { clipProviderFor, referencePictureProviderFor } from "../../providers";
@@ -84,15 +85,7 @@ export async function clipsHandler({
     return isRole(role) ? role : "character";
   });
 
-  const targets = await db
-    .select()
-    .from(scenes)
-    .where(
-      input.sceneIds && input.sceneIds.length > 0
-        ? and(eq(scenes.projectId, projectId), inArray(scenes.id, input.sceneIds))
-        : eq(scenes.projectId, projectId),
-    )
-    .orderBy(asc(scenes.order));
+  const targets = await loadJobScenes(projectId, input.sceneIds, input.versionId);
   if (targets.length === 0) throw new Error("no clips are planned yet");
 
   const voiceRows = await db

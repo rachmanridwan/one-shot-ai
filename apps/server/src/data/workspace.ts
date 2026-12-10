@@ -26,6 +26,7 @@ import { getClipSettings } from "../config";
 import { resolveProjectStyles } from "./styles";
 import { loadProjectWorkflow } from "./workflows";
 import { storage } from "../storage";
+import { listVersions } from "./versions";
 
 /** Data access shared by the HTTP routes and the job handlers. */
 
@@ -60,15 +61,22 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * The SPA re-fetches this after every generation or edit instead of stitching
  * six endpoints together, so the stepper can never show a half-updated project.
  */
-export async function loadWorkspace(projectId: string): Promise<Workspace | null> {
+export async function loadWorkspace(
+  projectId: string,
+  options: { versionId?: string } = {},
+): Promise<Workspace | null> {
   const projectRow = await getProjectRow(projectId);
   if (!projectRow) return null;
+  // Only one script version is ever shown or worked on; the others wait with their media.
+  const versionId = options.versionId ?? projectRow.activeVersionId;
 
   const [angleRows, hookRows, sceneRows, reviewRows, packagingRows, assetRows] =
     await Promise.all([
       db.select().from(angles).where(eq(angles.projectId, projectId)).orderBy(asc(angles.createdAt)),
       db.select().from(hooks).where(eq(hooks.projectId, projectId)).orderBy(asc(hooks.createdAt)),
-      db.select().from(scenes).where(eq(scenes.projectId, projectId)).orderBy(asc(scenes.order)),
+      versionId
+        ? db.select().from(scenes).where(and(eq(scenes.projectId, projectId), eq(scenes.versionId, versionId))).orderBy(asc(scenes.order))
+        : Promise.resolve([]),
       db
         .select()
         .from(reviews)
@@ -82,11 +90,15 @@ export async function loadWorkspace(projectId: string): Promise<Workspace | null
   // When the video was last exported, so the stepper can tell "exported" from
   // "exported, then changed". Renders are jobs, not assets.
   const [lastRender] = await db
-    .select({ finishedAt: jobs.finishedAt })
+    .select({ finishedAt: jobs.finishedAt, output: jobs.output })
     .from(jobs)
     .where(and(eq(jobs.projectId, projectId), eq(jobs.type, "render"), eq(jobs.status, "completed")))
     .orderBy(desc(jobs.finishedAt))
     .limit(1);
+
+  // Media of the other versions stays in the database but is not part of this one.
+  const sceneIds = new Set(sceneRows.map((row) => row.id));
+  const visibleAssets = assetRows.filter((row) => !row.sceneId || sceneIds.has(row.sceneId));
 
   const reviewRow = reviewRows[0];
   const packagingRow = packagingRows[0];
@@ -99,10 +111,16 @@ export async function loadWorkspace(projectId: string): Promise<Workspace | null
     review: reviewRow ? toWireReview(reviewRow) : null,
     packaging: packagingRow ? toWirePackaging(packagingRow) : null,
     assets: await Promise.all(
-      assetRows.map(async (row) => toWireAsset(row, await storage.url(row.storageKey))),
+      visibleAssets.map(async (row) => toWireAsset(row, await storage.url(row.storageKey))),
     ),
     musicVolume: projectRow.musicVolume,
     lastRenderAt: lastRender?.finishedAt ? lastRender.finishedAt.toISOString() : null,
+    lastRenderVersionId:
+      typeof (lastRender?.output as { versionId?: unknown } | null)?.versionId === "string"
+        ? ((lastRender?.output as { versionId: string }).versionId)
+        : null,
+    versions: await listVersions(projectId, versionId),
+    activeVersionId: versionId,
     styles: await resolveProjectStyles(projectRow),
     workflow: await workflowSummary(projectRow.workflowId),
   };
@@ -141,7 +159,11 @@ export async function loadPipelineContext(
     ? await db
         .select()
         .from(scenes)
-        .where(eq(scenes.projectId, projectId))
+        .where(
+          projectRow.activeVersionId
+            ? and(eq(scenes.projectId, projectId), eq(scenes.versionId, projectRow.activeVersionId))
+            : sql`false`,
+        )
         .orderBy(asc(scenes.order))
     : [];
 

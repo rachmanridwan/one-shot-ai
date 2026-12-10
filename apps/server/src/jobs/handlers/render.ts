@@ -14,6 +14,7 @@ import { createLogger } from "../../logger";
 import { normaliseLoudness } from "../../media/loudness";
 import { storage, storageKeys } from "../../storage";
 import { ensureBrowserOnce, getServeUrl } from "../../render/bundle";
+import { getActiveVersionId } from "../../data/versions";
 import { buildVideoProps } from "../../render/buildVideoProps";
 import { throwIfCancelled, type JobHandler } from "../handler";
 
@@ -30,6 +31,8 @@ const renderInputSchema = z
     projectId: z.string().min(1).optional(),
     /** Export choices: quality, and whether the music bed is included. */
     options: renderOptionsSchema.optional(),
+    /** The script version this export is made from (set when it was queued). */
+    versionId: z.string().nullish(),
   })
   .refine((value) => Boolean(value.videoProps) || Boolean(value.projectId), {
     message: "either videoProps or projectId is required",
@@ -61,7 +64,11 @@ export const renderHandler: JobHandler = async ({
     input.videoProps ??
     // Links built here are used by Chromium for the whole render, which can take
     // a long time on a 3-5 minute video; the 1-hour default could expire mid-render.
-    (await buildVideoProps(targetProjectId ?? "", { urlTtlSeconds: RENDER_URL_TTL_SECONDS }));
+    (await buildVideoProps(targetProjectId ?? "", {
+      urlTtlSeconds: RENDER_URL_TTL_SECONDS,
+      versionId: input.versionId ?? undefined,
+    }));
+  const renderedVersionId = input.versionId ?? (targetProjectId ? await getActiveVersionId(targetProjectId) : null);
   // "Without music" is for adding a sound in the posting app.
   const videoProps = options.music ? built : { ...built, musicUrl: null };
 
@@ -140,6 +147,7 @@ export const renderHandler: JobHandler = async ({
       width: composition.width,
       height: composition.height,
       renderMs: Date.now() - startedAt,
+      versionId: renderedVersionId,
       quality: options.quality,
       music: options.music && Boolean(videoProps.musicUrl),
       loudness,

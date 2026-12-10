@@ -86,17 +86,22 @@ export async function addAsset(input: AddAssetInput): Promise<AssetRow> {
   return row;
 }
 
+/** Free placeholder output (made by a mock provider) can be thrown away; anything else cost money or was uploaded. */
+export const isDisposable = (row: { provider?: string | null }) => row.provider == null || row.provider === "mock";
+
 /**
- * Which versions to delete: everything beyond the newest `keep`, EXCEPT the one
- * in use. Rows must be sorted newest first. The selected version has to survive
- * even when it is old: pick an older image, regenerate other candidates, and a
- * plain "keep the 5 newest" would delete the picture the video is using.
+ * Which versions to delete: the placeholder ones beyond the newest `keep`, EXCEPT the one in
+ * use. Rows must be sorted newest first. The selected version has to survive even when it is
+ * old: pick an older image, regenerate other candidates, and a plain "keep the 5 newest" would
+ * delete the picture the video is using. A version that was paid for or uploaded is never
+ * deleted, however old: it is the person's work and may be needed when going back to an older
+ * script version.
  */
-export function versionsToPrune<T extends { isSelected: boolean }>(
+export function versionsToPrune<T extends { isSelected: boolean; provider?: string | null }>(
   rowsNewestFirst: T[],
   keep: number,
 ): T[] {
-  return rowsNewestFirst.slice(keep).filter((row) => !row.isSelected);
+  return rowsNewestFirst.slice(keep).filter((row) => !row.isSelected && isDisposable(row));
 }
 
 /** Deletes versions beyond the retention window, files included. */
@@ -110,7 +115,7 @@ async function pruneVersions(
     : and(eq(assets.projectId, projectId), isNull(assets.sceneId), eq(assets.kind, kind));
 
   const rows = await db
-    .select({ id: assets.id, storageKey: assets.storageKey, isSelected: assets.isSelected })
+    .select({ id: assets.id, storageKey: assets.storageKey, isSelected: assets.isSelected, provider: assets.provider })
     .from(assets)
     .where(scope)
     .orderBy(desc(assets.version));
@@ -121,6 +126,9 @@ async function pruneVersions(
   await db.delete(assets).where(inArray(assets.id, doomed.map((row) => row.id)));
 
   for (const row of doomed) {
+    // A duplicated script version points at the same file, so keep it while any row still uses it.
+    const [stillUsed] = await db.select({ id: assets.id }).from(assets).where(eq(assets.storageKey, row.storageKey)).limit(1);
+    if (stillUsed) continue;
     await storage.delete(row.storageKey).catch((error: unknown) => {
       log.warn(`could not delete ${row.storageKey}: ${String(error)}`);
     });

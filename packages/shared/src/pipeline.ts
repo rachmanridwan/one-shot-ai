@@ -8,6 +8,7 @@ import {
   reviewSchema,
   reviewSuggestionSchema,
   sceneSchema,
+  scriptVersionSchema,
 } from "./entities";
 import { projectStylesSchema, NO_STYLES } from "./styles";
 import { WORKFLOW_PIPELINES, workflowLocksSchema } from "./workflows";
@@ -131,6 +132,11 @@ export const workspaceSchema = z.object({
   musicVolume: z.number().min(0).max(1).default(0.12),
   /** When the last render finished, or null if the video was never exported. */
   lastRenderAt: z.string().nullable().default(null),
+  /** Which script version that render was made from; a different active version means "changed". */
+  lastRenderVersionId: z.string().nullable().default(null),
+  /** Every script version of the project, oldest first, and the one in use. */
+  versions: z.array(scriptVersionSchema).default([]),
+  activeVersionId: z.string().nullable().default(null),
   /** The project's style choices, resolved to their contents. */
   styles: projectStylesSchema.default(NO_STYLES),
   /** The workflow the project follows, if any (its text stays on the server). */

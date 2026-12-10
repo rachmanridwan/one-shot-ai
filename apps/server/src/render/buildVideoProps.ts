@@ -32,6 +32,8 @@ export interface BuildVideoPropsOptions {
    * Chromium fail to load an image or the audio.
    */
   urlTtlSeconds?: number;
+  /** Build from this script version instead of the active one (a render queued on an older click). */
+  versionId?: string;
 }
 
 export async function buildVideoProps(
@@ -41,7 +43,7 @@ export async function buildVideoProps(
   const urlOptions = options.urlTtlSeconds ? { expiresInSeconds: options.urlTtlSeconds } : undefined;
   const mediaUrl = (key: string) => storage.url(key, urlOptions);
 
-  const workspace = await loadWorkspace(projectId);
+  const workspace = await loadWorkspace(projectId, { versionId: options.versionId });
   if (!workspace) throw new Error(`project ${projectId} not found`);
   if (workspace.scenes.length === 0) {
     throw new Error("project has no scenes; generate the script first");

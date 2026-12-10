@@ -21,6 +21,7 @@ import { jobs, projects } from "../../db/schema";
 import { env } from "../../env";
 import { selectAsset, setMusicVolume } from "../../data/assets";
 import { removeReference, saveReference } from "../../data/references";
+import { getActiveVersionId } from "../../data/versions";
 import { getProjectRow, loadWorkspace } from "../../data/workspace";
 import { enqueueJob } from "../../jobs/enqueue";
 import { enqueuePaidJob } from "../paid";
@@ -45,7 +46,11 @@ async function enqueueMedia(
 ): Promise<Response> {
   const projectId = c.req.param("id");
   if (!projectId) return c.json({ error: "missing project id" }, 400);
-  return enqueuePaidJob(c, { type, projectId, data, maxAttempts: 3 });
+  // The job works on the script version the person was looking at when they clicked, even if
+  // they switch version while it waits in the queue.
+  const versionId = await getActiveVersionId(projectId);
+  const stamped = versionId && data && typeof data === "object" && !("reference" in data) ? { ...data, versionId } : data;
+  return enqueuePaidJob(c, { type, projectId, data: stamped, maxAttempts: 3 });
 }
 
 // --- Preview / render -----------------------------------------------------
@@ -96,7 +101,7 @@ mediaRoutes.post("/:id/render", async (c) => {
     type: "render",
     userId: currentUser(c).id,
     projectId,
-    data: { projectId, options: options.data },
+    data: { projectId, options: options.data, versionId: await getActiveVersionId(projectId) },
     maxAttempts: 2,
   });
 

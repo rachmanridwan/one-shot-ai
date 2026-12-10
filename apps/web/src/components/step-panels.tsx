@@ -349,7 +349,7 @@ export function ScriptPanel({
   return (
     <div className="space-y-4">
       <GenerateBar
-        label={`${spec.scenes[0]}–${spec.scenes[1]} scenes, ${spec.narrationWords[0]}–${spec.narrationWords[1]} words.`}
+        label={`${spec.scenes[0]}–${spec.scenes[1]} scenes, ${spec.narrationWords[0]}–${spec.narrationWords[1]} words.${workspace.scenes.length > 0 ? " Regenerating adds a new version and keeps this one." : ""}`}
         running={generation.running}
         job={generation.job}
         error={generation.error}

@@ -43,7 +43,17 @@ export interface ProjectProgress {
 
 type ProgressInput = Pick<
   Workspace,
-  "project" | "angles" | "hooks" | "scenes" | "review" | "packaging" | "assets" | "lastRenderAt" | "styles"
+  | "project"
+  | "angles"
+  | "hooks"
+  | "scenes"
+  | "review"
+  | "packaging"
+  | "assets"
+  | "lastRenderAt"
+  | "styles"
+  | "lastRenderVersionId"
+  | "activeVersionId"
 >;
 
 const fraction = (done: number, total: number): StepState =>
@@ -84,8 +94,15 @@ function exportProgress(
   scenes: Scene[],
   assets: Asset[],
   lastRenderAt: string | null,
+  renderedVersionId: string | null,
+  activeVersionId: string | null,
 ): { state: StepState; detail: string | null } {
   if (!lastRenderAt) return { state: "todo", detail: null };
+  // Switching to another script version changes what would be exported, whatever the dates say.
+  // Exports made before versions existed carry no version and are only judged by date.
+  if (renderedVersionId && activeVersionId && renderedVersionId !== activeVersionId) {
+    return { state: "stale", detail: "changed" };
+  }
   const rendered = Date.parse(lastRenderAt);
   const lastChange = Math.max(
     0,
@@ -172,7 +189,7 @@ export function computeProjectProgress(input: ProgressInput): ProjectProgress {
   add(10, assets.some((asset) => asset.kind === "music" && asset.isSelected) ? "done" : "todo");
 
   // 11. Exported.
-  const exported = exportProgress(scenes, assets, lastRenderAt);
+  const exported = exportProgress(scenes, assets, lastRenderAt, input.lastRenderVersionId, input.activeVersionId);
   add(11, exported.state, exported.detail);
 
   return {
@@ -223,7 +240,7 @@ function computeClipsProgress(input: ProgressInput): ProjectProgress {
   add(6, "done", hasMusic ? null : "optional");
 
   // 7. Exported.
-  const exported = exportProgress(scenes, assets, lastRenderAt);
+  const exported = exportProgress(scenes, assets, lastRenderAt, input.lastRenderVersionId, input.activeVersionId);
   add(7, exported.state, exported.detail);
 
   return {

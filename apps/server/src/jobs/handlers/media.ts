@@ -22,6 +22,7 @@ import { stylePreviewHandler } from "./style-previews";
 import { addAsset, selectAsset } from "../../data/assets";
 import { resolveProjectStyles } from "../../data/styles";
 import { getProjectRow, setStaleFlags } from "../../data/workspace";
+import { loadJobScenes } from "../../data/versions";
 import { createLogger } from "../../logger";
 import {
   imageProviderFor,
@@ -41,17 +42,7 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-async function loadScenes(
-  projectId: string,
-  sceneIds?: string[],
-): Promise<SceneRow[]> {
-  const scope =
-    sceneIds && sceneIds.length > 0
-      ? and(eq(scenes.projectId, projectId), inArray(scenes.id, sceneIds))
-      : eq(scenes.projectId, projectId);
-
-  return db.select().from(scenes).where(scope).orderBy(asc(scenes.order));
-}
+const loadScenes = loadJobScenes;
 
 
 // --- Step 8: voice --------------------------------------------------------
@@ -76,7 +67,7 @@ export const voiceHandler: JobHandler = async ({
   const project = await getProjectRow(projectId);
   if (!project) throw new Error("project not found");
 
-  const targets = await loadScenes(projectId, input.sceneIds);
+  const targets = await loadScenes(projectId, input.sceneIds, input.versionId);
   if (targets.length === 0) throw new Error("no scenes to voice");
 
   const { settings: voiceConfig } = await getVoiceSettings();
@@ -204,7 +195,7 @@ export const visualsHandler: JobHandler = async ({
   const project = await getProjectRow(projectId);
   if (!project) throw new Error("project not found");
 
-  const targets = await loadScenes(projectId, input.sceneIds);
+  const targets = await loadScenes(projectId, input.sceneIds, input.versionId);
   if (targets.length === 0) throw new Error("no scenes to illustrate");
 
   const { settings: imageConfig } = await getImageSettings();
@@ -331,7 +322,7 @@ export const musicHandler: JobHandler = async ({
   const project = await getProjectRow(projectId);
   if (!project) throw new Error("project not found");
 
-  const sceneRows = await loadScenes(projectId);
+  const sceneRows = await loadScenes(projectId, undefined, input.versionId);
   // The mood asked for: this click's choice, else the project's music mood, else ambient.
   const mood = input.mood ?? (await resolveProjectStyles(project)).musicMood?.payload.mood ?? DEFAULT_MUSIC_MOOD;
   const seconds =
@@ -434,7 +425,7 @@ export const videoHandler: JobHandler = async ({
   const project = await getProjectRow(projectId);
   if (!project) throw new Error("project not found");
 
-  const targets = await loadScenes(projectId, input.sceneIds);
+  const targets = await loadScenes(projectId, input.sceneIds, input.versionId);
 
   // Each clip animates the still the editor already approved, so motion never
   // invents a different picture.

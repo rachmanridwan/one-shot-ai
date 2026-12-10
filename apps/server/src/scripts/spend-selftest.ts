@@ -93,6 +93,17 @@ async function makeUser(label: string, monthlyLimitUsd: number | null = null): P
   return id;
 }
 
+/** Scenes belong to a script version, so a test project that gets scenes needs one first. */
+async function giveVersion(projectId: string): Promise<string> {
+  const version = (
+    await db.execute<{ id: string }>(sql`
+      insert into script_versions (project_id, number, source) values (${projectId}, 1, 'script') returning id
+    `)
+  ).rows[0]!.id;
+  await db.execute(sql`update projects set active_version_id = ${version} where id = ${projectId}`);
+  return version;
+}
+
 async function makeProject(topic: string): Promise<string> {
   const result = await db.execute<{ id: string }>(sql`
     insert into projects (topic, duration_format, platform, aspect_ratio, language)
@@ -493,10 +504,11 @@ async function main(): Promise<void> {
     const quoteProject = await makeProject(`spend selftest quote ${new Date().toISOString()}`);
     try {
       const lines = ["Kamu bukan malas, jam biologismu sedang melawan.", "Tubuh punya ritme alami yang menentukan kapan mengantuk dan terjaga."];
+      const quoteVersion = await giveVersion(quoteProject);
       for (const [index, narration] of lines.entries()) {
         await db.execute(sql`
-          insert into scenes (project_id, "order", narration, visual_desc, est_seconds)
-          values (${quoteProject}, ${index}, ${narration}, ${"a quiet bedroom at dawn"}, 4)
+          insert into scenes (project_id, version_id, "order", narration, visual_desc, est_seconds)
+          values (${quoteProject}, ${quoteVersion}, ${index}, ${narration}, ${"a quiet bedroom at dawn"}, 4)
         `);
       }
       const { settings: voice } = await getVoiceSettings();
@@ -550,10 +562,11 @@ async function main(): Promise<void> {
       `)
     ).rows[0]!.id;
     try {
+      const routeVersion = await giveVersion(routeProject);
       for (const [index, narration] of [0, 1, 2].map((n) => [n, "Tubuh punya ritme alami yang menentukan kapan kita mengantuk dan terjaga, jadi jam tidur yang berantakan membuat pagi terasa berat dan sulit bangun. ".repeat(2)] as const)) {
         await db.execute(sql`
-          insert into scenes (project_id, "order", narration, visual_desc, est_seconds)
-          values (${routeProject}, ${index}, ${narration}, 'a quiet bedroom', 4)
+          insert into scenes (project_id, version_id, "order", narration, visual_desc, est_seconds)
+          values (${routeProject}, ${routeVersion}, ${index}, ${narration}, 'a quiet bedroom', 4)
         `);
       }
       const app = createApp();

@@ -13,6 +13,7 @@ import { jobRoutes } from "./routes/jobs";
 import { pipelineRoutes } from "./routes/pipeline";
 import { mediaRoutes } from "./routes/media";
 import { projectRoutes } from "./routes/projects";
+import { versionRoutes } from "./routes/versions";
 import { settingsRoutes } from "./routes/settings";
 import { spendRoutes } from "./routes/spend";
 import { styleRoutes } from "./routes/styles";
@@ -49,6 +50,7 @@ export function createApp() {
   secured.route("/projects", projectRoutes);
   secured.route("/projects", pipelineRoutes);
   secured.route("/projects", mediaRoutes);
+  secured.route("/projects", versionRoutes);
   secured.route("/jobs", jobRoutes);
   secured.route("/settings", settingsRoutes);
   secured.route("/spend", spendRoutes);

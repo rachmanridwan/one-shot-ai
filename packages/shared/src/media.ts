@@ -15,6 +15,8 @@ export const voiceJobInputSchema = z.object({
   sceneIds: z.array(z.string()).optional(),
   /** Overrides the provider's default voice. */
   voiceId: z.string().nullable().optional(),
+  /** The script version the click was made on; set by the server when the job is queued. */
+  versionId: z.string().optional(),
 });
 export type VoiceJobInput = z.infer<typeof voiceJobInputSchema>;
 
@@ -22,6 +24,8 @@ export const visualsJobInputSchema = z.object({
   sceneIds: z.array(z.string()).optional(),
   /** Candidates per scene. The first is auto-selected; the rest are alternatives. */
   variants: z.number().int().min(1).max(4).default(2),
+  /** The script version the click was made on; set by the server when the job is queued. */
+  versionId: z.string().optional(),
 });
 export type VisualsJobInput = z.infer<typeof visualsJobInputSchema>;
 
@@ -29,6 +33,8 @@ export const musicJobInputSchema = z.object({
   mood: z.string().nullable().optional(),
   /** Defaults to the project's script length. */
   seconds: z.number().min(4).max(600).optional(),
+  /** The script version the click was made on; set by the server when the job is queued. */
+  versionId: z.string().optional(),
 });
 export type MusicJobInput = z.infer<typeof musicJobInputSchema>;
 
@@ -42,6 +48,8 @@ export const motionJobInputSchema = z.object({
   sceneIds: z.array(z.string()).optional(),
   /** Clips are billed per second or per generation, so length is explicit. */
   seconds: z.number().min(3).max(30).optional(),
+  /** The script version the click was made on; set by the server when the job is queued. */
+  versionId: z.string().optional(),
 });
 export type MotionJobInput = z.infer<typeof motionJobInputSchema>;
 
@@ -51,6 +59,8 @@ export type MotionJobInput = z.infer<typeof motionJobInputSchema>;
  */
 export const clipsJobInputSchema = z.object({
   sceneIds: z.array(z.string()).optional(),
+  /** The script version the click was made on; set by the server when the job is queued. */
+  versionId: z.string().optional(),
 });
 export type ClipsJobInput = z.infer<typeof clipsJobInputSchema>;
 

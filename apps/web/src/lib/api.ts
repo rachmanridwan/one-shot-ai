@@ -251,6 +251,14 @@ export const api = {
       body: JSON.stringify({}),
     }),
 
+  /** Script versions: switch to one, rename the active one, or copy it. Each answers with the workspace. */
+  activateVersion: (projectId: string, versionId: string) =>
+    request<Workspace>(`/api/projects/${projectId}/versions/${versionId}/activate`, { method: "POST", body: JSON.stringify({}) }),
+  renameVersion: (projectId: string, versionId: string, label: string) =>
+    request<Workspace>(`/api/projects/${projectId}/versions/${versionId}`, { method: "PATCH", body: JSON.stringify({ label }) }),
+  duplicateVersion: (projectId: string, versionId: string) =>
+    request<Workspace>(`/api/projects/${projectId}/versions/${versionId}/duplicate`, { method: "POST", body: JSON.stringify({}) }),
+
   /** Changes a project's style choices (and the values for its content type's details). */
   setProjectStyles: (projectId: string, input: ProjectStylesInput) =>
     request<Workspace>(`/api/projects/${projectId}/styles`, {
