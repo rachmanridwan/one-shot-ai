@@ -35,6 +35,8 @@ export function speechRanges(props: DuckInput): FrameRange[] {
   for (const [index, scene] of props.scenes.entries()) {
     const offset = offsets[index];
     if (!offset) continue;
+    // A scene turned right down does not speak over the music.
+    if (scene.volume <= 0.01) continue;
     const end = offset.from + offset.durationInFrames;
 
     if (scene.clipHasAudio && scene.clipUrl) {

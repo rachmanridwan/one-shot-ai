@@ -1,4 +1,5 @@
 import {
+  scenesInUse,
   STYLE_PREVIEW_SUBJECT,
   stylePreviewJobInputSchema,
   clipsJobInputSchema,
@@ -52,7 +53,9 @@ export async function quoteJob(projectId: string | null, type: JobType, data: un
 
   const workspace = await loadWorkspace(projectId);
   if (!workspace) throw new Error(`project ${projectId} not found`);
-  const { project, scenes, assets } = workspace;
+  const { project, assets } = workspace;
+  // A scene taken off the timeline is not made or paid for.
+  const scenes = scenesInUse(workspace.scenes, workspace.removedSceneIds);
   const pricing = await loadPricing();
   const only = (ids: string[] | undefined) => (ids ? scenes.filter((scene) => ids.includes(scene.id)) : scenes);
 

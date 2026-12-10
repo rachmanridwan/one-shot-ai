@@ -3,6 +3,7 @@ import {
   voiceJobInputSchema,
   type BalanceWarning,
   type JobType,
+  scenesInUse,
 } from "@cg/shared";
 import { getVoiceSettings } from "../config";
 import { fetchElevenLabsQuota, fetchFalBalance } from "../providers/usage-live";
@@ -38,7 +39,7 @@ export async function preflightWarnings(
   if (!workspace) return [];
   const input = voiceJobInputSchema.parse(data ?? {});
   const chosen = input.sceneIds ? new Set(input.sceneIds) : null;
-  const characters = workspace.scenes
+  const characters = scenesInUse(workspace.scenes, workspace.removedSceneIds)
     .filter((scene) => (chosen ? chosen.has(scene.id) : true))
     .reduce((sum, scene) => sum + scene.narration.length, 0);
   const { settings } = await getVoiceSettings();

@@ -1,4 +1,11 @@
-import type { ScriptVersion, ScriptVersionSource } from "@cg/shared";
+import {
+  editDocSchema,
+  scenesInUse,
+  type EditDoc,
+  type ScriptVersion,
+  type ScriptVersionSource,
+  type TimelineItem,
+} from "@cg/shared";
 import { and, asc, eq, inArray, max, sql } from "drizzle-orm";
 import { db } from "../db/client";
 import {
@@ -9,6 +16,7 @@ import {
   type SceneRow,
   type ScriptVersionRow,
 } from "../db/schema";
+import { removedScenesOf } from "./edit";
 import { setStaleFlags } from "./workspace";
 
 /**
@@ -133,7 +141,7 @@ export async function duplicateVersion(projectId: string, versionId: string): Pr
     const copy = await createVersion(tx, { projectId, source: "duplicate" });
     await tx
       .update(scriptVersions)
-      .set({ edit: source.edit ?? null, label: source.label ? `${source.label} (copy)` : "" })
+      .set({ label: source.label ? `${source.label} (copy)` : "" })
       .where(eq(scriptVersions.id, copy.id));
 
     const sceneRows = await tx.select().from(scenes).where(eq(scenes.versionId, source.id)).orderBy(asc(scenes.order));
@@ -142,6 +150,18 @@ export async function duplicateVersion(projectId: string, versionId: string): Pr
       const { id: oldId, versionId: _version, createdAt: _created, updatedAt: _updated, ...rest } = row;
       const [inserted] = await tx.insert(scenes).values({ ...rest, versionId: copy.id }).returning({ id: scenes.id });
       if (inserted) idMap.set(oldId, inserted.id);
+    }
+
+    // The edit names scenes by id, and the copy's scenes have new ones: carry the edit over to them.
+    const stored = source.edit ? editDocSchema.safeParse(source.edit) : null;
+    if (stored?.success) {
+      const carry = (item: TimelineItem): TimelineItem[] => {
+        const sceneId = idMap.get(item.sceneId);
+        // The first piece of a scene shares the scene's id; the pieces made by splitting keep their own.
+        return sceneId ? [{ ...item, sceneId, id: idMap.get(item.id) ?? item.id }] : [];
+      };
+      const edit: EditDoc = { ...stored.data, items: stored.data.items.flatMap(carry), removed: stored.data.removed.flatMap(carry) };
+      await tx.update(scriptVersions).set({ edit }).where(eq(scriptVersions.id, copy.id));
     }
 
     if (idMap.size > 0) {
@@ -176,9 +196,11 @@ export async function loadJobScenes(
   }
   const wanted = versionId ?? (await getActiveVersionId(projectId));
   if (!wanted) return [];
-  return db
+  const all = await db
     .select()
     .from(scenes)
     .where(and(eq(scenes.projectId, projectId), eq(scenes.versionId, wanted)))
     .orderBy(asc(scenes.order));
+  // A scene the edit took off the timeline plays nothing, so nothing is made or paid for it.
+  return scenesInUse(all, await removedScenesOf(projectId, wanted));
 }

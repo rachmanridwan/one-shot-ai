@@ -134,6 +134,11 @@ export const workspaceSchema = z.object({
   lastRenderAt: z.string().nullable().default(null),
   /** Which script version that render was made from; a different active version means "changed". */
   lastRenderVersionId: z.string().nullable().default(null),
+  /** How many times the active version's edit was saved, and the count the last render was made from. */
+  activeEditRevision: z.number().int().min(0).default(0),
+  lastRenderEditRevision: z.number().int().min(0).nullable().default(null),
+  /** Scenes the edit took off the timeline: nothing is made, priced or counted for them. */
+  removedSceneIds: z.array(z.string()).default([]),
   /** Every script version of the project, oldest first, and the one in use. */
   versions: z.array(scriptVersionSchema).default([]),
   activeVersionId: z.string().nullable().default(null),

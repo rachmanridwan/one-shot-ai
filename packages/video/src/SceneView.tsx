@@ -79,7 +79,10 @@ export function SceneView({ scene, theme, index, total }: SceneViewProps) {
           <OffthreadVideo
             src={scene.clipUrl}
             // A generated talking clip carries its own speech; a motion clip over narration is silent.
-            muted={!scene.clipHasAudio}
+            muted={!scene.clipHasAudio || scene.volume <= 0}
+            volume={scene.volume}
+            // A trimmed scene starts partway into its clip.
+            trimBefore={Math.round(scene.mediaStartSeconds * fps)}
             style={{ width: "100%", height: "100%", objectFit: "cover" }}
           />
         ) : scene.visualUrl ? (
@@ -119,7 +122,7 @@ export function SceneView({ scene, theme, index, total }: SceneViewProps) {
             position: "absolute",
             left: 0,
             right: 0,
-            top: height * 0.13,
+            top: height * (scene.textY ?? 0.13),
             paddingInline: width * 0.08,
             display: "flex",
             justifyContent: "center",

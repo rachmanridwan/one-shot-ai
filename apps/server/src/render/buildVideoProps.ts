@@ -3,11 +3,14 @@ import {
   dimensionsFor,
   DEFAULT_CAPTION_STYLE,
   DEFAULT_VISUAL_STYLE,
+  reconcileEdit,
+  resolveVideoProps,
   videoPropsSchema,
   type VideoProps,
   type VideoScene,
   type WordTiming,
 } from "@cg/shared";
+import { loadEditState } from "../data/edit";
 import { loadWorkspace } from "../data/workspace";
 import { storage } from "../storage";
 
@@ -34,6 +37,11 @@ export interface BuildVideoPropsOptions {
   urlTtlSeconds?: number;
   /** Build from this script version instead of the active one (a render queued on an older click). */
   versionId?: string;
+  /**
+   * Leave the person's edit out and give the video as the pipeline made it: one scene per scene.
+   * The timeline editor needs this, because it applies the edit itself while the person works.
+   */
+  applyEdit?: boolean;
 }
 
 export async function buildVideoProps(
@@ -109,11 +117,14 @@ export async function buildVideoProps(
       // In a clips project the voice line is a reference, not part of the video's sound.
       audioUrl: !isClips && picked?.voice ? await mediaUrl(picked.voice.storageKey) : null,
       words: isClips ? [] : words,
+      mediaStartSeconds: 0,
+      volume: 1,
+      textY: null,
       motion: MOTIONS[index % MOTIONS.length] ?? "zoom_in",
     });
   }
 
-  return videoPropsSchema.parse({
+  const base = videoPropsSchema.parse({
     scenes: videoScenes,
     format: { width, height, fps: COMPOSITION_FPS },
     theme: {
@@ -129,4 +140,11 @@ export async function buildVideoProps(
     musicVolume: musicVolume ?? 0.12,
     showSafeArea: false,
   });
+
+  // The edit decides how the scenes are put together; with none, the video is exactly as built above.
+  if (options.applyEdit === false) return base;
+  const state = await loadEditState(projectId, workspace.activeVersionId);
+  if (!state.doc) return base;
+  const sources = base.scenes.map((scene) => ({ sceneId: scene.id, seconds: scene.durationInSeconds }));
+  return resolveVideoProps(base, reconcileEdit(state.doc, sources));
 }

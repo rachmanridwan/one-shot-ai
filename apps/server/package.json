@@ -15,6 +15,7 @@
     "accounts:selftest": "tsx src/scripts/accounts-selftest.ts",
     "clips:selftest": "tsx src/scripts/clips-selftest.ts",
     "versions:selftest": "tsx src/scripts/versions-selftest.ts",
+    "editor:selftest": "tsx src/scripts/editor-selftest.ts",
     "user:set-password": "tsx src/scripts/set-password.ts",
     "media:selftest": "tsx src/scripts/media-selftest.ts",
     "db:studio": "drizzle-kit studio"

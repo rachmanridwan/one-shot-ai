@@ -45,7 +45,14 @@ export function VideoComposition(props: VideoProps) {
           >
             {/* Narration lives inside its Sequence so it is bound to this scene's
                 timeline rather than the whole composition. */}
-            {scene.audioUrl ? <Audio src={scene.audioUrl} /> : null}
+            {scene.audioUrl ? (
+              <Audio
+                src={scene.audioUrl}
+                // A trimmed scene starts partway into its sound.
+                trimBefore={Math.round(scene.mediaStartSeconds * format.fps)}
+                volume={scene.volume}
+              />
+            ) : null}
             <SceneView
               scene={scene}
               theme={theme}

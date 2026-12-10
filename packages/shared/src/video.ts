@@ -39,6 +39,15 @@ export const videoSceneSchema = z.object({
   clipHasAudio: z.boolean().default(false),
   /** Present when voiced; drives karaoke captions. */
   words: z.array(wordTimingSchema).default([]),
+  /**
+   * Where in the scene's media (its voice, or its clip) this scene starts playing, in seconds.
+   * Set by trimming on the timeline; 0 plays from the start.
+   */
+  mediaStartSeconds: z.number().min(0).default(0),
+  /** How loud the scene's own sound is. 1 is as made. */
+  volume: z.number().min(0).max(2).default(1),
+  /** Where the on-screen text sits, as a fraction of the frame height from the top. Null is the default place. */
+  textY: z.number().min(0).max(1).nullable().default(null),
   /** Ken Burns motion for stills, so long-form doesn't look like a slideshow. */
   motion: z.enum(["none", "zoom_in", "zoom_out", "pan_left", "pan_right"]).default("zoom_in"),
 });

@@ -26,7 +26,9 @@ import { getClipSettings } from "../config";
 import { resolveProjectStyles } from "./styles";
 import { loadProjectWorkflow } from "./workflows";
 import { storage } from "../storage";
+import { loadEditState } from "./edit";
 import { listVersions } from "./versions";
+import { removedSceneIds } from "@cg/shared";
 
 /** Data access shared by the HTTP routes and the job handlers. */
 
@@ -100,6 +102,8 @@ export async function loadWorkspace(
   const sceneIds = new Set(sceneRows.map((row) => row.id));
   const visibleAssets = assetRows.filter((row) => !row.sceneId || sceneIds.has(row.sceneId));
 
+  const editState = await loadEditState(projectId, versionId);
+
   const reviewRow = reviewRows[0];
   const packagingRow = packagingRows[0];
 
@@ -119,6 +123,12 @@ export async function loadWorkspace(
       typeof (lastRender?.output as { versionId?: unknown } | null)?.versionId === "string"
         ? ((lastRender?.output as { versionId: string }).versionId)
         : null,
+    activeEditRevision: editState.revision,
+    lastRenderEditRevision:
+      typeof (lastRender?.output as { editRevision?: unknown } | null)?.editRevision === "number"
+        ? (lastRender?.output as { editRevision: number }).editRevision
+        : null,
+    removedSceneIds: removedSceneIds(editState.doc),
     versions: await listVersions(projectId, versionId),
     activeVersionId: versionId,
     styles: await resolveProjectStyles(projectRow),

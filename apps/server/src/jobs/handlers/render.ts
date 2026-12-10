@@ -14,6 +14,7 @@ import { createLogger } from "../../logger";
 import { normaliseLoudness } from "../../media/loudness";
 import { storage, storageKeys } from "../../storage";
 import { ensureBrowserOnce, getServeUrl } from "../../render/bundle";
+import { loadEditState } from "../../data/edit";
 import { getActiveVersionId } from "../../data/versions";
 import { buildVideoProps } from "../../render/buildVideoProps";
 import { throwIfCancelled, type JobHandler } from "../handler";
@@ -68,6 +69,9 @@ export const renderHandler: JobHandler = async ({
       urlTtlSeconds: RENDER_URL_TTL_SECONDS,
       versionId: input.versionId ?? undefined,
     }));
+  const renderedEditRevision = targetProjectId
+    ? (await loadEditState(targetProjectId, input.versionId ?? undefined)).revision
+    : 0;
   const renderedVersionId = input.versionId ?? (targetProjectId ? await getActiveVersionId(targetProjectId) : null);
   // "Without music" is for adding a sound in the posting app.
   const videoProps = options.music ? built : { ...built, musicUrl: null };
@@ -148,6 +152,7 @@ export const renderHandler: JobHandler = async ({
       height: composition.height,
       renderMs: Date.now() - startedAt,
       versionId: renderedVersionId,
+      editRevision: renderedEditRevision,
       quality: options.quality,
       music: options.music && Boolean(videoProps.musicUrl),
       loudness,

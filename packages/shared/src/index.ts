@@ -9,6 +9,7 @@ export * from "./entities";
 export * from "./pipeline";
 export * from "./media";
 export * from "./video";
+export * from "./edit";
 export * from "./api";
 export * from "./settings";
 export * from "./progress";

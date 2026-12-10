@@ -488,6 +488,9 @@ const duckScene = (id: string, seconds: number, extra: Record<string, unknown>) 
   clipUrl: null,
   clipHasAudio: false,
   words: [] as Array<{ word: string; startMs: number; endMs: number }>,
+  mediaStartSeconds: 0,
+  volume: 1,
+  textY: null,
   motion: "none" as const,
   ...extra,
 });

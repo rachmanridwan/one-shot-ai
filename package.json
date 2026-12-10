@@ -21,6 +21,7 @@
     "accounts:selftest": "pnpm --filter @cg/server accounts:selftest",
     "clips:selftest": "pnpm --filter @cg/server clips:selftest",
     "versions:selftest": "pnpm --filter @cg/server versions:selftest",
+    "editor:selftest": "pnpm --filter @cg/server editor:selftest",
     "user:set-password": "pnpm --filter @cg/server user:set-password",
     "media:selftest": "pnpm --filter @cg/server media:selftest",
     "remotion:browser": "pnpm --filter @cg/server exec remotion browser ensure"

@@ -1,5 +1,6 @@
 import type { Asset, Scene } from "./entities";
 import type { Workspace } from "./pipeline";
+import { scenesInUse } from "./edit";
 import { stepsFor } from "./steps";
 
 /**
@@ -54,6 +55,9 @@ type ProgressInput = Pick<
   | "styles"
   | "lastRenderVersionId"
   | "activeVersionId"
+  | "activeEditRevision"
+  | "lastRenderEditRevision"
+  | "removedSceneIds"
 >;
 
 const fraction = (done: number, total: number): StepState =>
@@ -96,8 +100,14 @@ function exportProgress(
   lastRenderAt: string | null,
   renderedVersionId: string | null,
   activeVersionId: string | null,
+  renderedEditRevision: number | null,
+  activeEditRevision: number,
 ): { state: StepState; detail: string | null } {
   if (!lastRenderAt) return { state: "todo", detail: null };
+  // An edit saved after the export changes the video. Exports from before edits existed carry no revision.
+  if (renderedEditRevision !== null && renderedEditRevision !== activeEditRevision) {
+    return { state: "stale", detail: "changed" };
+  }
   // Switching to another script version changes what would be exported, whatever the dates say.
   // Exports made before versions existed carry no version and are only judged by date.
   if (renderedVersionId && activeVersionId && renderedVersionId !== activeVersionId) {
@@ -115,7 +125,9 @@ function exportProgress(
 export function computeProjectProgress(input: ProgressInput): ProjectProgress {
   if (input.project.pipeline === "clips") return computeClipsProgress(input);
 
-  const { project, angles, hooks, scenes, review, packaging, assets, lastRenderAt, styles } = input;
+  const { project, angles, hooks, review, packaging, assets, lastRenderAt, styles } = input;
+  // A scene taken off the timeline plays nothing, so it does not hold the steps back.
+  const scenes = scenesInUse(input.scenes, input.removedSceneIds);
   const ids = stepsFor("narrated");
   const stale = new Set<string>(project.staleFlags);
   const steps: StepProgress[] = [];
@@ -189,7 +201,15 @@ export function computeProjectProgress(input: ProgressInput): ProjectProgress {
   add(10, assets.some((asset) => asset.kind === "music" && asset.isSelected) ? "done" : "todo");
 
   // 11. Exported.
-  const exported = exportProgress(scenes, assets, lastRenderAt, input.lastRenderVersionId, input.activeVersionId);
+  const exported = exportProgress(
+    scenes,
+    assets,
+    lastRenderAt,
+    input.lastRenderVersionId ?? null,
+    input.activeVersionId ?? null,
+    input.lastRenderEditRevision ?? null,
+    input.activeEditRevision ?? 0,
+  );
   add(11, exported.state, exported.detail);
 
   return {
@@ -201,7 +221,8 @@ export function computeProjectProgress(input: ProgressInput): ProjectProgress {
 
 /** Progress of a generated-clips project: topic, plan, references, voice line, clips, music, export. */
 function computeClipsProgress(input: ProgressInput): ProjectProgress {
-  const { scenes, assets, lastRenderAt } = input;
+  const { assets, lastRenderAt } = input;
+  const scenes = scenesInUse(input.scenes, input.removedSceneIds);
   const ids = stepsFor("clips");
   const steps: StepProgress[] = [];
   const add = (step: number, state: StepState, detail: string | null = null) =>
@@ -240,7 +261,15 @@ function computeClipsProgress(input: ProgressInput): ProjectProgress {
   add(6, "done", hasMusic ? null : "optional");
 
   // 7. Exported.
-  const exported = exportProgress(scenes, assets, lastRenderAt, input.lastRenderVersionId, input.activeVersionId);
+  const exported = exportProgress(
+    scenes,
+    assets,
+    lastRenderAt,
+    input.lastRenderVersionId ?? null,
+    input.activeVersionId ?? null,
+    input.lastRenderEditRevision ?? null,
+    input.activeEditRevision ?? 0,
+  );
   add(7, exported.state, exported.detail);
 
   return {

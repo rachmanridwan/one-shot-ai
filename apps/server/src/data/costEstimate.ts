@@ -1,4 +1,4 @@
-import { summariseEstimate, type CostEstimate } from "@cg/shared";
+import { scenesInUse, summariseEstimate, type CostEstimate } from "@cg/shared";
 import { getBudgetSettings } from "../config";
 import { spentUsd } from "../spend";
 import { loadPricing } from "./pricing";
@@ -24,7 +24,8 @@ export async function estimateProduction(projectId: string): Promise<CostEstimat
   const workspace = await loadWorkspace(projectId);
   if (!workspace) throw new Error(`project ${projectId} not found`);
 
-  const { project, scenes, assets } = workspace;
+  const { project, assets } = workspace;
+  const scenes = scenesInUse(workspace.scenes, workspace.removedSceneIds);
   const alertUsd = (await getBudgetSettings()).settings.perVideoAlertUsd;
   const pricing = await loadPricing();
 
