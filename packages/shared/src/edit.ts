@@ -66,6 +66,14 @@ export class EditError extends Error {
   }
 }
 
+/** What GET /projects/:id/edit answers: the edit, its revision, and the video as the pipeline built it. */
+export interface EditAnswer {
+  versionId: string | null;
+  revision: number;
+  edit: EditDoc;
+  base: VideoProps;
+}
+
 // --- Building and repairing a document -------------------------------------
 
 function freshItem(source: EditSource): TimelineItem {

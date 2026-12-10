@@ -464,7 +464,7 @@ so the live app on `main` is untouched until the release in Phase 7.
 | 1 | Export fixes: scene counter, ducking, loudness, export choices, export history | **done 2026-12-10** |
 | 2 | Script versions that protect paid media | **done 2026-12-10** (migration 0011; `pnpm versions:selftest`) |
 | 3 | Edit data and one resolver for preview and MP4 | **done 2026-12-10** (`pnpm editor:selftest`) |
-| 4 | Timeline screen | todo |
+| 4 | Timeline screen | **done 2026-12-10** (`scripts/browser/editor.cjs`; adding a scene and remaking media from the editor are left for later) |
 | 5 | Music, uploads, clip captions | todo |
 | 6 | Edit by typing | todo |
 | 7 | Release | todo |

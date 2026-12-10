@@ -61,7 +61,7 @@ projectRoutes.get("/", async (c) => {
           ...toWireProject(row),
           progress: {
             completed: progress?.completed ?? 0,
-            total: progress?.steps.length ?? 11,
+            total: progress?.steps.length ?? 12,
             nextStep: progress?.next ?? 1,
           },
           thumbnailUrl: details?.thumbnailUrl ?? null,

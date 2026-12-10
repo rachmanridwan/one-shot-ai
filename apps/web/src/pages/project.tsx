@@ -33,6 +33,7 @@ import { api, ApiError } from "@/lib/api";
 import { workflowsQuery } from "@/lib/query";
 import { fieldClass } from "@/components/ui/field";
 import { PHASES, stepsFor, stepsForPhase, type StepDefinition } from "@/lib/steps";
+import { EditPanel } from "@/components/editor/edit-panel";
 import { VersionBar } from "@/components/version-bar";
 import { ClipPlanPanel, ClipsPanel, ReferencesPanel, VoiceLineNote } from "@/components/clips-panels";
 import { cn, formatUsd, relativeTime } from "@/lib/utils";
@@ -118,7 +119,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
           </div>
 
           {/* The versions belong to the script, so they are shown where the script is made or used. */}
-          {["script", "clipplan", "export"].includes(activeDefinition?.id ?? "") ? (
+          {["script", "clipplan", "edit", "export"].includes(activeDefinition?.id ?? "") ? (
             <VersionBar projectId={projectId} workspace={data} />
           ) : null}
           <StepBody stepId={activeDefinition?.id ?? "topic"} projectId={projectId} workspace={data} />
@@ -317,6 +318,9 @@ function StepBody({
       return <VisualsPanel projectId={projectId} workspace={workspace} />;
     case "music":
       return <MusicPanel projectId={projectId} workspace={workspace} />;
+    case "edit":
+      // Keyed by the script version, so switching version opens that version's edit afresh.
+      return <EditPanel key={workspace.activeVersionId ?? "none"} projectId={projectId} workspace={workspace} />;
     case "export":
       return <RenderPanel projectId={projectId} workspace={workspace} />;
     case "clipplan":

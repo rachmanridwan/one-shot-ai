@@ -10,6 +10,8 @@ import type {
   CreateWorkflowInput,
   ClipSettings,
   ClipSettingsResponse,
+  EditAnswer,
+  EditDoc,
   ReferenceRole,
   RenderEntry,
   RenderOptions,
@@ -249,6 +251,15 @@ export const api = {
     request<Workspace>(`/api/projects/${projectId}/assets/${assetId}/select`, {
       method: "POST",
       body: JSON.stringify({}),
+    }),
+
+  /** The timeline edit of the active script version, with the video as built and the edit's revision. */
+  edit: (projectId: string) => request<EditAnswer>(`/api/projects/${projectId}/edit`),
+  /** Saves the whole edit; answers 409 when it was saved from somewhere else since `revision`. */
+  saveEdit: (projectId: string, revision: number, edit: EditDoc) =>
+    request<{ revision: number; edit: EditDoc }>(`/api/projects/${projectId}/edit`, {
+      method: "PUT",
+      body: JSON.stringify({ revision, edit }),
     }),
 
   /** Script versions: switch to one, rename the active one, or copy it. Each answers with the workspace. */

@@ -34,6 +34,7 @@ export const NARRATED_STEPS: StepDefinition[] = list([
   { id: "voice", phase: "visuals", title: "Voice", summary: "Per-scene narration with word timings", cheap: false },
   { id: "visuals", phase: "visuals", title: "Visuals", summary: "Image candidates per scene, optional motion", cheap: false },
   { id: "music", phase: "finishing", title: "Music, captions, SFX", summary: "Music bed with ducking, caption style", cheap: false },
+  { id: "edit", phase: "finishing", title: "Edit", summary: "Trim, reorder and adjust the timeline", cheap: true },
   { id: "export", phase: "finishing", title: "Preview + export", summary: "Timeline preview, render MP4", cheap: false },
 ]);
 
@@ -44,6 +45,7 @@ export const CLIPS_STEPS: StepDefinition[] = list([
   { id: "voice", phase: "visuals", title: "Voice line", summary: "The spoken line, used as the voice reference", cheap: false },
   { id: "clips", phase: "visuals", title: "Clips", summary: "One talking clip per scene", cheap: false },
   { id: "music", phase: "finishing", title: "Music", summary: "Optional music bed", cheap: false },
+  { id: "edit", phase: "finishing", title: "Edit", summary: "Trim, reorder and adjust the timeline", cheap: true },
   { id: "export", phase: "finishing", title: "Preview + export", summary: "Join the clips, render MP4", cheap: false },
 ]);
 

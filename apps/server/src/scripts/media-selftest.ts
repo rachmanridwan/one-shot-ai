@@ -175,7 +175,7 @@ const fresh = (): P =>
 const state = (p: ReturnType<typeof computeProjectProgress>, step: number) => p.steps.find((s) => s.step === step)?.state;
 
 const p0 = computeProjectProgress(fresh());
-check("a new project: topic and default style are done, Angle is next", p0.completed === 2 && p0.next === 2 && state(p0, 1) === "done" && state(p0, 7) === "done" && state(p0, 2) === "todo");
+check("a new project: topic, default style and the optional edit are done, Angle is next", p0.completed === 3 && p0.next === 2 && state(p0, 1) === "done" && state(p0, 7) === "done" && state(p0, 2) === "todo");
 
 const p1 = computeProjectProgress({ ...fresh(), angles: [{ isSelected: false }, { isSelected: false }] } as unknown as P);
 check("angles shown but none chosen: partly done, still next", state(p1, 2) === "partial" && p1.next === 2 && p1.steps[1]?.detail === "choose one");
@@ -189,7 +189,7 @@ const text: P = {
   packaging: { titleOptions: [] },
 } as unknown as P;
 const p2 = computeProjectProgress(text);
-check("steps 1-7 done after the text steps (style is the default); next is Voice", p2.completed === 7 && p2.next === 8 && state(p2, 4) === "done" && p2.steps[4]?.detail === "6.4/10");
+check("steps 1-7 done after the text steps (style is the default, the edit is optional); next is Voice", p2.completed === 8 && p2.next === 8 && state(p2, 4) === "done" && p2.steps[4]?.detail === "6.4/10");
 check("an unchanged style says 'default'", p2.steps[6]?.state === "done" && p2.steps[6]?.detail === "default");
 const p2b = computeProjectProgress({ ...text, styles: { ...NO_STYLES, visualStyle: { id: "v1", name: "Warm editorial", payload: {} } } } as unknown as P);
 check("a style you picked shows its name", p2b.steps[6]?.state === "done" && p2b.steps[6]?.detail === "Warm editorial");
@@ -228,9 +228,9 @@ const all: P = {
   lastRenderAt: NOW,
 } as unknown as P;
 const p6 = computeProjectProgress(all);
-check("everything finished and exported: 11 of 11", p6.completed === 11 && p6.next === 11);
+check("everything finished and exported: 12 of 12", p6.completed === 12 && p6.next === 12);
 const p7 = computeProjectProgress({ ...all, assets: [...all.assets, { kind: "voice", isSelected: true, sceneId: "s1", createdAt: AFTER }] } as unknown as P);
-check("media changed after the export: Export is out of date", state(p7, 11) === "stale" && p7.next === 11 && p7.completed === 10);
+check("media changed after the export: Export is out of date", state(p7, 12) === "stale" && p7.next === 12 && p7.completed === 11);
 
 // --- Style choices ---------------------------------------------------------
 

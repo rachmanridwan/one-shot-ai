@@ -65,7 +65,7 @@ check("the legend names every reference's role and the voice", referenceLegend([
 const fal480 = { resolution: "480p" as const, usdPer1kTokens: 0.0112 };
 check("a 5 s 480p clip is priced as fal billed it ($0.567146)", Math.abs(clipUsd(5, fal480) - 0.5672) < 0.0005, String(clipUsd(5, fal480)));
 check("720p is priced at fal's published $0.2419 per second", Math.abs(clipUsd(10, { ...fal480, resolution: "720p" }) / 10 - 0.2419) < 0.002);
-check("the two pipelines have their own steps", NARRATED_STEPS.length === 11 && CLIPS_STEPS.length === 7 && stepsFor("clips") === CLIPS_STEPS && CLIPS_STEPS.map((s) => s.id).join() === "topic,clipplan,references,voice,clips,music,export");
+check("the two pipelines have their own steps", NARRATED_STEPS.length === 12 && CLIPS_STEPS.length === 8 && stepsFor("clips") === CLIPS_STEPS && CLIPS_STEPS.map((s) => s.id).join() === "topic,clipplan,references,voice,clips,music,edit,export");
 
 console.log("a clips project, on the mock providers");
 const previous = {
@@ -115,7 +115,7 @@ try {
   let workspace = await loadWorkspace(projectId);
   if (!workspace) throw new Error("no workspace");
   let progress = computeProjectProgress(workspace);
-  check("progress uses the clips steps", progress.steps.length === 7 && progress.steps[4]?.id === "clips" && progress.steps[0]?.state === "done");
+  check("progress uses the clips steps", progress.steps.length === 8 && progress.steps[4]?.id === "clips" && progress.steps[0]?.state === "done");
   check("... and the next step is the clip plan", progress.next === 2);
 
   // Plan.

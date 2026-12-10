@@ -200,7 +200,10 @@ export function computeProjectProgress(input: ProgressInput): ProjectProgress {
   // 10. Music bed chosen.
   add(10, assets.some((asset) => asset.kind === "music" && asset.isSelected) ? "done" : "todo");
 
-  // 11. Exported.
+  // 11. Edit is optional: it counts as done either way, and says so once something was edited.
+  add(11, "done", input.activeEditRevision > 0 ? "edited" : "optional");
+
+  // 12. Exported.
   const exported = exportProgress(
     scenes,
     assets,
@@ -210,7 +213,7 @@ export function computeProjectProgress(input: ProgressInput): ProjectProgress {
     input.lastRenderEditRevision ?? null,
     input.activeEditRevision ?? 0,
   );
-  add(11, exported.state, exported.detail);
+  add(12, exported.state, exported.detail);
 
   return {
     steps,
@@ -219,7 +222,7 @@ export function computeProjectProgress(input: ProgressInput): ProjectProgress {
   };
 }
 
-/** Progress of a generated-clips project: topic, plan, references, voice line, clips, music, export. */
+/** Progress of a generated-clips project: topic, plan, references, voice line, clips, music, edit, export. */
 function computeClipsProgress(input: ProgressInput): ProjectProgress {
   const { assets, lastRenderAt } = input;
   const scenes = scenesInUse(input.scenes, input.removedSceneIds);
@@ -260,7 +263,10 @@ function computeClipsProgress(input: ProgressInput): ProjectProgress {
   const hasMusic = assets.some((asset) => asset.kind === "music" && asset.isSelected);
   add(6, "done", hasMusic ? null : "optional");
 
-  // 7. Exported.
+  // 7. Edit is optional, like music.
+  add(7, "done", input.activeEditRevision > 0 ? "edited" : "optional");
+
+  // 8. Exported.
   const exported = exportProgress(
     scenes,
     assets,
@@ -270,7 +276,7 @@ function computeClipsProgress(input: ProgressInput): ProjectProgress {
     input.lastRenderEditRevision ?? null,
     input.activeEditRevision ?? 0,
   );
-  add(7, exported.state, exported.detail);
+  add(8, exported.state, exported.detail);
 
   return {
     steps,

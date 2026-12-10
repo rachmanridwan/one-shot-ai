@@ -1,6 +1,7 @@
 export { VideoComposition } from "./VideoComposition";
 export { RemotionRoot } from "./Root";
 export { VideoPlayer, type VideoPlayerProps } from "./Player";
+export type { PlayerRef } from "@remotion/player";
 export { VideoThumbnail, type VideoThumbnailProps } from "./Thumbnail";
 export { SceneView } from "./SceneView";
 export { Captions } from "./Captions";

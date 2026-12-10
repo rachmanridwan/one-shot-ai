@@ -1,6 +1,6 @@
 import type { VideoProps } from "@cg/shared";
-import { Player } from "@remotion/player";
-import type { CSSProperties } from "react";
+import { Player, type PlayerRef } from "@remotion/player";
+import type { CSSProperties, Ref } from "react";
 import { totalDurationInFrames } from "./timing";
 import { VideoComposition } from "./VideoComposition";
 
@@ -11,6 +11,10 @@ export interface VideoPlayerProps {
   autoPlay?: boolean;
   style?: CSSProperties;
   className?: string;
+  /** Lets a screen seek, play and read the current frame (the timeline editor does). */
+  playerRef?: Ref<PlayerRef>;
+  /** Space plays and pauses while the player has focus. The timeline editor turns it off and handles the key itself. */
+  spaceToPlay?: boolean;
 }
 
 /**
@@ -26,9 +30,13 @@ export function VideoPlayer({
   autoPlay = false,
   style,
   className,
+  playerRef,
+  spaceToPlay = true,
 }: VideoPlayerProps) {
   return (
     <Player
+      ref={playerRef}
+      spaceKeyToPlayOrPause={spaceToPlay}
       component={VideoComposition}
       inputProps={inputProps}
       durationInFrames={Math.max(1, totalDurationInFrames(inputProps))}

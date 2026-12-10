@@ -139,7 +139,7 @@ export function NewProjectPage() {
     <>
       <PageHeader
         title="New project"
-        description="Step 1 of 11. Duration decides the script length, structure and scene count."
+        description="Step 1 of 12. Duration decides the script length, structure and scene count."
         actions={
           <Button asChild variant="outline" size="sm">
             <a href="/">
