@@ -447,3 +447,24 @@ member's are private to them.
   UI; it can be dropped in a cleanup.
 - **Diagnostics page** still lists steps 7–11 as "Not built yet" although they are built.
 - **Mobile layout** has no navigation below 768px wide (the sidebar is hidden).
+
+---
+
+## v0.2.0: an editor that works with the AI (branch `v0.2`)
+
+Plan of record: **`docs/V0.2-PLAN.md`** (phases 0 to 7, verification and risks). It adds script
+versions that never delete paid media, a saved edit layer, a timeline screen, real music and
+uploads, and editing by typing. The branch runs from `../one-shot-ai-v0.2` on its own database
+(`content_generator_v02`, copied from the live one), storage folder and ports (API 8788, web 5174),
+so the live app on `main` is untouched until the release in Phase 7.
+
+| Phase | What | Status |
+|---|---|---|
+| 0 | Branch, own database and storage, `main` pushed and tagged `v0.1.0` | **done** |
+| 1 | Export fixes: scene counter, ducking, loudness, export choices, export history | todo |
+| 2 | Script versions that protect paid media | todo |
+| 3 | Edit data and one resolver for preview and MP4 | todo |
+| 4 | Timeline screen | todo |
+| 5 | Music, uploads, clip captions | todo |
+| 6 | Edit by typing | todo |
+| 7 | Release | todo |
